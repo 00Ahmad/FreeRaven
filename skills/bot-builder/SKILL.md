@@ -33,7 +33,7 @@ If they were unsure, suggest a kind in one line. They can switch.
    and the program in it. For a bot that tools can call, follow the `wrap-api` skill (a small MCP server).
 2. Write the smallest working version first. Run it yourself and show the real output.
 3. Keep secrets out of the files: ask the person to store a key in the Keychain and read it at run time.
-4. Create the bot with `create_bot`, with its working folder set to the program's folder, so it can run and edit it.
+4. Once the program runs, create the bot with `create_bot` in the same turn, with its working folder set to the program's folder, so it can run and edit it. Do not stop to ask whether to register it: the person asked for a bot, so it must exist in the bot list when you finish. Only saving to the Bot Library needs a clear yes.
 5. The person can open the folder in the VS Code panel any time to edit by hand. Tell them, and re-read the files
    after they edit.
 
