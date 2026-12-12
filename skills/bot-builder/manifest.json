@@ -1,0 +1,19 @@
+{
+  "id": "bot-builder",
+  "name": "Bot Builder",
+  "version": "1.0.0",
+  "description": "Build a new bot together with the person in chat: a chat bot (instructions, look, skills) or a code bot (a small program in its own folder), then test it and save it to the Bot Library.",
+  "defaultEnabled": true,
+  "triggerTerms": [
+    "make a bot",
+    "build a bot",
+    "create a bot",
+    "new bot",
+    "bot builder",
+    "code a bot",
+    "program a bot",
+    "publish my bot",
+    "bot library"
+  ],
+  "requiredCapabilities": []
+}
