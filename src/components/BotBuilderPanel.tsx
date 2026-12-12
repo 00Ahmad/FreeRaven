@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot as BotIcon, Code2, Loader2, MessageSquare, Trash2 } from "lucide-react";
+import { Bot as BotIcon, Loader2, MessageSquare, Trash2 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { showToolsOverlay } from "@/lib/tools-overlay";
@@ -29,7 +29,7 @@ export function BotBuilderPanel() {
     try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     setBusy(null);
   };
-  const talk = (mode: "chat" | "code") => run(`talk-${mode}`, async () => {
+  const talk = () => run("talk", async () => {
     const response = await api<{ bot: Bot }>("/api/bot-builder", { method: "POST", body: "{}" });
     dispatch({ type: "botPatched", bot: response.bot });
     openBot(dispatch, response.bot, showThreads);
@@ -47,23 +47,17 @@ export function BotBuilderPanel() {
   });
   const remove = (id: string) => run(`remove-${id}`, async () => { await api(`/api/bot-shelf/${id}`, { method: "DELETE" }); await reload(); });
 
-  const card = "flex flex-1 flex-col items-start gap-1 rounded-lg border border-ink/10 p-4 text-left hover:bg-raised-hover disabled:opacity-60";
+  const card = "flex flex-col items-start gap-1 rounded-lg border border-ink/10 p-4 text-left hover:bg-raised-hover disabled:opacity-60";
   return (
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{t("builder.makeTitle")}</h3>
         <p className="text-xs text-ink/70">{t("builder.makeHint")}</p>
-        <div className="flex gap-3">
-          <button type="button" className={card} disabled={busy !== null} onClick={() => void talk("chat")}>
-            <MessageSquare className="size-5" /><span className="text-sm font-medium">{t("builder.chatBot")}</span>
-            <span className="text-xs text-ink/70">{t("builder.chatBotHint")}</span>
-          </button>
-          <button type="button" className={card} disabled={busy !== null} onClick={() => void talk("code")}>
-            <Code2 className="size-5" /><span className="text-sm font-medium">{t("builder.codeBot")}</span>
-            <span className="text-xs text-ink/70">{t("builder.codeBotHint")}</span>
-          </button>
-        </div>
-        {(busy === "talk-chat" || busy === "talk-code") && <Loader2 className="size-4 animate-spin" />}
+        <button type="button" className={card} disabled={busy !== null} onClick={() => void talk()}>
+          <MessageSquare className="size-5" /><span className="text-sm font-medium">{t("builder.start")}</span>
+          <span className="text-xs text-ink/70">{t("builder.startHint")}</span>
+        </button>
+        {busy === "talk" && <Loader2 className="size-4 animate-spin" />}
       </section>
 
       <section className="flex flex-col gap-2">

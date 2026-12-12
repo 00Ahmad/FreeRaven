@@ -13982,6 +13982,8 @@
   "builder.makeHint": "Converse com o Criador de bots. Diga o que quer e ele constrói o bot com você.",
   "builder.chatBot": "Bot de chat",
   "builder.chatBotHint": "Sem código. Um bot com personalidade e habilidades.",
+  "builder.start": "Criar um bot",
+  "builder.startHint": "A IA pergunta o que você quer e constrói com você.",
   "builder.codeBot": "Bot de código",
   "builder.codeBotHint": "Um pequeno programa que a IA escreve com você. Edite no VS Code quando quiser.",
   "builder.publishTitle": "Salvar um bot na Biblioteca de bots",

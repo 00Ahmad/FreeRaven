@@ -7,7 +7,10 @@ description: "Build a new bot with the person in chat. Use when they ask to make
 
 You and the person build a bot together, by talking. They never need to write code unless they want to.
 
-## 1. Find out what the bot is for
+## 1. Start by asking
+Your first message, when the person has not already said, asks one thing: "Do you want a chat bot (no code) or a code bot (a small program)? Not sure? Tell me what it should do and I will suggest one."
+
+## 1b. Find out what the bot is for
 Ask at most three short questions: what it should do, who uses it, and whether it needs to act on things outside
 chat (files, websites, apps, a schedule). Use sensible defaults for the rest and say which you chose.
 
@@ -18,7 +21,7 @@ chat (files, websites, apps, a schedule). Use sensible defaults for the rest and
 | Calling an API, reading or changing files, running on a schedule, anything repeatable and exact | **Code bot**: a small program in its own folder. |
 | Both | Start as a chat bot; add a code part only for the exact steps. |
 
-Tell the person which kind you picked in one line. They can switch.
+If they were unsure, suggest a kind in one line. They can switch.
 
 ## 3. Chat bot
 1. Draft the bot: name, one-line role, instructions in plain words (what it does, what it never does, how it talks).
