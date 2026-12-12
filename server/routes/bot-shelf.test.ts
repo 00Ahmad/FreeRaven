@@ -29,6 +29,14 @@ function setup() {
 }
 
 describe("bot shelf routes", () => {
+  it("gives the code studio the bot's own folder, or the folder its conversation writes to", async () => {
+    const { dir, bots, call } = setup();
+    bots.push({ id: "own", threadId: "t1", cwd: join(dir, "prog") }, { id: "chatty", threadId: "t2" });
+    expect((await call("GET", "/api/code-studio/own/folder"))?.body.folder).toBe(join(dir, "prog"));
+    const folder = (await call("GET", "/api/code-studio/chatty/folder"))?.body.folder;
+    expect(folder).toBe(join(dir, "task-workspaces", "chatty", "t2"));
+    expect((await call("GET", "/api/code-studio/nobody/folder"))?.status).toBe(404);
+  });
   it("opens one Bot Builder that asks which kind first", async () => {
     const { bots, messages, call } = setup();
     expect((await call("POST", "/api/bot-builder"))?.body.created).toBe(true);

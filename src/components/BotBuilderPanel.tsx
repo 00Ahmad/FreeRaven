@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot as BotIcon, Loader2, MessageSquare, Trash2 } from "lucide-react";
+import { Bot as BotIcon, Code2, Loader2, MessageSquare, Trash2 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
+import { openCodeStudio } from "@/lib/code-studio";
 import { showToolsOverlay } from "@/lib/tools-overlay";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { api, openBot, type Bot } from "@/state/store";
@@ -29,10 +30,11 @@ export function BotBuilderPanel() {
     try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : String(cause)); }
     setBusy(null);
   };
-  const talk = () => run("talk", async () => {
+  const talk = (studio = false) => run(studio ? "studio" : "talk", async () => {
     const response = await api<{ bot: Bot }>("/api/bot-builder", { method: "POST", body: "{}" });
     dispatch({ type: "botPatched", bot: response.bot });
     openBot(dispatch, response.bot, showThreads);
+    openCodeStudio(studio ? response.bot.id : null);
     showToolsOverlay(null);
   });
   const publish = () => run("publish", async () => {
@@ -57,7 +59,11 @@ export function BotBuilderPanel() {
           <MessageSquare className="size-5" /><span className="text-sm font-medium">{t("builder.start")}</span>
           <span className="text-xs text-ink/70">{t("builder.startHint")}</span>
         </button>
-        {busy === "talk" && <Loader2 className="size-4 animate-spin" />}
+        <button type="button" className={card} disabled={busy !== null} onClick={() => void talk(true)}>
+          <Code2 className="size-5" /><span className="text-sm font-medium">{t("builder.studio")}</span>
+          <span className="text-xs text-ink/70">{t("builder.studioHint")}</span>
+        </button>
+        {(busy === "talk" || busy === "studio") && <Loader2 className="size-4 animate-spin" />}
       </section>
 
       <section className="flex flex-col gap-2">

@@ -13995,5 +13995,11 @@
   "builder.shelfTitle": "Sua Biblioteca de bots",
   "builder.shelfEmpty": "Nada aqui ainda. Publique um bot para vê-lo.",
   "builder.install": "Adicionar",
-  "builder.remove": "Remover da biblioteca"
+  "builder.remove": "Remover da biblioteca",
+  "builder.studio": "Estúdio de bot de código",
+  "builder.studioHint": "Chat à esquerda e um editor à direita onde a IA escreve o código ao vivo.",
+  "studio.title": "Estúdio de código",
+  "studio.close": "Fechar estúdio de código",
+  "studio.toggle": "Estúdio de código (chat e editor lado a lado)",
+  "studio.starting": "Iniciando o editor..."
 }

@@ -13995,5 +13995,11 @@
   "builder.shelfTitle": "Your Bot Library",
   "builder.shelfEmpty": "Nothing here yet. Publish a bot to see it.",
   "builder.install": "Add",
-  "builder.remove": "Remove from library"
+  "builder.remove": "Remove from library",
+  "builder.studio": "Code bot studio",
+  "builder.studioHint": "Chat on the left, an editor on the right where the AI writes the code live.",
+  "studio.title": "Code studio",
+  "studio.close": "Close code studio",
+  "studio.toggle": "Code studio (chat and editor side by side)",
+  "studio.starting": "Starting the editor..."
 }

@@ -1,6 +1,7 @@
 // The Bot Builder's routes. GET /api/bot-shelf lists published bots; POST publishes one of your bots; POST
 // /api/bot-shelf/:id/install makes a new bot from a shelf entry; DELETE removes an entry; POST /api/bot-builder opens
 // (making it the first time) the Bot Builder bot you chat with. Admin scope, so a bot's own shell never reaches them.
+import { mkdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { randomBytes } from "node:crypto";
 
@@ -37,6 +38,15 @@ export function createBotShelfRoutes(deps: BotShelfRouteDeps): RouteHandler {
         deps.store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: BOT_BUILDER_GREETING });
       }
       return json(res, 200, { bot: deps.wireBot(bot), created: !existing });
+    }
+    // The folder the code studio's editor opens: the bot's own program folder, or the folder its conversation writes files to.
+    const studio = /^\/api\/code-studio\/([\w-]+)\/folder$/.exec(path);
+    if (studio && method === "GET") {
+      const bot = deps.store.bot(studio[1]!);
+      if (!bot) return json(res, 404, { error: "That bot is gone." });
+      const folder = bot.cwd ? resolve(bot.cwd) : join(deps.dataDir, "task-workspaces", bot.id, bot.threadId);
+      try { mkdirSync(folder, { recursive: true }); } catch (cause) { return json(res, 500, { error: cause instanceof Error ? cause.message : String(cause) }); }
+      return json(res, 200, { folder });
     }
     if (path === "/api/bot-shelf" && method === "GET") return json(res, 200, { bots: shelf.list().map(summary) });
     if (path === "/api/bot-shelf" && method === "POST") {

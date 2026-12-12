@@ -1,3 +1,5 @@
+import { CodeStudioPanel } from "@/components/CodeStudioPanel";
+import { useCodeStudio } from "@/lib/code-studio";
 import { ToolsOverlayGate } from "@/components/ToolsOverlayGate";
 import { CodeApprovalPrompt } from "@/components/AuthenticatorPanel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -158,6 +160,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
     bots.filter((bot) => !bot.hidden && !isPlaceId(bot.id)).reduce((sum, bot) => sum + botUnreadCount(bot), 0) +
     groups.filter((group) => group.unread).length;
   const remoteClient = window.ogb?.remoteClient?.active === true;
+  const studioBotId = useCodeStudio();
   const twoSidePanelsFit = useMediaQuery(TWO_SIDE_PANELS_FIT, true);
   const sidebarAndPanelFit = useMediaQuery(SIDEBAR_AND_PANEL_FIT, true);
   const sidebarAndNarrowPanelFit = useMediaQuery(SIDEBAR_AND_NARROW_PANEL_FIT, true);
@@ -581,6 +584,7 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       )}
       <AppPreviewPanel />
       <FilePreviewPanel threadId={group?.threadId ?? bot?.threadId} />
+      {studioBotId && bot && bot.id === studioBotId && !group && !isPlaceId(bot.id) && <CodeStudioPanel key={`studio:${bot.id}`} bot={bot} />}
       {forkPanel && sidebarInline && !feedThreadFull && <ForkPanel />}
       {!forkPanel && roomPanelOpen && group && (
         <RoomPanel key={`room:${group.id}`} group={group} overlay={notificationFeed && notificationsOpen && !twoSidePanelsFit} />
