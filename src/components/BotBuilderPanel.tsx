@@ -63,14 +63,16 @@ export function BotBuilderPanel() {
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">{t("builder.publishTitle")}</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label={t("builder.pickBot")} value={botId} onChange={(e) => setBotId(e.target.value)} className="rounded-md border border-ink/15 bg-transparent px-2 py-1 text-sm">
-            <option value="">{t("builder.pickBot")}</option>
-            {bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
-          </select>
-          <select aria-label={t("builder.kind")} value={kind} onChange={(e) => setKind(e.target.value as "chat" | "code")} className="rounded-md border border-ink/15 bg-transparent px-2 py-1 text-sm">
-            <option value="chat">{t("builder.chatBot")}</option>
-            <option value="code">{t("builder.codeBot")}</option>
-          </select>
+          <div role="group" aria-label={t("builder.pickBot")} className="flex w-full flex-wrap gap-2">
+            {bots.map((bot) => (
+              <button key={bot.id} type="button" aria-pressed={botId === bot.id} onClick={() => setBotId(bot.id)} className={`rounded-full border px-3 py-1 text-sm ${botId === bot.id ? "border-ink bg-ink text-card" : "border-ink/15 hover:bg-raised-hover"}`}>{bot.name}</button>
+            ))}
+          </div>
+          <div role="group" aria-label={t("builder.kind")} className="flex gap-2">
+            {(["chat", "code"] as const).map((k) => (
+              <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={`rounded-full border px-3 py-1 text-sm ${kind === k ? "border-ink bg-ink text-card" : "border-ink/15 hover:bg-raised-hover"}`}>{k === "chat" ? t("builder.chatBot") : t("builder.codeBot")}</button>
+            ))}
+          </div>
           <button type="button" disabled={!botId || busy !== null} onClick={() => void publish()} className="rounded-md bg-ink px-3 py-1 text-sm text-card disabled:opacity-50">{t("builder.publish")}</button>
         </div>
         <p className="text-xs text-ink/60">{t("builder.localOnly")}</p>
