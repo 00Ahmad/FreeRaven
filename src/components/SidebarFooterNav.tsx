@@ -1,4 +1,4 @@
-import { AppWindow, Code2, FolderOpen, KeyRound, Library, FolderTree, Globe, Puzzle, Rocket, Sparkles, UsersRound, Zap } from "lucide-react";
+import { AppWindow, Bot, Code2, FolderOpen, KeyRound, Library, FolderTree, Globe, Puzzle, Rocket, Sparkles, UsersRound, Zap } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
 import { useAppTriggers } from "@/lib/app-triggers";
@@ -151,7 +151,7 @@ export function SidebarFooterNav({
   />;
   const overlay = useToolsOverlay();
   if (!advanced && !iconsOnly) return null;
-  const toolRow = (id: "library" | "vscode" | "keychain", icon: ReactNode) => <NavRow
+  const toolRow = (id: "library" | "vscode" | "keychain" | "builder", icon: ReactNode) => <NavRow
     id={id}
     label={t(`sidebar.nav.${id}`)}
     iconsOnly={iconsOnly || toolbar}
@@ -162,6 +162,7 @@ export function SidebarFooterNav({
   />;
   const toolRows = <>
     {toolRow("library", <Library size={iconSize} className={tone(overlay === "library")} />)}
+    {toolRow("builder", <Bot size={iconSize} className={tone(overlay === "builder")} />)}
     {toolRow("vscode", <Code2 size={iconSize} className={tone(overlay === "vscode")} />)}
     {toolRow("keychain", <KeyRound size={iconSize} className={tone(overlay === "keychain")} />)}
   </>;
