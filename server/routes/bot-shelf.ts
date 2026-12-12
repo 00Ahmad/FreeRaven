@@ -15,8 +15,10 @@ export const BOT_BUILDER_SOUL = [
   "When they are happy, offer to save the bot to the Bot Library (the Publish button on the Bot Builder screen). Never put passwords or tokens in a bot.",
 ].join("\n");
 
+export const BOT_BUILDER_GREETING = "Hi, I am the Bot Builder. Do you want a chat bot (no code) or a code bot (a small program)? Not sure? Tell me what the bot should do and I will suggest one.";
+
 export interface BotShelfRouteDeps {
-  store: Pick<Store, "bot" | "bots" | "createBot">;
+  store: Pick<Store, "bot" | "bots" | "createBot" | "appendMessage">;
   dataDir: string;
   wireBot(bot: BotRecord): unknown;
 }
@@ -29,7 +31,11 @@ export function createBotShelfRoutes(deps: BotShelfRouteDeps): RouteHandler {
   return async ({ req, res, path, method, json, readBody }) => {
     if (path === "/api/bot-builder" && method === "POST") {
       const existing = deps.store.bots.find((bot) => bot.description === BOT_BUILDER_MARK);
-      const bot = existing ?? deps.store.createBot({ name: "Bot Builder", title: "Makes bots with you", description: BOT_BUILDER_MARK, soul: BOT_BUILDER_SOUL, color: "violet" });
+      let bot = existing;
+      if (!bot) {
+        bot = deps.store.createBot({ name: "Bot Builder", title: "Makes bots with you", description: BOT_BUILDER_MARK, soul: BOT_BUILDER_SOUL, color: "purple" }, { seedMessages: false });
+        deps.store.appendMessage(bot.threadId, { role: "bot", kind: "text", text: BOT_BUILDER_GREETING });
+      }
       return json(res, 200, { bot: deps.wireBot(bot), created: !existing });
     }
     if (path === "/api/bot-shelf" && method === "GET") return json(res, 200, { bots: shelf.list().map(summary) });
@@ -58,7 +64,7 @@ export function createBotShelfRoutes(deps: BotShelfRouteDeps): RouteHandler {
         cwd = join(deps.dataDir, "bot-code", `${slug(entry.name)}-${randomBytes(3).toString("hex")}`);
         try { writeCodeFolder(cwd, entry.files); } catch (cause) { return json(res, 400, { error: cause instanceof Error ? cause.message : String(cause) }); }
       }
-      const bot = deps.store.createBot({ name: entry.name, title: entry.title, description: entry.description, soul: entry.soul, color: entry.color, ...(cwd ? { cwd } : {}) });
+      const bot = deps.store.createBot({ name: entry.name, title: entry.title, description: entry.description, soul: entry.soul, color: entry.color as BotRecord["color"], ...(cwd ? { cwd } : {}) });
       return json(res, 200, { bot: deps.wireBot(bot) });
     }
     if (!match[2] && method === "DELETE") { shelf.remove(entry.id); return json(res, 200, { ok: true }); }
