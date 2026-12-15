@@ -296,7 +296,7 @@ A box is checked when the task is built and passes typecheck and lint. Per your 
 
 Run on this copy and on a clean copy of the base commit (2695541f), same settings (`FR_VITEST_WORKERS=8 FR_VITEST_E2E=host`).
 - Typecheck, lint, `check:contrast`: pass
-- `i18n:check`: fails only on the 4 corrected English sentences (your call, below)
+- `i18n:check`: passes (the corrected sentences are now translated)
 - App tests (`src`): 15,328 tests, 15,310 pass. Of the 14 failures, 12 fail on the base commit too. The other 2 are the Settings key search (`SettingsModal.keys.dom`): it waits 1 second for the AI page to load and fails the same way on the base commit when run alone; given 10 seconds it passes
 - Desktop tests: 7 failing files, the same 7 as on the base commit (cloud-sync-engine, cloud-sync-scan, elevated-install, lent-staged, server-install-plan, server-install, two-places)
 - Server and shared code: not changed by the overhaul, so not rerun
@@ -355,7 +355,7 @@ Tests that check the old places of things moved so far (expected to fail until u
 
 None (your rule: use the old words). Every word the overhaul added was swapped for one the app already had, and deleted from en.json. The main swaps: Inbox "From {app}" → "From {name}"; Automations "When something happens" → "Triggers", "Nothing has run yet." → "No runs yet."; New bot "Fill it in yourself" → "Set it up yourself"; Apps "For developers" → "Developer tools"; Settings "Admins" → "Admin"; "Bot Library" → "Your Bot Library"; "Publish a bot…" → "Publish"; place menu "Add a place…" → "Add a place for your bots" and "{name} settings…" → "Open settings for {name}"; office network step 1 → "Add connector"; the "Learning" group is gone (the switches are back under Early features); the screen's Keys menu became Tab / Esc / Ctrl–Alt–Del buttons; the screen size switch was removed (Full screen / Exit full screen already do it)
 - Some of the reused words were never translated in every language (the app already shows English there): "Your Bot Library" and "Publish" in 1 of 18 languages, "Add connector" in 4, "Open settings for {name}" and "Paused" in 8. That was already the case before the overhaul
-- Still waiting on your call: the 4 corrected English sentences (`settings.experimental.skillAuthoringDetail`, `skills.learned.hintOn`, `settings.experimental.skillAuthoringShort`, `vscode.notInstalled`) make their translations stale: go back to the old wording, or keep the fix and translate just those 4
+- Done when you asked to push: the corrected English sentences kept, and their stale translations redone in every language that had them (the pre-push check blocks stale ones). Say if you'd rather have the old wording back
 
 ## Words no longer shown (kept until you decide)
 
