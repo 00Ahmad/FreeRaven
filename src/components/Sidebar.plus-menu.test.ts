@@ -2,7 +2,7 @@
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, admin: true as boolean | null, team: false, state: {} as Record<string, unknown>, dispatch: vi.fn() }));
+const fixture = vi.hoisted(() => ({ values: [] as unknown[], index: 0, admin: true as boolean | null, team: false, state: {} as Record<string, unknown>, dispatch: vi.fn(), newBotSheets: [] as unknown[] }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
   useState: (initial: unknown) => {
@@ -24,6 +24,10 @@ vi.mock("react", async (original) => ({
 }));
 vi.mock("react-dom", () => ({ createPortal: (node: ReactNode) => node }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
+vi.mock("@/lib/new-bot-sheet", async (original) => ({
+  ...await original<typeof import("@/lib/new-bot-sheet")>(),
+  openNewBotSheet: (request = {}) => { fixture.newBotSheets.push(request); },
+}));
 vi.mock("./MenuMotion", () => ({
   useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "", exitProps: {} }),
   useHeldMenuMotion: (value: unknown) => ({ shown: value !== null, value, closing: false, className: "", exitProps: {} }),
@@ -86,10 +90,12 @@ describe("the sidebar's + menu", () => {
     expect(plusMenu(true, true)).toEqual(["New bot", "New group chat", "Add department", "Templates", "Import…"]);
   });
 
-  it("makes the new bot where the person is, as before", () => {
+  it("opens the New bot sheet for the place the person is in, as before", () => {
     fixture.dispatch.mockClear();
+    fixture.newBotSheets = [];
     (openPlusMenu(true).find((node) => node.type === NewBotItems)!.props.onNewBot as () => void)();
-    expect(fixture.dispatch.mock.calls).toEqual([[{ type: "newBot" }]]);
+    expect(fixture.newBotSheets).toEqual([{}]);
+    expect(fixture.dispatch.mock.calls).toEqual([]);
   });
 
   it("offers neither to someone without the admin scope anywhere else, who keeps New group chat", () => {

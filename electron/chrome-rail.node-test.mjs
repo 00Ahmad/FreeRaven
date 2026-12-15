@@ -440,7 +440,7 @@ test("every page beside the rail, from any server, gets the button's bridge, lea
   remote.hear("rail:state", { available: true, hidden: true });
   assert.deepEqual(plain(heard), [{ available: true, hidden: false }]);
   const local = pageWithPreload("http://127.0.0.1:8799", "/");
-  assert.deepEqual(Object.keys(local.bridge.rail), ["state", "drawsFrame", "setHidden", "onState", "openComputer", "onAct", "setUnread", "showLook", "act", "onUnread", "expand", "onLook", "onSkin", "onFramed"]);
+  assert.deepEqual(Object.keys(local.bridge.rail), ["state", "drawsFrame", "setHidden", "onState", "openComputer", "onAct", "setUnread", "showLook", "act", "onUnread", "expand", "onLook", "onSkin", "onFramed", "onOpenSheet"]);
   const framed = [];
   const unheard = local.bridge.rail.onFramed((value) => framed.push(value));
   local.hear("rail:framed", false);

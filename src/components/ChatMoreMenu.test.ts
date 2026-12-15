@@ -44,7 +44,7 @@ vi.mock("./SidebarPopoverMenu", async (importOriginal) => ({
   },
 }));
 
-const { ChatMoreMenu, ChatHeaderMenu } = await import("./ChatMoreMenu");
+const { ChatMoreMenu } = await import("./ChatMoreMenu");
 const { rememberLimits } = await import("@/lib/limit-resets");
 afterAll(() => vi.unstubAllGlobals());
 
@@ -226,26 +226,19 @@ describe("the phone header's ⋯", () => {
   });
 });
 
-describe("ChatHeaderMenu, Advanced mode's header ⋯", () => {
-  it("keeps main's items, trigger and hover menu below the header", () => {
+describe("the chat's ⋯ in Advanced mode", () => {
+  it("keeps main's items, with no thread items", () => {
     fixture.advanced = true;
-    const menu = menuOf(createElement(ChatHeaderMenu, { bot }));
+    const menu = menuOf(createElement(ChatMoreMenu, { bot }));
     expect(keys(menu.items)).toEqual(["find", "start-fresh", "publish", "copy", "download", "activity", "inspector"]);
     expect(menu.items.find((item) => item.key === "inspector")).toMatchObject({ separatorBefore: true });
     expect(menu.items.every((item) => !item.disabled && item.heading !== "In Advanced mode")).toBe(true);
-    expect(menu).toMatchObject({ placement: "below", openOnHover: true });
-    expect(menu.trigger).toMatch(/data-testid="chat-more" class="flex size-9 items-center justify-center rounded-full /);
-  });
-
-  it("has no thread items even if rendered by ChatMoreMenu in Advanced mode", () => {
-    fixture.advanced = true;
-    expect(keys(menuOf(createElement(ChatMoreMenu, { bot })).items)).not.toContain("threads");
   });
 
   it("lists the threads when the Threads setting hides them from the sidebar", () => {
     fixture.advanced = true;
     fixture.threadsChosen = false;
-    const items = menuOf(createElement(ChatHeaderMenu, { bot })).items;
+    const items = menuOf(createElement(ChatMoreMenu, { bot })).items;
     expect(keys(items)).toEqual(expect.arrayContaining(["new-thread", "threads"]));
     expect(items.find((item) => item.key === "threads")!.submenu).toHaveLength(3);
   });
@@ -253,15 +246,14 @@ describe("ChatHeaderMenu, Advanced mode's header ⋯", () => {
 
 describe("Set as main thread, for the conversation on screen", () => {
   const withSide = (extra: Partial<Task>): Bot => ({ ...bot, tasks: bot.tasks!.map((each) => (each.threadId === "side" ? { ...each, ...extra } : each)) });
-  const setMain = (item: Bot, menu: typeof ChatMoreMenu | typeof ChatHeaderMenu = ChatHeaderMenu) =>
-    menuOf(createElement(menu, { bot: item })).items.find((one) => one.key === "set-main");
+  const setMain = (item: Bot) => menuOf(createElement(ChatMoreMenu, { bot: item })).items.find((one) => one.key === "set-main");
 
   it("makes the open conversation the bot's main thread, in Simple and Advanced", () => {
     fixture.ownerOrAdmin = true;
     for (const advanced of [false, true]) {
       fixture.advanced = advanced;
       fixture.dispatch.mockClear();
-      const item = setMain(bot, ChatMoreMenu)!;
+      const item = setMain(bot)!;
       expect(item).toMatchObject({ label: "Set as main thread", disabled: false });
       item.onSelect();
       expect(fixture.dispatch).toHaveBeenCalledWith({ type: "updateBot", botId: "pepper", patch: { mainThreadChoice: "side" } });
@@ -292,11 +284,11 @@ describe("Set as main thread, for the conversation on screen", () => {
 
 describe("sharing the conversation on screen, on a team", () => {
   const withSide = (extra: Partial<Task>): Bot => ({ ...bot, tasks: bot.tasks!.map((each) => (each.threadId === "side" ? { ...each, ...extra } : each)) });
-  const shareKeys = (item: Bot) => keys(menuOf(createElement(ChatHeaderMenu, { bot: item })).items).filter((key) => key.startsWith("share-"));
+  const shareKeys = (item: Bot) => keys(menuOf(createElement(ChatMoreMenu, { bot: item })).items).filter((key) => key.startsWith("share-"));
 
   it("offers its own person both shares of a private conversation, each opening its confirm step", () => {
     fixture.team = true;
-    const items = menuOf(createElement(ChatHeaderMenu, { bot: withSide({ private: true }) })).items;
+    const items = menuOf(createElement(ChatMoreMenu, { bot: withSide({ private: true }) })).items;
     expect(items.filter((item) => item.key.startsWith("share-")).map((item) => item.label)).toEqual(["Share with the team", "Share with…"]);
     items.find((item) => item.key === "share-team")!.onSelect();
     expect(fixture.open).toHaveBeenLastCalledWith({ kind: "team", botId: "pepper", threadId: "side" });

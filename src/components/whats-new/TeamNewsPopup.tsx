@@ -22,6 +22,7 @@ const WORDS: Record<TeamNewsSlide, { title: LocaleKey; body: LocaleKey; picture:
   departments: { title: "teamNews.departments.title", body: "teamNews.departments.body", picture: "teamNews.departments.picture" },
   officeNetwork: { title: "teamNews.officeNetwork.title", body: "teamNews.officeNetwork.body", picture: "teamNews.officeNetwork.picture" },
 };
+export const teamNewsTitle = (slide: TeamNewsSlide): LocaleKey => WORDS[slide].title;
 const SHOTS: Partial<Record<TeamNewsSlide, { light: string; dark: string }>> = {
   ownApps: { light: ownAppsLight, dark: ownAppsDark },
   departments: { light: departmentsLight, dark: departmentsDark },

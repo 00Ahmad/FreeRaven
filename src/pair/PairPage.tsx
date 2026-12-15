@@ -17,12 +17,14 @@ import {
 } from "../lib/session";
 import { pairedDestination } from "../lib/phone-pairing";
 import { t } from "../lib/i18n";
+import { cn } from "../lib/cn";
+import { SETUP_BODY, SETUP_BUTTON, SETUP_TITLE, SetupPage } from "../components/onboarding/setup-look";
 import { formatPairingCode, PAIRING_INPUT_PROBLEM_KEY, readPairingInput } from "../../shared/pairing-code";
 import { isPrivateHost } from "../../shared/private-host";
 import { serverFetch } from "../lib/relay-server";
 
-const input = "mt-1 w-full rounded-md border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
-const button = "mt-5 w-full rounded-md bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink disabled:opacity-50";
+const input = "mt-1 w-full rounded-lg border border-hairline/40 bg-inset px-3 py-2 text-[14px] text-ink outline-none focus:border-accent-border";
+const button = cn(SETUP_BUTTON, "mt-5");
 const fieldLabel = "mt-4 block text-[12px] font-medium text-ink-secondary";
 
 /** Only the desktop app pairs from a link at once; a browser asks, so a sent link cannot sign it in unseen. */
@@ -99,9 +101,9 @@ export function backToComputer(ogb: Window["ogb"] = typeof window === "undefined
 
 /** A team's page whose session ended because its person is no longer in the team: one sentence, nothing that can't work. */
 export function TeamLeftPage({ team }: { team: string | null }) {
-  return <main data-team-left className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
-    <p role="status" className="max-w-[420px] text-[16px]">{t("homeLine.left", { name: team ?? t("pair.thisFreeRaven", { app: productName() }) })}</p>
-  </main>;
+  return <SetupPage data-team-left>
+    <p role="status" className={SETUP_TITLE}>{t("homeLine.left", { name: team ?? t("pair.thisFreeRaven", { app: productName() }) })}</p>
+  </SetupPage>;
 }
 
 /** How long the page says what changed before it opens the place. */
@@ -210,28 +212,28 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
-      <div className="absolute left-3 top-12 max-w-[280px]"><DesktopWorkspaceSwitcher /></div>
-      <div className="w-full max-w-[420px]">
+    <SetupPage>
+      <div className="absolute left-3 top-12 max-w-[280px] text-left"><DesktopWorkspaceSwitcher /></div>
+      <div className="w-full">
         {where && unencryptedPublic(where) ? <p role="alert" className="mb-4 rounded-md border border-warning/30 bg-warning/10 px-3 py-2 text-[13px] text-warning">{t("pair.notEncrypted")}</p> : null}
         {joined !== null ? (
           <div role="status" data-pair-joined="">
-            <p className="text-[20px] font-semibold">{t("pair.joined", { name: joined.name })}</p>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">{window.ogb?.workspaces ? t("pair.joinedDesktop", { name: joined.name }) : t("pair.joinedBrowser")}</p>
+            <p className={SETUP_TITLE}>{t("pair.joined", { name: joined.name })}</p>
+            <p className={cn(SETUP_BODY, "mt-2")}>{window.ogb?.workspaces ? t("pair.joinedDesktop", { name: joined.name }) : t("pair.joinedBrowser")}</p>
             <a href={joined.to} className="mt-4 inline-block text-[14px] text-accent underline">{t("pair.openNow")}</a>
           </div>
         ) : opening ? (
-          <p role="status" className="text-[20px] font-semibold">{cloudHome ? t("pair.openingCloud") : t("pair.connectingTo", { name: environment?.label ?? t("pair.thisFreeRaven") })}</p>
+          <p role="status" className={SETUP_TITLE}>{cloudHome ? t("pair.openingCloud") : t("pair.connectingTo", { name: environment?.label ?? t("pair.thisFreeRaven") })}</p>
         ) : <>
-        <h1 className="text-[20px] font-semibold">{pairTitle(environment, mode)}</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
+        <h1 className={SETUP_TITLE}>{pairTitle(environment, mode)}</h1>
+        <p className={cn(SETUP_BODY, "mt-2")}>
           {environment && !cloudHome ? `${t("pair.version", { version: environment.version, platform: environment.platform })} ` : ""}
           {pairIntro({ mode, sent, email, cloudHome })}
         </p>
         {reasonWorthShowing(reason, reasonKey) && !connected ? <p className="mt-3 text-[13px] text-ink-secondary">{reasonWorthShowing(reason, reasonKey)}</p> : null}
         {error && cloudHome && initialCode ? <p className="mt-3 text-[13px] text-ink-secondary">{t("pair.expired", { app: productName(), open: t("cloudHome.connect"), section: t("settings.section.cloudAccount") })}</p> : null}
-        {!connected && teamPage(environment) ? <div data-team-sign-in className="mt-4 flex flex-col items-start gap-1.5">
-          <a href={teamPage(environment)!} className="rounded-md bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink">{t("pair.team.open", { team: environment!.label })}</a>
+        {!connected && teamPage(environment) ? <div data-team-sign-in className="mt-4 flex flex-col items-center gap-1.5">
+          <a href={teamPage(environment)!} className="rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-accent-ink">{t("pair.team.open", { team: environment!.label })}</a>
           <p className="text-[13px] text-ink-secondary">{t("pair.team.openHint")}</p>
         </div> : null}
         </>}
@@ -243,7 +245,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
             </a>
           </p>
         ) : mode === "email" ? (
-          <form onSubmit={submitEmail}>
+          <form onSubmit={submitEmail} className="text-left">
             <label className={fieldLabel} htmlFor="signin-email">
               {t("cloudBuy.signIn.email")}
             </label>
@@ -296,7 +298,7 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
             </button>
           </form>
         ) : (
-          <form onSubmit={submitCode}>
+          <form onSubmit={submitCode} className="text-left">
             <label className={fieldLabel} htmlFor="pair-code">
               {t("pair.code")}
             </label>
@@ -352,6 +354,6 @@ export function PairPage({ initialCode, initialEmail = null, reason, reasonKey }
           </button>
         ) : null}
       </div>
-    </main>
+    </SetupPage>
   );
 }

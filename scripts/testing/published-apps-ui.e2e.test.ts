@@ -101,18 +101,21 @@ async function until<T>(probe: () => Promise<T> | T, what: string, timeoutMs = 3
     const shows = async (text: string) => JSON.stringify(await ui("snapshot")).includes(JSON.stringify(text).slice(1, -1));
     const shot = async (name: string) => { await new Promise((done) => setTimeout(done, 500)); await ui("screenshot", "--out", join(evidenceDir, `${name}.png`)); };
     const press = (selector: string) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
+    /** A tool's tile in the Tools popup, opening the popup from its row first. */
+    const pressTool = (id: string) => evaluate(`(() => { const tile = () => document.querySelector('[data-tools-popup] [data-sidebar-nav="${id}"]'); if (!tile()) document.querySelector("[data-sidebar-tools]")?.click(); const el = tile(); if (!el) return false; el.click(); return true; })()`);
     const openPage = async () => {
-      if (!await press('[data-sidebar-nav="published-apps"]')) throw new Error("the Tools section has no Published apps entry");
+      if (!await pressTool("published-apps")) throw new Error("the Tools popup has no Published apps tile");
       await until(() => evaluate(`Boolean(document.querySelector('[data-published-apps]:not([data-published-apps="loading"])'))`), "the Published apps page to load");
     };
     const cards = () => evaluate(`[...document.querySelectorAll('[data-published-app]')].map((card) => card.querySelector('h2').textContent)`) as Promise<string[]>;
     mkdirSync(evidenceDir, { recursive: true });
     await viewport(1280, 860);
-    // Advanced mode keeps the Tools section in the sidebar; Simple mode has the same entry in the account menu.
+    // Advanced mode keeps the Tools popup in the sidebar; Simple mode has the same entry in the account menu.
     await evaluate(`localStorage.setItem("fr-advanced-mode", "1"); window.dispatchEvent(new StorageEvent("storage", { key: "fr-advanced-mode" })); true`);
 
     // Nothing published yet: the page says what it is and how to get the first app.
-    await until(() => evaluate(`Boolean(document.querySelector('[data-sidebar-nav="published-apps"]'))`), "the Tools section's Published apps entry");
+    await until(() => evaluate(`Boolean(document.querySelector("[data-sidebar-tools]"))`), "the sidebar's Tools row");
+    await press("[data-sidebar-tools]");
     await shot("tools-menu-desktop");
     await openPage();
     expect(await cards()).toEqual([]);
@@ -159,10 +162,10 @@ async function until<T>(probe: () => Promise<T> | T, what: string, timeoutMs = 3
     // The same page chrome as Automations and its calendar: the sidebar stays, and the header is the one they share.
     const chrome = () => evaluate(`(() => { const header = document.querySelector("main > header"), title = header.querySelector("h1"), back = header.querySelector("button"), style = getComputedStyle(title);
       const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.height)]; };
-      return { header: box(header), back: box(back), title: box(title).slice(0, 2), font: [style.fontSize, style.fontWeight], sidebar: Boolean(document.querySelector('[data-sidebar-nav="automations"]')),
+      return { header: box(header), back: box(back), title: box(title).slice(0, 2), font: [style.fontSize, style.fontWeight], sidebar: Boolean(document.querySelector("[data-sidebar-tools]")),
         main: getComputedStyle(header.parentElement).backgroundColor }; })()`);
     const appsChrome = await chrome();
-    await press('[data-sidebar-nav="automations"]');
+    await pressTool("automations");
     await until(() => evaluate(`document.querySelector("main > header h1")?.textContent === "Automations"`), "the Automations page");
     await shot("automations-desktop");
     expect(appsChrome).toEqual(await chrome());

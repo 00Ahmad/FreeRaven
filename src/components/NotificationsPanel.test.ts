@@ -2,7 +2,8 @@ import { Children, createElement, isValidElement, type ReactElement, type ReactN
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { initialState, StoreContext, type Bot } from "@/state/store";
-import { ALL_BOTS, filterNotifications, notificationBots, notificationBotForAvatar, notificationThreadName, NotificationsPanel, postNotificationRead } from "./NotificationsPanel";
+import { ALL_BOTS, filterNotifications, notificationBots, notificationBotForAvatar, notificationThreadName, NotificationsList, NotificationsPanel, postNotificationRead } from "./NotificationsPanel";
+import { closeInbox, currentInboxPanel, openInbox } from "@/state/inbox";
 
 const state = {
   bots: [{ id: "b1", threadId: "t-main", tasks: [{ threadId: "t-main", title: "Notification Pane" }, { threadId: "t-2", title: "Hotpatches" }] }],
@@ -13,7 +14,8 @@ describe("a row in the bell", () => {
   const scout: Bot = { id: "scout", threadId: "main", name: "Scout", title: "", description: "", notifications: true, color: "green", unread: false, modelSelection: { instanceId: "fake", model: "m" }, messages: [],
     tasks: [{ threadId: "main", title: "Main", createdAt: 1 }, { threadId: "work", title: "@CoS · work", createdAt: 2 }] };
   const entry = (threadId: string) => ({ id: threadId, at: 1, read: true, kind: "done" as const, botId: "scout", botName: "Scout", threadId, title: "Scout finished", body: "Done" });
-  function click(threadId: string) {
+  /** Opens the row in the tray beside the chat, or in the Inbox's Notifications tab (`inInbox`). */
+  function click(threadId: string, inInbox = false) {
     const dispatch = vi.fn();
     const rows: ReactElement<{ onOpen: () => void }>[] = [];
     const walk = (node: ReactNode) => Children.forEach(node, (child) => {
@@ -22,7 +24,7 @@ describe("a row in the bell", () => {
       walk(child.props.children);
     });
     const state = { ...initialState, bots: [scout], notifications: [entry(threadId)] };
-    function Capture() { walk(NotificationsPanel()); return null; }
+    function Capture() { walk(NotificationsList({ inInbox })); return null; }
     renderToStaticMarkup(createElement(StoreContext.Provider, { value: { state, dispatch } as never }, createElement(Capture)));
     rows[0]!.props.onOpen();
     return dispatch.mock.calls.map(([action]) => action);
@@ -36,6 +38,17 @@ describe("a row in the bell", () => {
 
   it("says so when that thread is gone, never landing silently on another chat", () => {
     expect(click("deleted")).toContainEqual({ type: "notice", notice: { kind: "thread-gone", botName: "Scout" } });
+  });
+
+  it("in the Inbox's Notifications, lands on the thread the same way and closes the Inbox instead of the tray", () => {
+    openInbox({ section: "notifications" });
+    const actions = click("work", true);
+    expect(actions).toContainEqual({ type: "switchTask", botId: "scout", threadId: "work" });
+    expect(actions).toContainEqual({ type: "revealThread", threadId: "work" });
+    expect(actions).not.toContainEqual(expect.objectContaining({ type: "toggleNotifications" }));
+    expect(currentInboxPanel().open).toBe(false);
+    expect(click("deleted", true)).toContainEqual({ type: "notice", notice: { kind: "thread-gone", botName: "Scout" } });
+    closeInbox();
   });
 });
 

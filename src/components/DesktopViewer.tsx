@@ -5,6 +5,7 @@ import type RFB from "@novnc/novnc";
 import { connectDesktop, DesktopUnreachable, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { useHeldMenuMotion, useMenuMotion } from "./MenuMotion";
+import { sendDesktopKey } from "./screen-viewer/desktop-keys";
 
 function subscribeLocation(listener: () => void) {
   window.addEventListener("hashchange", listener);
@@ -166,9 +167,9 @@ export function DesktopViewer() {
           </button>}
         </form>
         {keyboardPanel && <div className="mt-4 grid grid-cols-2 gap-2 border-t border-hairline pt-4">
-          <button className={action} disabled={!connected} onClick={() => rfb.current?.sendKey(0xff09, "Tab")}>{t("desktopViewer.keyTab")}</button>
-          <button className={action} disabled={!connected} onClick={() => rfb.current?.sendKey(0xff1b, "Escape")}>{t("desktopViewer.keyEscape")}</button>
-          <button id="ctrl-alt-del" className={cn(action, "col-span-2")} disabled={!connected} onClick={() => rfb.current?.sendCtrlAltDel()}>{t("desktopViewer.keyCtrlAltDel")}</button>
+          <button className={action} disabled={!connected} onClick={() => rfb.current && sendDesktopKey(rfb.current, "tab")}>{t("desktopViewer.keyTab")}</button>
+          <button className={action} disabled={!connected} onClick={() => rfb.current && sendDesktopKey(rfb.current, "escape")}>{t("desktopViewer.keyEscape")}</button>
+          <button id="ctrl-alt-del" className={cn(action, "col-span-2")} disabled={!connected} onClick={() => rfb.current && sendDesktopKey(rfb.current, "ctrlAltDel")}>{t("desktopViewer.keyCtrlAltDel")}</button>
         </div>}
       </section>}
     </div>

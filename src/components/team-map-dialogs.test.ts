@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
 vi.mock("@/state/store", async (importOriginal) => ({ ...await importOriginal<typeof import("@/state/store")>(), api: request }));
-const { SectionContextDialog } = await import("./TeamMapPage");
+const { SectionContextDialog } = await import("./SectionContextDialog");
 const { TeamMemoryDialog } = await import("./TeamMemoryDialog");
 
 let root: Root;

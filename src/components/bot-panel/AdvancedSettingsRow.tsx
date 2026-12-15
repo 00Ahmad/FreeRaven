@@ -1,7 +1,7 @@
 import { SlidersHorizontal } from "lucide-react";
 
 import { t } from "@/lib/i18n";
-import { setAdvancedMode } from "@/lib/interface-mode";
+import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
 import { SIMPLE_ONLY } from "@/lib/simple-only";
 import { NavRow } from "./rows";
 import { useStoreDispatch } from "@/state/store-select";
@@ -9,7 +9,8 @@ import { useStoreDispatch } from "@/state/store-select";
 /** Simple mode leaves out Sending on your behalf and per-app Access; this row says they exist and opens them in Advanced mode. */
 export function AdvancedSettingsRow() {
   const dispatch = useStoreDispatch();
-  if (SIMPLE_ONLY) return null;
+  const advanced = useAdvancedMode();
+  if (SIMPLE_ONLY || advanced) return null;
   const open = () => {
     setAdvancedMode(true);
     dispatch({ type: "toggleSettings", open: true, section: "permissions" });

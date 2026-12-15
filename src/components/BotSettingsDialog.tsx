@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
 
 import { type Bot } from "@/state/store";
-import { cn } from "@/lib/cn";
-import { useCaptionChrome } from "./DesktopCapabilities";
 import { BOT_SECTIONS, appSearchPhase, searchEmptyText, sectionLabel, sectionMatches } from "./bot-settings/sections";
 import { useBotApps } from "./bot-settings/useBotApps";
 import { useBotSettingsDerived } from "./bot-settings/useBotSettingsDerived";
@@ -26,13 +23,12 @@ import { VisibilitySection } from "./bot-settings/VisibilitySection";
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { BotPanel } from "./bot-panel/PanelShell";
-import { LivesOnLine } from "./LivesOn";
+import type { AdvancedSections } from "./bot-panel/AdvancedGroup";
 import { LibraryTab } from "./bot-panel/LibraryTab";
 import { BOT_PANEL_ID, sidePanelCls, useSidePanelLeave } from "./bot-panel/side-panel";
-import { sidePanelSectionBodyCls } from "./bot-panel/rows";
 import { HistoryRollbackDialog, useBotHistory, useBotOverview } from "./bot-settings/useBotOverview";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
-import { ShareBotButton, useTeamName } from "./bot-access/ShareBotButton";
+import { useTeamName } from "./bot-access/ShareBotButton";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 /** The avatar moves with every turn of the bot, so only this section follows its motion. */
@@ -50,7 +46,6 @@ export function BotSettingsDialog({ bot, overlay = false }: {
   const derived = useBotSettingsDerived(bot);
   const dialogRef = useRef<HTMLElement | null>(null);
   useSidePanelLeave(dialogRef);
-  const { dragProps } = useCaptionChrome();
   const [query, setQuery] = useState("");
   const collapsed = !state.botSettingsExpandAccordion;
   const q = query.trim().toLowerCase();
@@ -187,122 +182,40 @@ export function BotSettingsDialog({ bot, overlay = false }: {
     }
   };
 
+  const matched = new Set(visibleSections.map((entry) => entry.id));
+  const advancedSections: AdvancedSections | null = advanced ? {
+    entries: sections.map((entry) => ({ id: entry.id, label: sectionLabel(entry), icon: entry.icon })),
+    matched,
+    query,
+    onQuery: (next) => {
+      setQuery(next);
+      dispatch({ type: "toggleSettings", open: true });
+    },
+    emptyText: q && visibleSections.length === 0 ? searchEmptyText(query.trim(), appSearchPhase(searchApps)) : null,
+    open: !collapsed && sections.some((entry) => entry.id === section) ? section : null,
+    onOpen: (id) => dispatch({ type: "toggleSettings", open: true, section: id }),
+    onBack: () => dispatch({ type: "toggleSettings", open: true }),
+    render: renderSectionBody,
+  } : null;
+
   return (
     <>
       <aside
         ref={dialogRef}
-        id={simpleView ? BOT_PANEL_ID : undefined}
+        id={BOT_PANEL_ID}
         role="dialog"
         aria-labelledby="bot-settings-title"
         tabIndex={-1}
-        className={sidePanelCls(overlay, simpleView ? "bot" : "advanced")}
+        className={sidePanelCls(overlay, "bot")}
       >
-        {simpleView ? (
-          <BotPanel
-            key={bot.id}
-            bot={bot}
-            derived={derived}
-            linkedSection={linkedSection}
-            onClose={() => dispatch({ type: "toggleSettings", open: false })}
-          />
-        ) : <>
-        <div {...dragProps} className="flex shrink-0 items-center justify-between px-4 py-3">
-          <span id="bot-settings-title" className="truncate text-[15px] font-semibold text-ink">
-            {bot.name}
-          </span>
-          <span className="flex shrink-0 items-center gap-1">
-            <ShareBotButton bot={bot} className="rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink" />
-            <button
-              type="button"
-              onClick={() => dispatch({ type: "toggleSettings", open: false })}
-              aria-label={t("botSettings.simple.close")}
-              className="rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
-            >
-              <X size={18} className="pointer-events-none" />
-            </button>
-          </span>
-        </div>
-
-        <div className="-mt-1.5 mb-3 shrink-0 px-4 empty:hidden"><LivesOnLine bot={bot} align="start" /></div>
-        <div className="mx-4 mb-4 flex shrink-0 items-center gap-2 rounded-lg border border-transparent bg-control/70 px-2.5 py-2 focus-within:border-focus">
-          <Search size={14} className="shrink-0 text-ink-secondary" />
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              dispatch({ type: "toggleSettings", open: true });
-            }}
-            onKeyDown={(e) => {
-              if (e.key !== "Escape") return;
-              e.stopPropagation();
-              if (query) setQuery("");
-              else dispatch({ type: "toggleSettings", open: false });
-            }}
-            placeholder={t("botSettings.search")}
-            aria-label={t("botSettings.searchAria")}
-            className="w-full bg-transparent text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-          />
-        </div>
-
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-          {visibleSections.length === 0 && (
-            <div className="px-4 py-4 text-[13px] leading-relaxed text-ink-secondary">
-              {searchEmptyText(query.trim(), appSearchPhase(searchApps))}
-            </div>
-          )}
-          {sections.map((entry) => {
-            const { id, icon: Icon } = entry;
-            const label = sectionLabel(entry);
-            const matched = sectionMatches(entry, q, appNames);
-            if (!matched && id !== "memory") return null;
-            const open = !collapsed && section === id;
-            return (
-              <div
-                key={id}
-                data-bot-settings-section={id}
-                className="border-b border-hairline/30"
-                hidden={!matched}
-              >
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (section === id && !collapsed) {
-                      dispatch({ type: "toggleSettings", open: true });
-                      return;
-                    }
-                    dispatch({ type: "toggleSettings", open: true, section: id });
-                  }}
-                  aria-expanded={open}
-                  className={cn(
-                    "flex w-full shrink-0 items-center gap-2.5 px-4 py-2.5 text-left text-[14px]",
-                    open ? "bg-control/60 text-ink" : "text-ink-secondary hover:bg-control/40 hover:text-ink",
-                  )}
-                >
-                  <Icon size={15} className="shrink-0" />
-                  <span className="min-w-0 flex-1 truncate">{label}</span>
-                  <ChevronDown
-                    size={16}
-                    className={cn(
-                      "shrink-0 text-ink-secondary transition-transform",
-                      open && "rotate-180",
-                    )}
-                  />
-                </button>
-                {/* Memory stays mounted (hidden when collapsed) so its unsaved draft survives a collapse. The body is keyed by bot:
-                    a switch remounts it, so no draft, row or request of the previous bot lives on under the new one. The dialog
-                    itself is not remounted, so its slide-in does not replay. */}
-                {id === "memory" ? (
-                  <div key={bot.id} hidden={!open} className={sidePanelSectionBodyCls}>
-                    {renderSectionBody("memory")}
-                  </div>
-                ) : (
-                  open && <div key={bot.id} className={sidePanelSectionBodyCls}>{renderSectionBody(id)}</div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-        </>}
+        <BotPanel
+          key={bot.id}
+          bot={bot}
+          derived={derived}
+          linkedSection={advanced ? null : linkedSection}
+          advanced={advancedSections}
+          onClose={() => dispatch({ type: "toggleSettings", open: false })}
+        />
       </aside>
       <HistoryRollbackDialog history={history} returnFocusRef={dialogRef} />
     </>

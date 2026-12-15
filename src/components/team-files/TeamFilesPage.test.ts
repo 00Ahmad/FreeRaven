@@ -89,8 +89,8 @@ describe("the Team files page", () => {
       await render();
       expect(host.textContent).toContain("One folder for everyone on Acme");
       expect(host.querySelector("nav"), "no breadcrumb at the top of a folder").toBeNull();
-      const scope = host.querySelector<HTMLSelectElement>("select[aria-label='Files scope']")!;
-      await act(async () => { scope.value = "Engineering"; scope.dispatchEvent(new Event("change", { bubbles: true })); });
+      const department = host.querySelector<HTMLButtonElement>("[data-files-sidebar] [data-files-place='team:Engineering']")!;
+      await act(async () => department.click());
       await act(async () => {});
       expect(host.textContent).not.toContain("One folder for everyone");
       expect(host.querySelector("[data-team-files-used]")).toBeNull();

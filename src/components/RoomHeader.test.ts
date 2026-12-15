@@ -26,6 +26,7 @@ const { GroupView } = await import("./GroupView");
 const { RoomHeader } = await import("./RoomHeader");
 const { captionChrome } = await import("./DesktopCapabilities");
 const { closeRoomPanel, useRoomPanel } = await import("@/lib/room-panel");
+const { RoomPanel } = await import("./room-panel/RoomPanel");
 
 const NAMES = ["Desk Manager", "Vendor Bench", "Job Board Sourcer", "Paperwork", "Phone Screener", "Matcher", "Interview Coordinator", "Submission Writer", "Timesheets"];
 const bots: Bot[] = NAMES.map((name, index) => ({
@@ -104,12 +105,17 @@ describe("the room header in Simple mode", () => {
     expect(head).not.toMatch(/>\+\d/);
   });
 
-  it("keeps every control and the instructions line in Advanced mode", () => {
+  it("gives Advanced mode the same header with its thread picker, and every other control and the instructions in Room info", () => {
     fixture.advanced = true;
     const markup = view(room());
-    expect(shown(header(markup))).toEqual(Object.keys(CONTROLS));
-    expect(header(markup)).not.toContain("data-room-name");
-    expect(markup).toContain(BULLETIN);
+    expect(shown(header(markup))).toEqual(["threads", "members"]);
+    expect(header(markup)).toContain("data-room-name");
+    expect(header(markup)).toContain("data-room-info");
+    const info = renderToStaticMarkup(createElement(RoomPanel, { group: room() }));
+    for (const row of ['data-panel-page="responder"', 'data-panel-page="folder"', 'data-panel-edit="instructions"', 'data-panel-row="members"', 'title="More"']) {
+      expect(info, row).toContain(row);
+    }
+    expect(info).toContain(BULLETIN);
   });
 
   it("keeps today's header on a remote client, which cannot open the Room panel", () => {
@@ -166,7 +172,7 @@ describe("the Simple header's buttons", () => {
     expect(onOpenMembers).toHaveBeenCalledTimes(1);
   });
 
-  it("cuts both buttons out of the window's drag region", () => {
+  it("cuts every button out of the window's drag region", () => {
     fixture.chrome = captionChrome("mac-inset");
     // Read off the markup: happy-dom's CSSStyleDeclaration drops the Electron-only property.
     const markup = renderToStaticMarkup(createElement(RoomHeader, {
@@ -175,7 +181,7 @@ describe("the Simple header's buttons", () => {
     }));
     expect(markup).toMatch(/^<div data-window-drag="" style="-webkit-app-region:drag"/);
     const buttons = markup.match(/<button[^>]*>/g)!;
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     for (const button of buttons) expect(button).toContain('style="-webkit-app-region:no-drag"');
   });
 });

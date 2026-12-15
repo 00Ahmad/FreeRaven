@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { currentCall } from "./call";
 import { isMacPlatform } from "./keyboard-shortcuts";
@@ -17,7 +17,14 @@ export function isPushToTalkPress(event: ModifierEvent): boolean {
   return modifier && event.altKey && event.ctrlKey && !event.repeat;
 }
 
-export function usePushToTalk(targetId: string, bridge: ReturnType<typeof speechBridge>, enabled: boolean, onError: () => void): boolean {
+export interface PushToTalk {
+  active: boolean;
+  available: boolean;
+  press: () => boolean;
+  release: () => void;
+}
+
+export function usePushToTalk(targetId: string, bridge: ReturnType<typeof speechBridge>, enabled: boolean, onError: () => void): PushToTalk {
   const [active, setActive] = useState(false);
   const held = useRef(false);
   const enabledRef = useRef(enabled);
@@ -31,39 +38,37 @@ export function usePushToTalk(targetId: string, bridge: ReturnType<typeof speech
     setActive(false);
   }, [enabled]);
 
+  const press = useCallback(() => {
+    if (!bridge?.speechFinish || held.current || !enabledRef.current || currentCall() !== targetId) return false;
+    held.current = true;
+    setActive(true);
+    void bridge.speechStart().catch(() => {
+      held.current = false;
+      setActive(false);
+      onErrorRef.current();
+    });
+    return true;
+  }, [bridge, targetId]);
+
+  const release = useCallback(() => {
+    if (!held.current) return;
+    held.current = false;
+    setActive(false);
+    void bridge?.speechFinish?.();
+  }, [bridge]);
+
   useEffect(() => {
     if (!bridge?.speechFinish) return;
 
-    const finish = () => {
-      if (!held.current) return;
-      held.current = false;
-      setActive(false);
-      void bridge.speechFinish?.();
-    };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (
-        held.current ||
-        !enabledRef.current ||
-        currentCall() !== targetId ||
-        !isPushToTalkPress(event)
-      ) {
-        return;
-      }
-      event.preventDefault();
-      held.current = true;
-      setActive(true);
-      void bridge.speechStart().catch(() => {
-        held.current = false;
-        setActive(false);
-        onErrorRef.current();
-      });
+      if (isPushToTalkPress(event) && press()) event.preventDefault();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       if (!held.current || (event.altKey && event.ctrlKey)) return;
       event.preventDefault();
-      finish();
+      release();
     };
-    const onBlur = () => finish();
+    const onBlur = () => release();
 
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
@@ -74,7 +79,7 @@ export function usePushToTalk(targetId: string, bridge: ReturnType<typeof speech
       window.removeEventListener("blur", onBlur);
       held.current = false;
     };
-  }, [bridge, targetId]);
+  }, [bridge, press, release]);
 
-  return active;
+  return { active, available: Boolean(bridge?.speechFinish), press, release };
 }

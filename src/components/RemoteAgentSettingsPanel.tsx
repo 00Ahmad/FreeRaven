@@ -1,13 +1,13 @@
 import { useRef, useState } from "react";
 import { useStoreDispatch } from "@/state/store-select";
-import { Bell, ChevronLeft, ImagePlus, Loader2, Trash2, X } from "lucide-react";
+import { Bell, ImagePlus, Loader2, Trash2 } from "lucide-react";
 
 import { api, type Bot } from "@/state/store";
-import { cn } from "@/lib/cn";
 import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { VoiceSettings } from "./VoiceSettings";
 import { Switch } from "./SettingsPrimitives";
-import { BotAvatar } from "./Avatar";
+import { CardFace } from "./bot-panel/CardFace";
+import { sidePanelCls } from "./bot-panel/side-panel";
 import { imageAttachmentFromFile } from "@/lib/composer-attachments";
 import { botAvatarUrlFromStoredPath } from "../../shared/bot-avatar";
 import { BOT_PROFILE_LIMITS } from "../../shared/bot-profile";
@@ -77,41 +77,22 @@ export function RemoteAgentSettingsPanel({ bot, overlay = false }: {
   };
 
   return (
-    <aside className={cn(
-      "animate-panel-in absolute inset-0 z-40 flex h-full min-w-0 flex-col border-l border-hairline/40 bg-panel",
-      overlay ? "md:left-auto md:w-[400px] md:shadow-2xl" : "md:relative md:z-20 md:w-[400px] md:shrink-0",
-    )}>
-      <div {...dragProps} className="flex items-center justify-between px-4 py-3">
-        <button
-          onClick={close}
-          aria-label={t("remoteAgent.collapse")}
-          className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-control hover:text-ink"
-        >
-          <ChevronLeft size={18} />
-        </button>
-        <span className="text-[15px] font-semibold text-ink">{t("remoteAgent.title")}</span>
-        <button
-          onClick={close}
-          aria-label={t("remoteAgent.close")}
-          className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-control hover:text-ink"
-        >
-          <X size={18} />
-        </button>
+    <aside role="dialog" aria-labelledby="remote-bot-title" data-remote-bot-panel="" className={sidePanelCls(overlay, "bot")}>
+      <div {...dragProps}>
+        <CardFace bot={bot} titleId="remote-bot-title" onClose={close}>
+          <div className="mt-3 flex gap-2">
+            <input ref={avatarInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" onChange={(event) => void uploadAvatar(event.target.files?.[0])} />
+            <button type="button" disabled={uploading || saving} onClick={() => avatarInput.current?.click()} className="flex items-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50">
+              {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {t("botIdentity.avatar")}
+            </button>
+            {bot.avatarUrl && <button type="button" disabled={saving} onClick={() => void patch({ avatarUrl: null, avatarCrop: "mascot" })} aria-label={t("remoteAgent.removeAvatar")} className="flex size-9 items-center justify-center rounded-lg text-ink-secondary hover:bg-control hover:text-danger"><Trash2 size={14} /></button>}
+          </div>
+        </CardFace>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 pb-5">
+      <div className="flex-1 overflow-y-auto px-4 pb-5">
         <div className="flex flex-col gap-4 pt-4">
           <div className="rounded-xl bg-card p-4">
-            <div className="mb-4 flex items-center gap-3">
-              <BotAvatar bot={bot} state="idle" size={64} motion="none" motionKey={0} animated={false} />
-              <div className="flex gap-2">
-                <input ref={avatarInput} type="file" accept="image/png,image/jpeg,image/gif,image/webp" className="sr-only" onChange={(event) => void uploadAvatar(event.target.files?.[0])} />
-                <button type="button" disabled={uploading || saving} onClick={() => avatarInput.current?.click()} className="flex items-center gap-1.5 rounded-lg bg-control px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-50">
-                  {uploading ? <Loader2 size={14} className="animate-spin" /> : <ImagePlus size={14} />} {t("botIdentity.avatar")}
-                </button>
-                {bot.avatarUrl && <button type="button" disabled={saving} onClick={() => void patch({ avatarUrl: null, avatarCrop: "mascot" })} aria-label={t("remoteAgent.removeAvatar")} className="flex size-9 items-center justify-center rounded-lg text-ink-secondary hover:bg-control hover:text-danger"><Trash2 size={14} /></button>}
-              </div>
-            </div>
             <label className="block text-[12px] font-medium text-ink-secondary">{t("botSettings.identity.name")}
               <input key={bot.id} defaultValue={bot.name} maxLength={BOT_PROFILE_LIMITS.name} onBlur={(event) => { const name = event.currentTarget.value.trim(); if (name && name !== bot.name) void patch({ name }); }} className="mt-1 w-full rounded-lg bg-inset px-3 py-2 text-[14px] text-ink focus:outline-none focus:ring-1 focus:ring-accent" />
             </label>

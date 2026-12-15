@@ -7,7 +7,7 @@ import { cn } from "@/lib/cn";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { PHONE_LAYOUT, useMediaQuery } from "@/lib/use-media-query";
-import { closeInbox, markAllInboxRead, readInboxLine, useInboxMarkingAll, useInboxPanel, useInboxView, widenInbox } from "@/state/inbox";
+import { closeInbox, showInboxSection, markAllInboxRead, readInboxLine, useInboxMarkingAll, useInboxPanel, useInboxView, widenInbox } from "@/state/inbox";
 import { sameJson } from "@/state/same-json";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { useActiveLocale } from "@/lib/use-active-locale";
@@ -29,6 +29,10 @@ import { useInboxHold } from "./use-inbox-hold";
 import { roundButtonCls } from "../bot-panel/rows";
 import { matchesThreadFilter, threadFilterOn, threadOwners, type ThreadFilter } from "./thread-filter";
 import { ThreadFilterBar } from "./ThreadFilterBar";
+import { InboxFromApp } from "./InboxFromApp";
+import { asInboxSection, inboxSections, SECTION_LABELS, sectionShows, type InboxSection } from "./inbox-sections";
+import { NotificationsList } from "../NotificationsPanel";
+import { useNotificationFeed } from "@/lib/notification-preferences";
 
 
 export const InboxPanel = memo(function InboxPanel() {
@@ -44,7 +48,6 @@ export const InboxPanel = memo(function InboxPanel() {
   const [query, setQuery] = useState("");
   const [showDone, setShowDone] = useState(false);
   const [filter, setFilter] = useState<ThreadFilter>({});
-  const [queueTab, setQueueTab] = useState<"all" | "my-work">("all");
   const [myWorkDept, setMyWorkDept] = useState("all");
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (event.key !== "Escape" || event.defaultPrevented) return;
@@ -129,7 +132,14 @@ export const InboxPanel = memo(function InboxPanel() {
   const fixes = inboxFixes(team?.needsYou, view).length;
   const count = forYouCount(view) + fixes;
   const openThread = useStoreSelector((state) => inboxOpenThread(state), sameJson);
-  const tabs = !reading && showMyWorkTabs;
+  const tabs = !reading;
+  const notifications = useNotificationFeed() && window.ogb?.remoteClient?.active !== true;
+  const sections = inboxSections(showMyWorkTabs, notifications);
+  const section = asInboxSection(panel.section, sections);
+  const setSection = (next: InboxSection) => showInboxSection(next);
+  const shows = (part: Parameters<typeof sectionShows>[1]) => sectionShows(section, part);
+  const shownGroups = { "for-you": shows("for-you") ? groups["for-you"] : [], activity: shows("activity") ? groups.activity : [] };
+  const sectionCount: Partial<Record<InboxSection, number>> = { all: count, "for-you": count, "my-work": myWorkAll.length };
   const tabCount = (value: number, which: string) => value > 0 && <span data-inbox-view-count={which} className="tabular-nums text-ink-tertiary">{value}</span>;
   const body = (
     <>
@@ -156,41 +166,32 @@ export const InboxPanel = memo(function InboxPanel() {
         </button>
       </div>
       {tabs && (
-        <div role="tablist" aria-label={t("inbox.myWork.views")} className="mx-[13px] mb-1.5 flex shrink-0 rounded-lg border border-hairline/40 bg-inset/60 p-0.5">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={queueTab === "all"}
-            data-inbox-view-tab="all"
-            onClick={() => setQueueTab("all")}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-              queueTab === "all" ? "bg-panel text-ink shadow-xs" : "text-ink-secondary hover:text-ink",
-            )}
-          >
-            <span>{t("inbox.myWork.allTab")}</span>
-            {tabCount(count, "all")}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={queueTab === "my-work"}
-            data-inbox-view-tab="my-work"
-            onClick={() => setQueueTab("my-work")}
-            className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
-              queueTab === "my-work" ? "bg-panel text-ink shadow-xs" : "text-ink-secondary hover:text-ink",
-            )}
-          >
-            <span>{t("inbox.myWork.tab")}</span>
-            {tabCount(myWorkAll.length, "my-work")}
-          </button>
+        <div role="tablist" aria-label={t("inbox.myWork.views")} className="mx-[13px] mb-1.5 flex shrink-0 gap-0.5 overflow-x-auto rounded-lg border border-hairline/40 bg-inset/60 p-0.5 [scrollbar-width:none]">
+          {sections.map((one) => (
+            <button
+              key={one}
+              type="button"
+              role="tab"
+              aria-selected={section === one}
+              data-inbox-view-tab={one}
+              onClick={() => setSection(one)}
+              className={cn(
+                "flex shrink-0 grow items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-[12px] font-medium transition-colors",
+                section === one ? "bg-panel text-ink shadow-xs" : "text-ink-secondary hover:text-ink",
+              )}
+            >
+              <span>{t(SECTION_LABELS[one])}</span>
+              {tabCount(sectionCount[one] ?? 0, one)}
+            </button>
+          ))}
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {reading && view ? (
           <InboxReading view={view} row={reading} now={now} position={at >= 0 ? { index: at, count: rows.length } : null} onStep={step} />
-        ) : queueTab === "my-work" && showMyWorkTabs ? (
+        ) : section === "notifications" ? (
+          <div data-inbox-notifications className="flex min-h-0 flex-1 flex-col"><NotificationsList inInbox /></div>
+        ) : section === "my-work" && showMyWorkTabs ? (
           <div className="min-h-0 flex-1 overflow-y-auto">
             {myWorkAll.length > 0 && (
               <label className="mx-[13px] my-2 flex h-8 items-center gap-2 rounded-lg bg-ink/[0.045] px-2.5 ring-[0.5px] ring-ink/[0.12] focus-within:ring-ink/30">
@@ -213,15 +214,16 @@ export const InboxPanel = memo(function InboxPanel() {
         ) : (
           <>
             <div className="min-h-0 flex-1 overflow-y-auto">
+              {shows("from-app") && <InboxFromApp />}
               {/* The conversations each bot and room pinned, at the top of the list. */}
-              {!query.trim() && <PinnedThreads rows={pinnedRows} faces={faces} now={now} current={openThread} onOpen={jump} onUnpin={(row) => dispatch(attentionUnpinAction(row))} />}
+              {!query.trim() && shows("pinned") && <PinnedThreads rows={pinnedRows} faces={faces} now={now} current={openThread} onOpen={jump} onUnpin={(row) => dispatch(attentionUnpinAction(row))} />}
               {listed.length > 0 && <label className="mx-[13px] my-2.5 flex h-8 items-center gap-2 rounded-lg bg-ink/[0.045] px-2.5 ring-[0.5px] ring-ink/[0.12] focus-within:ring-ink/30">
                 <Search size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
                 <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("inbox.search")} aria-label={t("inbox.search")}
                   className="min-w-0 flex-1 bg-transparent text-[13px] text-ink outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden" />
               </label>}
               <div data-inbox-list className="px-1.5 pb-1.5">
-                {rows.length === 0
+                {(shows("for-you") || shows("activity")) && (shownGroups["for-you"].length + shownGroups.activity.length === 0
                   ? query.trim() && listed.length
                     ? <p className="px-4 py-8 text-center text-[13px] text-ink-secondary">{t("inbox.noMatch")}</p>
                     : (
@@ -231,19 +233,19 @@ export const InboxPanel = memo(function InboxPanel() {
                         <p className="mt-1 text-[13px] leading-[18px] text-ink-tertiary">{t("inbox.emptyHint")}</p>
                       </div>
                     )
-                  : <InboxGroups groups={groups} now={now} current={held} onOpen={open} onAction={act} moreForYou={fixes > 0} />}
+                  : <InboxGroups groups={shownGroups} now={now} current={held} onOpen={open} onAction={act} moreForYou={fixes > 0 && shows("for-you")} />)}
               </div>
-              {!query.trim() && threads.owners.length > 0 && <ThreadFilterBar owners={threads.owners} filter={filter} onChange={setFilter} />}
-              {!query.trim() && threadFilterOn(filter) && !threads.any && (
+              {!query.trim() && shows("filter") && threads.owners.length > 0 && <ThreadFilterBar owners={threads.owners} filter={filter} onChange={setFilter} />}
+              {!query.trim() && shows("filter") && threadFilterOn(filter) && !threads.any && (
                 <div data-inbox-filter-empty className="flex flex-col items-center gap-1 px-4 py-6 text-center">
                   <p className="text-[13px] text-ink-secondary">{t("inbox.filter.noMatch")}</p>
                   <button type="button" onClick={() => setFilter({})} className="text-[12px] text-accent hover:underline">{t("inbox.filter.clear")}</button>
                 </div>
               )}
-              {!query.trim() && <InboxActive view={view} current={openThread} exclude={pinnedThreads} faces={faces} filter={filter} work={work} />}
+              {!query.trim() && shows("active") && <InboxActive view={view} current={openThread} exclude={pinnedThreads} faces={faces} filter={filter} work={work} />}
               {/* The finished, already-read conversations. */}
-              {!query.trim() && <FinishedThreads rows={threads.finishedRows} faces={faces} now={now} current={openThread} onOpen={jump} work={work} />}
-              {done.length > 0 && (
+              {!query.trim() && shows("finished") && <FinishedThreads rows={threads.finishedRows} faces={faces} now={now} current={openThread} onOpen={jump} work={work} />}
+              {shows("done") && done.length > 0 && (
                 <section data-inbox-done className="px-1.5 pb-1.5">
                   <button type="button" data-inbox-done-toggle aria-expanded={showDone} onClick={() => setShowDone(!showDone)}
                     className="flex w-full items-center gap-1.5 rounded-lg px-2 py-1.5 text-[12px] text-ink-tertiary hover:bg-raised/70 hover:text-ink-secondary">

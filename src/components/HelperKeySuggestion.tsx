@@ -40,7 +40,10 @@ export function HelperKeySuggestion({ threadId, message }: { threadId?: string; 
       {declined ? (
         <p dir="auto" className="mt-1 text-[13px] text-ink-secondary">{t("chat.helperSuggestion.declined")}</p>
       ) : (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
+          <button type="button" data-testid="helper-suggestion-not-now" onClick={() => void notNow()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "my-0")}>
+            {saving ? <Loader2 size={14} className="animate-spin" /> : t("chat.helperSuggestion.notNow")}
+          </button>
           <button
             type="button"
             data-testid="helper-suggestion-add"
@@ -48,9 +51,6 @@ export function HelperKeySuggestion({ threadId, message }: { threadId?: string; 
             className={ASK_PRIMARY_BUTTON}
           >
             {t("chat.helperSuggestion.addKey")}
-          </button>
-          <button type="button" data-testid="helper-suggestion-not-now" onClick={() => void notNow()} disabled={saving} className={cn(ASK_QUIET_BUTTON, "my-0")}>
-            {saving ? <Loader2 size={14} className="animate-spin" /> : t("chat.helperSuggestion.notNow")}
           </button>
         </div>
       )}

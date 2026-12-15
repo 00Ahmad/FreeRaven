@@ -427,7 +427,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
   const workingMember = members.find((member) => member.id === group.busyBotId);
   const status =
     phase === "listening"
-      ? pushToTalk
+      ? pushToTalk.active
         ? t("call.turns.pushToTalk")
         : t("call.turns.listening")
       : phase === "sending"
@@ -452,7 +452,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
   const face = speakingMember ?? workingMember ?? members[0];
   const faceState =
     speakingMember ? "sending" : workingMember ? "working" : phase === "listening" ? "listening" : normalizeState(face?.mascotExpression) ?? "happy";
-  const prompt = muted ? "" : pushToTalk ? t("call.turns.releaseToSend", { keys: pushToTalkKeys() }) : t("call.group.sayPrompt");
+  const prompt = muted ? "" : pushToTalk.active ? t("call.turns.releaseToSend", { keys: pushToTalkKeys() }) : t("call.group.sayPrompt");
   const words = phase === "listening" ? heard || prompt : phase === "speaking" ? speech.caption ?? "" : workingMember ? t("call.group.inTurn") : "";
 
   return (
@@ -472,6 +472,7 @@ export default function GroupCall({ group, members }: { group: Group; members: B
       note={note}
       noteFix={noteFix?.note === note ? noteFix.key : null}
       error={speech.error}
+      pushToTalk={pushToTalk}
       onMute={toggleMute}
       onEnd={() => endCall(group.id)}
       onStopReading={interruptSpeech}

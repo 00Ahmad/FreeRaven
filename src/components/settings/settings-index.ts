@@ -94,7 +94,7 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     synonyms: ["account", "sign in", "log in", "log out", "sign out", "email", "organization", "freeraven cloud"] },
   { id: "plan", owner: "account", labelKey: "settings.page.plan", icon: CreditCard, when: (ctx) => !ctx.client && ctx.plan,
     synonyms: ["plan", "billing", "subscription", "invoice", "receipt", "payment", "card", "upgrade", "trial", "cancel", "refund", "usage & billing", "freeraven cloud", "weekly", "limits"] },
-  { id: "app", owner: "app", labelKey: "settings.page.app", when: () => true,
+  { id: "app", owner: "app", labelKey: "settings.page.app", icon: SlidersHorizontal, when: () => true,
     synonyms: ["this app", "updates", "update", "version", "help", "about", "servers", "your computers", "environments", "diagnostics", "logs", "tour"] },
   { id: "general", owner: "app", labelKey: "settings.section.general", icon: SlidersHorizontal, when: advancedOnly(() => true),
     synonyms: ["general", "language", "typing", "send", "enter", "notifications", "sounds", "startup", "login", "talk"] },
@@ -103,8 +103,6 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   { id: "privacy", owner: "app", labelKey: "settings.general.privacy", icon: ShieldCheck, when: () => true,
     synonyms: ["privacy", "off the grid", "stealth", "analytics", "usage analytics", "usage data", "telemetry", "tracking", "website icons", "favicons", "@devs", "check-in"] },
 ];
-
-export const OWNERS: readonly SettingsOwner[] = ["place", "account", "app"];
 
 export const pageById = (id: SettingsPageId): SettingsPage => SETTINGS_PAGES.find((page) => page.id === id)!;
 
@@ -145,6 +143,9 @@ export const LEGACY_SETTINGS: Record<Exclude<AppSettingsSection, SettingsPageId>
 
 export { isSettingsPage };
 
+/** Advanced draws General on the app page, so language and notifications sit on one page in both modes. */
+export const shownPageId = (page: SettingsPageId, ctx: SettingsContext): SettingsPageId => (page === "general" && ctx.advanced ? "app" : page);
+
 /** True when a row or section is one Advanced mode adds (on a page Simple shows, or on an Advanced-only page). */
 export function needsAdvanced(target: SettingsTarget, ctx: SettingsContext): boolean {
   if (ctx.advanced || !pageById(target.page).when({ ...ctx, advanced: true })) return false;
@@ -156,7 +157,8 @@ export function needsAdvanced(target: SettingsTarget, ctx: SettingsContext): boo
  * section to scroll to. A page or row only Advanced mode shows comes back with `advanced`: Simple shows it there,
  * marked, without turning Advanced mode on. */
 export function resolveSettingsTarget(requested: AppSettingsSection, ctx: SettingsContext): SettingsTarget & { missing?: SettingsPageId; advanced?: true } {
-  const target = isSettingsPage(requested) ? { page: requested } : LEGACY_SETTINGS[requested](ctx);
+  const asked = isSettingsPage(requested) ? { page: requested } : LEGACY_SETTINGS[requested](ctx);
+  const target = { ...asked, page: shownPageId(asked.page, ctx) };
   if (needsAdvanced(target, ctx)) return { ...target, advanced: true };
   if (pageById(target.page).when(ctx)) return target;
   return { page: "overview", missing: target.page };
@@ -330,6 +332,7 @@ export function searchSettings(rawQuery: string, ctx: SettingsContext, label: (e
   const every = { ...ctx, advanced: true };
   const simpleHides = (page: SettingsPageId) => !pageById(page).when(ctx);
   for (const page of visiblePages(every)) {
+    if (shownPageId(page.id, ctx) !== page.id) continue;
     // A place with no Same Wi-Fi of its own doesn't offer its Devices page for "wifi": This computer's row does.
     if (page.id === "devices" && !ctx.here && LOCAL_ONLY_WORDS.includes(query)) continue;
     // A page named by the word itself ("phone", "pair") comes before its own rows, open at the section the word means.

@@ -29,7 +29,7 @@ const panel = (message: Message) => {
   const [pending] = pendingApprovals([message]);
   return renderToStaticMarkup(createElement(StoreProvider, null, createElement(PendingApprovalPanel, {
     pending: pending!, count: 1, index: 0, botName: "Scout",
-    actions: createElement(PendingApprovalActions, { pending: pending!, threadId: "t1", bot, onCancelTurn: () => undefined, part: "primary" }),
+    actions: createElement(PendingApprovalActions, { pending: pending!, threadId: "t1", bot, onCancelTurn: () => undefined }),
   })));
 };
 

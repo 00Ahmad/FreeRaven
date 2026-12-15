@@ -124,20 +124,26 @@ describe("Automations page", () => {
   const failing: RoutineRun = { ...runAt(5, "failed"), id: "fail-1", routineId: "inbox", routineName: "Inbox check", error: "Claude is signed out" };
   const inbox: Routine = { ...routine, id: "inbox", name: "Inbox check", prompt: "Check the inbox for urgent mail.", nextRunAt: Date.now() + 7_200_000 };
 
-  it("shows the title, List · Calendar, and New, and nothing else above the list", () => {
+  it("shows the title, List · Calendar · Run logs, New, and the four lists above the list, and nothing else", () => {
     const tree = page();
     const header = buttons(tree);
     expect(tree.some((node) => node.type === "h1" && textOf(node.props.children) === "Automations")).toBe(true);
-    for (const label of ["List", "Calendar", "New"]) expect(header.has(label), label).toBe(true);
-    for (const gone of ["Day", "Week", "History", "Run logs", "All", "Schedules", "Webhooks"]) expect(header.has(gone), gone).toBe(false);
+    for (const label of ["List", "Calendar", "Run logs", "New"]) expect(header.has(label), label).toBe(true);
+    for (const gone of ["Day", "Week", "History", "All", "Schedules", "Webhooks"]) expect(header.has(gone), gone).toBe(false);
     expect(header.get("List")!["aria-pressed"]).toBe(true);
+    expect(header.get("Run logs")!["aria-pressed"]).toBe(false);
+    const lists = tree.find(named("SmartListTiles"))!;
+    expect(Object.keys(lists.props.counts as object)).toEqual(["today", "scheduled", "events", "paused"]);
+    expect(lists.props.picked).toBeNull();
   });
 
   it("lists each automation as one sentence with a plain status line and a switch", () => {
     const html = markup(createElement(RoutinesPage, { onBack: vi.fn(), onOpenRoom: vi.fn() }));
     expect(html).toContain("Every day at 6:30 AM, Runner summarises my inbox and calendar".replace("my inbox", "your inbox"));
     expect(html).toMatch(/On · last ran [^<]+ · next: [^<]+/);
-    expect(html).not.toMatch(/Latest: |Not run yet|runs OK this week|Run logs/);
+    const viewSwitch = /<button[^>]*data-automations-view="logs"[^>]*>Run logs<\/button>/;
+    expect(html).toMatch(viewSwitch);
+    expect(html.replace(viewSwitch, "")).not.toMatch(/Latest: |Not run yet|runs OK this week|Run logs/);
   });
 
   it("puts Needs you first, with its plain reason and the one button that fixes it", () => {

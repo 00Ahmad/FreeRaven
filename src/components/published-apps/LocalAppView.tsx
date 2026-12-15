@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { AppWindowMac, Check, ChevronDown, Loader2, MessageSquare, MoreHorizontal } from "lucide-react";
+import { Check, ChevronDown, Loader2, MoreHorizontal } from "lucide-react";
 
 import type { AppDocument } from "../../../shared/app";
 import type { LocalApp } from "../../../shared/local-apps";
-import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { changeLocalApp, fetchLocalAppDocument, loadLocalApps, useLocalApps } from "@/lib/local-apps";
 import type { Bot } from "@/state/store";
@@ -11,11 +10,11 @@ import { AppFrame, type AppFrameHandle, type AppFrameProblem } from "../app/AppF
 import { desktopFailedText, InstalledMark, installItems, LocalAppMark, type InstallActions } from "./LocalAppCard";
 import { addLocalAppToDesktop, installLocalApp, readInstalled, removeLocalAppFromDesktop, uninstallLocalApp, useAppInstall } from "@/lib/local-app-install";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "../SidebarPopoverMenu";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "../ToolPageShell";
+import { ToolPage } from "../ToolPageShell";
+import { AppViewerHeader } from "../app-viewer/AppViewerHeader";
 
 /** How often an open app looks for a version the bot made meanwhile. */
 const FOLLOW_MS = 15_000;
-const HEADER_BUTTON = "ui-button ui-button-md";
 
 function VersionMenu({ app }: { app: LocalApp }) {
   const newest = app.versions.at(-1)?.rev ?? app.rev;
@@ -102,37 +101,24 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow }: {
   } } } : {}) } : undefined;
 
   const header = (
-    <>
-      <div className="flex min-w-0 flex-1 basis-0 items-center gap-2.5">
-        {app && <LocalAppMark app={app} bot={app ? botOf?.(app.botId) : undefined} size="sm" />}
-        <h1 dir="auto" className={cn(TOOL_PAGE_TITLE, "min-w-0 truncate")} title={title}>{title}</h1>
-        {app?.sample ? <span className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.card.sample")}</span>
-          : maker?.name && <span dir="auto" className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.view.by", { bot: maker.name })}</span>}
-        {installed && <span className="max-sm:hidden"><InstalledMark /></span>}
-      </div>
-      {app && (
-        <ToolPageActions>
-          <span className="flex items-center gap-1.5">
-            <VersionMenu app={app} />
-            {goToChat && (
-              <button type="button" className={HEADER_BUTTON} onClick={goToChat} title={t("localApps.card.goToChat")}>
-                <MessageSquare size={14} aria-hidden="true" /><span className="max-sm:sr-only">{t("localApps.card.goToChat")}</span>
-              </button>
-            )}
-            {!goToChat && !app.chat && !app.sample && <span className="sr-only">{t("localApps.view.chatGone")}</span>}
-            {onOpenWindow && (
-              <button type="button" className="ui-icon-button hover:bg-ink/[0.06] hover:text-ink" onClick={onOpenWindow}
-                aria-label={t("localApps.card.openWindow")} title={t("localApps.card.openWindow")}><AppWindowMac size={16} /></button>
-            )}
-            {installOne && (
-              <SidebarPopoverMenu items={installItems(installOne)} ariaLabel={t("localApps.card.more", { name: app.name })} placement="below" align="end"
-                triggerTitle={t("localApps.card.more", { name: app.name })} triggerClassName="ui-icon-button hover:bg-ink/[0.06] hover:text-ink aria-expanded:bg-ink/[0.06]"
-                renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />} />
-            )}
-          </span>
-        </ToolPageActions>
-      )}
-    </>
+    <AppViewerHeader size={onBack ? "page" : "window"} title={title} onBack={onBack} backLabel={t("localApps.view.back")} backRef={back}
+      leading={app && <LocalAppMark app={app} bot={botOf?.(app.botId)} size="sm" />}
+      subtitle={app?.sample ? <span className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.card.sample")}</span>
+        : maker?.name && <span dir="auto" className="shrink-0 truncate text-[13px] text-ink-tertiary max-sm:hidden">{t("localApps.view.by", { bot: maker.name })}</span>}
+      trailing={installed && <span className="max-sm:hidden"><InstalledMark /></span>}
+      actions={app ? {
+        version: <>
+          <VersionMenu app={app} />
+          {!goToChat && !app.chat && !app.sample && <span className="sr-only">{t("localApps.view.chatGone")}</span>}
+        </>,
+        goToChat,
+        openWindow: onOpenWindow,
+        more: installOne && (
+          <SidebarPopoverMenu items={installItems(installOne)} ariaLabel={t("localApps.card.more", { name: app.name })} placement="below" align="end"
+            triggerTitle={t("localApps.card.more", { name: app.name })} triggerClassName="ui-icon-button hover:bg-ink/[0.06] hover:text-ink aria-expanded:bg-ink/[0.06]"
+            renderTrigger={() => <MoreHorizontal size={16} aria-hidden="true" />} />
+        ),
+      } : {}} />
   );
 
   const body = !app ? (
@@ -153,11 +139,7 @@ export function LocalAppView({ id, botOf, onBack, onGoToChat, onOpenWindow }: {
 
   return (
     <ToolPage label={title || t("localApps.view.back")}>
-      {onBack ? (
-        <ToolPageHeader backLabel={t("localApps.view.back")} onBack={onBack} backRef={back}>{header}</ToolPageHeader>
-      ) : (
-        <header className="shrink-0 border-b border-hairline/35 bg-app px-4 py-3"><div className="flex flex-wrap items-center gap-2">{header}</div></header>
-      )}
+      {header}
       {app && !app.chat && app.manifest.uses?.length ? (
         <p role="status" data-local-app-chat-gone="" className="shrink-0 border-b border-hairline/35 px-4 py-2 text-[13px] text-ink-secondary">{t("localApps.view.chatGoneData")}</p>
       ) : null}

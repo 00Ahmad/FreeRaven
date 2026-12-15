@@ -3,7 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { filterableDepartments } from "@/lib/department-filter";
 import { t } from "@/lib/i18n";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import type { LinkedSkillFolder, WorkspaceSkillItem, WorkspaceSkillsSnapshot } from "../../../shared/workspace-skills";
+import { useAdvancedMode } from "@/lib/interface-mode";
+import type { LinkedSkillFolder, SkillScope, WorkspaceSkillItem, WorkspaceSkillsSnapshot } from "../../../shared/workspace-skills";
 import { Layer } from "../Layer";
 import { ToolPage } from "../ToolPageShell";
 import {
@@ -43,6 +44,7 @@ import {
 import { FinderCanvas } from "./FinderCanvas";
 import { FinderContextMenu, type FinderMenuState } from "./FinderContextMenu";
 import { FinderInspector } from "./FinderInspector";
+import { SkillAvailability } from "./SkillAvailability";
 import { FinderPathBar } from "./FinderPathBar";
 import { FinderQuickPrompt, type QuickPromptKind } from "./FinderQuickPrompt";
 import { FinderSidebar } from "./FinderSidebar";
@@ -75,6 +77,7 @@ function readViewPref(): FinderViewMode {
 export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | null }) {
   const { bots, sections } = useStoreSelector((s) => ({ bots: s.bots, sections: s.sections }), sameFields);
   const dispatch = useStoreDispatch();
+  const advanced = useAdvancedMode();
   const visibleBots = useMemo(() => bots.filter((b) => !b.hidden), [bots]);
   const departments = useMemo(
     () => filterableDepartments(bots, [...new Set([...(sections ?? []), ...bots.flatMap((b) => (b.section ? [b.section] : []))])]).names,
@@ -292,6 +295,28 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
       await refresh();
     } catch (cause) {
       setStatusError(cause instanceof Error ? cause.message : t("skills.error.update"));
+    }
+  };
+
+  const changeScope = async (skill: WorkspaceSkillItem, next: SkillScope) => {
+    const previous = skill.scope;
+    setBusy(true);
+    setStatusError("");
+    try {
+      await patchSkillItemApi(skill.id, { scope: next });
+      await refresh();
+      const message = t("skillsFinder.notice.scopeUpdated", { name: skill.name });
+      notice(message, {
+        label: message,
+        undo: async () => {
+          await patchSkillItemApi(skill.id, { scope: previous });
+          await refresh();
+        },
+      });
+    } catch (cause) {
+      setStatusError(cause instanceof Error ? cause.message : t("skills.error.update"));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -785,6 +810,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
             <FinderInspector
               skill={activeSkill}
               locationLabel={formatScope(activeSkill)}
+              availability={<SkillAvailability skill={activeSkill} summary={formatScope(activeSkill)} bots={visibleBots} departments={departments} busy={busy} onChange={(next) => void changeScope(activeSkill, next)} />}
               selectedFile={selectedFile}
               botContextId={botContextId}
               startEditing={startEditingNew}
@@ -853,6 +879,12 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           canReveal={Boolean(revealFn)}
           onClose={() => setContextMenu(null)}
           onNewSkill={() => { setPromptError(""); setPrompt({ kind: "new-skill" }); }}
+          onWriteCommand={advanced && location.kind === "bot" ? () => {
+            const botId = location.botId;
+            setContextMenu(null);
+            dispatch({ type: "select", id: botId });
+            dispatch({ type: "toggleSettings", open: true, botId, section: "skills" });
+          } : undefined}
           onPasteLink={() => { setPromptError(""); setPrompt({ kind: "paste-link" }); }}
           onImportFolder={nativeSkillFolderPicker ? () => void handleImportFolder() : undefined}
           onImportFiles={handleImportPickedFiles}

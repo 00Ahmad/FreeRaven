@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -84,27 +84,34 @@ describe("an automation's line in the chat", () => {
         { id: "pending-tool", parentId: "resolved-tool", role: "bot", kind: "options", at: at(5), automation: line("run-1", { copyOf: "tool-2", needsYou: true }), card: { title: "Pending tool call", subtitle: "Read fixture", options: ["Allow", "Deny"], requestId: "tool-2", tool: "Bash" } },
         { id: "approval", parentId: "pending-tool", role: "bot", kind: "text", text: "Please confirm.", at: at(6), automation: line("run-2", { needsYou: true }) },
       ]));
-      const button = (name: string) => [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === name)!;
-      flushSync(() => button(t("chat.automation.activity")).click());
-      flushSync(() => document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="' + t("chat.automation.showInChat") + '"]')!.click());
+      const row = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')].find((item) => item.textContent?.trim() === name)!;
+      const openActivity = async () => {
+        if (!document.querySelector("[data-sidebar-popover-submenu]")) {
+          if (!row(t("chat.automation.activity"))) await act(async () => document.querySelector('[data-testid="chat-more"]')!.closest("button")!.click());
+          await act(async () => row(t("chat.automation.activity")).click());
+        }
+      };
+      await openActivity();
+      await act(async () => row(t("chat.automation.showInChat")).click());
       expect(document.querySelector('[data-mid="routine"]')).toBeNull();
       expect(document.querySelector('[data-mid="approval"]')?.textContent).toContain("Please confirm.");
       expect(document.querySelector('[data-mid="m2"]')?.textContent).toContain("Here is the draft.");
       expect(localStorage.getItem("fr-advanced-chat-automation")).toBe("hide");
-      const tools = document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="' + t("chat.automation.showTools") + '"]')!;
-      expect(tools.getAttribute("aria-checked")).toBe("true");
+      expect(row(t("chat.automation.showInChat")).getAttribute("aria-checked")).toBe("false");
+      expect(row(t("chat.automation.showTools")).getAttribute("aria-checked")).toBe("true");
       expect(document.querySelector('[data-mid="resolved-tool"]')).not.toBeNull();
-      flushSync(() => tools.click());
-      expect(tools.getAttribute("aria-checked")).toBe("false");
+      await act(async () => row(t("chat.automation.showTools")).click());
+      expect(row(t("chat.automation.showTools")).getAttribute("aria-checked")).toBe("false");
       expect(document.querySelector('[data-mid="resolved-tool"]')).toBeNull();
       expect(document.querySelector('[data-mid="pending-tool"]')).not.toBeNull();
       expect(document.querySelector('[data-mid="approval"]')?.textContent).toContain("Please confirm.");
-      flushSync(() => tools.click());
+      await act(async () => row(t("chat.automation.showTools")).click());
 
       dispatch.mockClear();
-      flushSync(() => button(t("chat.automation.openLogs")).click());
+      await act(async () => row(t("chat.automation.openLogs")).click());
       expect(dispatch).toHaveBeenCalledWith({ type: "showRoutines", section: "logs", botId: "pepper" });
-      flushSync(() => document.querySelector<HTMLButtonElement>('[role="switch"][aria-label="' + t("chat.automation.showInChat") + '"]')!.click());
+      await openActivity();
+      await act(async () => row(t("chat.automation.showInChat")).click());
       expect(document.querySelector('[data-mid="routine"]')?.textContent).toContain("No new calls.");
     } finally {
       localStorage.removeItem("fr-advanced-mode");

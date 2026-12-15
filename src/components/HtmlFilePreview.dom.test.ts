@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { HtmlFileButton } from "./HtmlFilePreview";
 
 const message = { threadId: "t", messageId: "m" };
@@ -59,6 +59,8 @@ describe("HTML file preview errors", () => {
 });
 
 describe("PDF file preview", () => {
+  beforeAll(() => import("./file-viewers/PdfViewer"), 30_000);
+
   it("shows the PDF from a blob typed as PDF whatever the server said, with Download beside it", async () => {
     const made: Blob[] = [];
     const create = vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => { made.push(blob as Blob); return "blob:pdf-preview"; });

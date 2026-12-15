@@ -63,7 +63,9 @@ describe("a step the bot handed to the person", () => {
 
   it("I'm done sends the person's note with the answer", async () => {
     await show([row("m1", handoff())]);
-    await act(async () => button("Add a note")!.click());
+    expect(button("Add a note"), "Add a note is under More").toBeUndefined();
+    await act(async () => container.querySelector<HTMLElement>("[data-ask-more]")!.closest("button")!.click());
+    await act(async () => [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((one) => one.textContent?.trim() === "Add a note")!.click());
     const field = container.querySelector<HTMLInputElement>('input[aria-label="Note for Scout"]')!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Used the work account");

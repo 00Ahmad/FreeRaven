@@ -223,6 +223,7 @@ describe("Your bots' work", () => {
   it("switches saving what Cloud bots make, says where it goes, and opens that folder", async () => {
     bridge.setOutputs.mockResolvedValue({ ...base, outputs: { ...base.outputs, enabled: true } });
     await mount();
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-files-sidebar] [data-files-place="outputs"]')!.click());
     expect(page()).toContain("Save what Cloud bots make to this computer");
     expect(page()).toContain("In Documents › FreeRaven, one folder for each bot.");
     expect(button("Open folder")).toBeUndefined();

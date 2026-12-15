@@ -17,7 +17,8 @@ beforeAll(() => {
 });
 
 // Analytics (mocked below) boots PostHog on import, which wants a real browser.
-vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => true, setAdvancedMode: () => {} }));
+const mode = vi.hoisted(() => ({ advanced: true }));
+vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => mode.advanced, setAdvancedMode: () => {} }));
 vi.mock("@/lib/analytics", () => ({
   analyticsEnabled: () => false,
   setAnalyticsEnabled: () => {},
@@ -30,29 +31,38 @@ async function renderSettings(): Promise<string> {
 
 afterEach(() => {
   setLocale("en");
+  mode.advanced = true;
 });
 
 describe("Settings in another language", () => {
   const NAV = ["settings.page.bots", "settings.page.desktops", "settings.page.spending", "settings.page.data", "settings.page.account",
-    "settings.page.browser", "settings.section.general", "settings.section.appearance", "settings.page.devices",
+    "settings.section.general", "settings.section.appearance", "settings.page.devices",
     "settings.advancedMode.title"] as const;
+  const SIMPLE_NAV = ["settings.page.browser"] as const;
 
   it("renders in the language the picker selected, and re-renders in the next one", async () => {
     for (const locale of ["pt-br", "ja"] as const) {
       setLocale(locale);
-      const html = await renderSettings();
-      for (const key of NAV) {
-        expect(locales[locale][key], `${locale} ${key}`).toBeTruthy();
-        expect(html, `${locale} ${key}`).toContain(locales[locale][key]!.replaceAll("&", "&amp;"));
+      for (const [advanced, keys] of [[true, NAV], [false, SIMPLE_NAV]] as const) {
+        mode.advanced = advanced;
+        const html = await renderSettings();
+        for (const key of keys) {
+          expect(locales[locale][key], `${locale} ${key}`).toBeTruthy();
+          expect(html, `${locale} ${key}`).toContain(locales[locale][key]!.replaceAll("&", "&amp;"));
+        }
       }
     }
+    mode.advanced = true;
     expect(await renderSettings()).not.toContain(locales["pt-br"]["settings.page.bots"]!);
   });
 
   it("stays English when no language is picked", async () => {
     setLocale("en");
-    const html = await renderSettings();
-    for (const key of NAV) expect(html, key).toContain(en[key].replaceAll("&", "&amp;"));
+    for (const [advanced, keys] of [[true, NAV], [false, SIMPLE_NAV]] as const) {
+      mode.advanced = advanced;
+      const html = await renderSettings();
+      for (const key of keys) expect(html, key).toContain(en[key].replaceAll("&", "&amp;"));
+    }
   });
 
   it("has no page picker of its own: the nav is the list, and the dialog keeps its name", async () => {

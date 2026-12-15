@@ -1,5 +1,5 @@
 import { useMemo, useState, type JSX } from "react";
-import { Bug, Copy, Cpu, Download, Gauge, GraduationCap, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, SquarePen, Star, UserPlus, UserRound, Users } from "lucide-react";
+import { Bug, Copy, Cpu, Download, Gauge, GraduationCap, ListChecks, MessagesSquare, Monitor, MoreHorizontal, RotateCcw, Search, SquarePen, Star, UserRound } from "lucide-react";
 import { currentTaskBot, openBotThread, visibleMessages, type Bot } from "@/state/store";
 import { skillReviewEnabled } from "@/lib/feature-flags";
 import { useAdvancedMode } from "@/lib/interface-mode";
@@ -23,11 +23,12 @@ import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { MainThreadMark } from "./SidebarRowMarkers";
 import { isArchived, mainThreadFirst, orderedThreadList, threadRowActions } from "./SidebarThreadRow";
 import { openBotSettings } from "./bot-panel/panel-link";
-import { ShareBotButton, useTeamName } from "./bot-access/ShareBotButton";
+import { useTeamName } from "./bot-access/ShareBotButton";
 import { UsageBars } from "./EngineUsage";
 import { useConversationSide } from "./TeamSideSwitch";
 import { tasksOfSide } from "@/state/team-side";
-import { openConversationDialog, shareChoices } from "./conversation-share/conversation-share";
+import { shareChoices } from "./conversation-share/conversation-share";
+import { conversationShareRows } from "./share-menu/use-share-menu";
 import { PUBLISH_ITEM, usePublishItem } from "./publish-template";
 import { api } from "@/state/api";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
@@ -68,16 +69,12 @@ export function useChatMoreItems(profile: Bot, phoneHeader = false): { items: Si
   const publish = usePublishItem(profile);
   const shareItems: SidebarMenuItem[] = [
     ...(publish ? [publish] : []),
-    ...(sharing.team ? [{ key: "share-team", label: t("conversationShare.withTeam"), icon: <Users size={16} />,
-      onSelect: () => openConversationDialog({ kind: "team", botId: profile.id, threadId: bot.threadId }) }] : []),
-    ...(sharing.person ? [{ key: "share-person", label: t("conversationShare.withPerson"), icon: <UserPlus size={16} />,
-      onSelect: () => openConversationDialog({ kind: "person", botId: profile.id, threadId: bot.threadId }) }] : []),
+    ...conversationShareRows(sharing, { botId: profile.id, threadId: bot.threadId }),
   ].map((item, index) => (index === 0 ? { ...item, separatorBefore: true } : item));
   const selection = profile.modelSelection;
   const modelName = phoneHeader && selection
     ? state.instances.find((candidate) => candidate.instanceId === selection.instanceId)?.models.options.find((option) => option.id === selection.model)?.label ?? selection.model
     : "";
-  // On a phone the header drops the profile pill's click target, the model chip and the Bot's screen button; they live here.
   const phoneItems: SidebarMenuItem[] = phoneHeader ? [
     {
       key: "profile",
@@ -244,10 +241,6 @@ function RoundChatMoreMenu({ bot, phoneHeader }: { bot: Bot; phoneHeader: boolea
   );
 }
 
-/**
- * The chat's ⋯ menu as a round button, for a spot outside the chat such as the bot panel's top bar: find in
- * conversation (opens the chat's find bar), threads the sidebar hides, share, usage, activity and the inspector.
- */
 export function ChatMoreMenu({ bot, phoneHeader = false }: { bot: Bot; phoneHeader?: boolean }): JSX.Element {
   // Keyed by thread so a "Copied" note never follows the panel into another conversation.
   return <RoundChatMoreMenu key={bot.threadId} bot={bot} phoneHeader={phoneHeader} />;
@@ -273,68 +266,3 @@ export function ExportMore({ bot }: { bot: Bot }) {
   );
 }
 
-/** The same menu as the chat header's plain ⋯ in Advanced mode, opening on hover below the header. */
-export function ChatHeaderMenu({ bot }: { bot: Bot }): JSX.Element {
-  const { items, on } = useChatMoreItems(bot);
-  return (
-    <SidebarPopoverMenu
-      items={items}
-      ariaLabel={t("chat.more")}
-      openOnHover
-      placement="below"
-      renderTrigger={({ open }) => (
-        <span
-          data-testid="chat-more"
-          className={cn(
-            "flex size-9 items-center justify-center rounded-full transition-colors hover:bg-ink/[0.06]",
-            open || on ? "text-accent" : "text-ink-secondary hover:text-ink",
-          )}
-          title={t("chat.more")}
-        >
-          <MoreHorizontal size={16} />
-        </span>
-      )}
-    />
-  );
-}
-
-const PANEL_THREAD_ITEMS = ["find", "start-fresh", "set-main", "share-team", "share-person", "usage", "activity", "inspector"];
-
-const startsGroup = (items: SidebarMenuItem[]) => items.map((item, index) => ({ ...item, heading: undefined, separatorBefore: index === 0 }));
-
-/** The bot panel's one ⋯: this bot's settings, this thread's actions, then Publish and this thread copied or downloaded. */
-export function PanelMoreMenu({ bot, className, place = "home" }: PanelMoreProps): JSX.Element {
-  const team = useTeamName();
-  const menu = <PanelMoreSheet key={bot.threadId} bot={bot} className={className} place={place} />;
-  if (!team) return menu;
-  const share = <ShareBotButton bot={bot} className={className} headerMenu={<ExportMore key={bot.threadId} bot={bot} />} />;
-  // The first page reads gear, ⋯, Share from its start edge; an inner page's header ends on ⋯.
-  return place === "home" ? <>{menu}{share}</> : <>{share}{menu}</>;
-}
-
-/** `home`: a round button at the panel's start, opening from that edge. `page`: an inner page's header button at its end,
- * opening from the end edge. */
-type PanelMorePlace = "home" | "page";
-type PanelMoreProps = { bot: Bot; className: string; place?: PanelMorePlace };
-
-// Bot settings is the gear beside this menu in the panel's header, not an item in it.
-function PanelMoreSheet({ bot, className, place }: PanelMoreProps): JSX.Element {
-  const home = place === "home";
-  const { items } = useChatMoreItems(bot);
-  const thread = PANEL_THREAD_ITEMS.flatMap((key) => items.filter((item) => item.key === key));
-  const sheet = [...startsGroup(thread), ...startsGroup(exportItems(items))].map((item, index) => index === 0 ? { ...item, separatorBefore: false } : item);
-  return (
-    <SidebarPopoverMenu
-      items={sheet}
-      ariaLabel={t("chat.more")}
-      align={home ? "start" : "end"}
-      triggerClassName={home ? "rounded-full" : "rounded-lg"}
-      triggerTitle={t("chat.more")}
-      renderTrigger={({ open }) => (
-        <span data-panel-share data-panel-more className={cn(className, open && (home ? ELEVATED_OPEN : "bg-ink/[0.08] text-ink"))}>
-          <MoreHorizontal size={16} aria-hidden="true" />
-        </span>
-      )}
-    />
-  );
-}

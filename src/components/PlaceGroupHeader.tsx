@@ -11,6 +11,7 @@ import { readPlaceOnRail } from "@/lib/places-together";
 import { usePopoverDismiss } from "@/hooks/use-popover-dismiss";
 import { MakeHomeConfirm } from "./MakeHomeLine";
 import { PlaceMenu } from "./PlacesRail";
+import { placeHasSettings } from "./place-settings/place-settings-rows";
 
 /** Reachable: a quiet filled dot (green stays a bot's "working"). Not answering: a hollow ring, never an alarm colour.
  * On its way back: the same dot, pulsing. */
@@ -18,9 +19,6 @@ export function PlaceDot({ dot }: { dot: PlaceHealthLine["dot"] }) {
   return <span aria-hidden="true" data-place-dot={dot} className={cn("size-1.5 shrink-0 rounded-full",
     dot === "off" ? "border border-ink-tertiary" : cn("bg-ink-tertiary", dot === "pulse" && "animate-pulse motion-reduce:animate-none"))} />;
 }
-
-/** Whether a circle's menu has anything in it (PlacesRail.tsx PlaceMenu draws nothing otherwise). */
-const offers = (circle: RailPlace | null): circle is RailPlace => Boolean(circle && (circle.profile || circle.paint || circle.removable || circle.makeHome || circle.renames || circle.together !== undefined));
 
 const MENU_WIDTH = 288;
 const ACTION = "flex size-6 shrink-0 items-center justify-center rounded-[6px] text-ink-tertiary opacity-0 transition-opacity hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus group-hover/section:opacity-100 group-focus-within/section:opacity-100 aria-expanded:bg-raised aria-expanded:text-ink aria-expanded:opacity-100 touch:opacity-100";
@@ -87,7 +85,7 @@ export function PlaceGroupHeader({ place, name, health, count, collapsed, onTogg
         {onNewBot && <button type="button" data-place-new-bot="" aria-label={t("places.newBotOn", { name })} title={t("places.newBotOn", { name })} onClick={onNewBot} className={ACTION}>
           <Plus size={14} aria-hidden="true" />
         </button>}
-        {offers(circle) && <button ref={opener} type="button" data-place-menu-button="" aria-label={t("places.actions", { name })} title={t("places.actions", { name })} aria-haspopup="dialog" aria-expanded={menu !== null}
+        {placeHasSettings(circle) && <button ref={opener} type="button" data-place-menu-button="" aria-label={t("places.actions", { name })} title={t("places.actions", { name })} aria-haspopup="dialog" aria-expanded={menu !== null}
           onClick={() => (menu ? close() : open())} className={ACTION}>
           <MoreHorizontal size={15} aria-hidden="true" />
         </button>}
@@ -95,7 +93,7 @@ export function PlaceGroupHeader({ place, name, health, count, collapsed, onTogg
       {health.line && (onAct
         ? <button type="button" data-place-health="" onClick={onAct} className={cn(line, "mx-2 mb-1 rounded-[6px] py-0.5 text-start hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus", simple ? "ps-3" : "ps-4")}>{health.line}</button>
         : <p role="status" data-place-health="" className={cn(line, "mx-2 mb-1 py-0.5", simple ? "ps-3" : "ps-4")}>{health.line}</p>)}
-      {menu && offers(circle) && <div data-place-menu={place} className="fixed z-50 size-0" style={{ left: menu.left, top: menu.top }}>
+      {menu && placeHasSettings(circle) && <div data-place-menu={place} className="fixed z-50 size-0" style={{ left: menu.left, top: menu.top }}>
         <div ref={sheet} className="absolute left-0 top-0 size-0"><PlaceMenu place={circle} top={0} onClose={close} onMakeHome={(asked) => { close(); setHomeAsk(asked); }} /></div>
       </div>}
       <MakeHomeConfirm id={homeAsk?.id ?? null} name={homeAsk?.name ?? ""} open={homeAsk !== null} onCancel={() => setHomeAsk(null)} onStarted={() => setHomeAsk(null)} />

@@ -1,64 +1,27 @@
-// The rail at the window's left edge, for everyone: one tile per Cloud, team's Cloud, server or This computer,
-// the place on screen marked, ⋯ for the rest past eight, then ＋; at its foot, Plan & billing, Announcements and Help
-// (RailFoot). A Cloud's tile has a small cloud at its corner, a server of
-// the person's own a server and a workspace of this computer's own with a name of its own a laptop, so each reads at a
-// glance. Main lists the places and opens one by its id; the rail never names an address. A right-click on a tile (or its
-// row past eight) opens that place's menu: a workspace of this computer's own is renamed, recoloured or removed there (asked
-// first); a server saved by hand is renamed there too (on this computer only); for the rest, its colour, changed
-// here for every place whatever its server runs, Remove from list for a Cloud of the person's own that ended or was
-// never paid for (asked first; main takes it off their list on the Admin), and Make … my home for a server of theirs that
-// main says this computer's bots may move to (one tap: main starts the move). With several accounts signed in here, the tiles
-// are grouped by account with a thin divider, and a click on another account's tile switches to it first (main does that).
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import { Select } from "./Select";
-import { Check, Cloud, House, Laptop, Loader2, MoreHorizontal, Plus, Search, Server } from "lucide-react";
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
-import type { PlaceColorOutcome } from "../../electron/place-look.mjs";
+import { Cloud, Laptop, MoreHorizontal, Plus, Search, Server } from "lucide-react";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
-import { activeLocale, t } from "@/lib/i18n";
-import { localizedRelativeTime } from "@/lib/relative-time";
-import { REACH_SHORT } from "@/lib/place-reach";
-import { productName } from "@/lib/brand";
+import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { useBesideFramed } from "@/lib/chrome-rail";
-import { computerName, editLocal, recolorPlace, removeLocal, removePlace, renamePlace, setTogetherFromRail, stopLocal, usePlaces, type RailPlace } from "@/lib/places";
+import { useRailSheetRequests } from "@/lib/rail-sheet-request";
+import { computerName, usePlaces, type RailPlace } from "@/lib/places";
 import { AccountsSheet, switchNote } from "./AccountMenu";
 import { useDesktopCapabilities, windowFramed } from "./DesktopCapabilities";
 import { MakeHomeConfirm } from "./MakeHomeLine";
 import { MENU_ROW, MENU_SHEET } from "./menu-recipe";
 import { PlaceAddSheet } from "./PlaceAddSheet";
+import { placeLabel, placeStatus } from "./place-label";
+import { PlaceSettings } from "./place-settings/PlaceSettings";
+import { placeHasSettings } from "./place-settings/place-settings-rows";
 import { PlaceMark, TILE, tileRadius } from "./PlaceMark";
 import { RailFoot } from "./rail-foot-lazy";
-import { SwatchRadios } from "./SwatchRadios";
 
 /** Tiles before ⋯ opens the searchable list of every place. */
 export const RAIL_SHOWN = 8;
 
-/** A tile's words for its tooltip and a screen reader: the place, and what it is doing now. A server of the person's
- * own that signed in with their account says so, whether it is online, and why there is nothing to open when it is only
- * reachable on its own network. */
-export function placeLabel(place: RailPlace, now = Date.now()): string {
-  if (place.settling !== undefined) return place.settling ? t("rail.settling", { name: computerName(place), bot: place.settling }) : t("rail.settlingAny", { name: computerName(place) });
-  if (place.profile && place.background && place.attention) return t("rail.runningNeeds", { name: computerName(place) });
-  if (place.profile && place.background) return t("rail.running", { name: computerName(place) });
-  if (place.profile) return place.named ? t("rail.localPlace", { name: computerName(place) }) : t("rail.profile", { name: computerName(place) });
-  const own = place.kind === "account" ? null : place.email ?? null;
-  return [placeStatus(place, now), own, place.signIn && t("accounts.needsSignIn")].filter(Boolean).join(" · ");
-}
-
-function placeStatus(place: RailPlace, now: number): string {
-  const name = place.kind === "computer" ? computerName(place) : place.server ? t("rail.ownServer", { name: place.name }) : place.name;
-  if (place.waiting) return t("rail.waiting", { name });
-  if (place.progress !== undefined) return t("rail.settingUp", { name });
-  if (place.attention) return t("rail.attention", { name });
-  if (place.ended) return t("rail.ended", { name });
-  const status = place.reach ? t("rail.reach", { name, state: t(REACH_SHORT[place.reach], { app: productName() }) })
-    : place.offline
-    ? place.lastSeenAt ? t("rail.lastSeen", { name, when: localizedRelativeTime(place.lastSeenAt, activeLocale(), now) }) : t("rail.offline", { name })
-    : place.pairs ? t("rail.notConnected", { name }) : name;
-  return [status, place.update && t("rail.update", place.update), place.ownNetwork && t("rail.ownNetwork")].filter(Boolean).join(" · ");
-}
+export { placeLabel };
 
 /** A Cloud of the person's own, a team's Cloud or another account's: not a server they run, this computer or an account. */
 export const cloudTile = (place: RailPlace): boolean => (place.kind === "cloud" || place.kind === "team") && !place.server;
@@ -140,6 +103,10 @@ export function topWithin(element: HTMLElement, rail: HTMLElement): number {
   return top;
 }
 
+/** Where a place's menu opens: beside the tile or row it was asked from (measured now), within the rail. */
+const menuTop = (nav: HTMLElement | null, from: HTMLElement | null): number =>
+  (nav && from ? Math.max(8, Math.min(topWithin(from, nav) - 6, nav.clientHeight - 200)) : 8);
+
 /** A place's tile: its mark, with a pill on the rail's edge for the place on screen (a short one on hover), and its dots,
  * badge and progress round it, all inside the rail. */
 function PlaceTile({ place, canPair, pending, onOpen, onMenu }: { place: RailPlace; canPair: boolean; pending: boolean; onOpen: (place: RailPlace) => void; onMenu: (at: MenuAt) => void }) {
@@ -160,246 +127,17 @@ function PlaceTile({ place, canPair, pending, onOpen, onMenu }: { place: RailPla
   </button>;
 }
 
-/** Remove from list in a place's menu: asked first, in plain words; once main took it off the list, the menu closes and the
- * tile goes with main's next list. */
-function RemoveRow({ place, onRemoved }: { place: RailPlace; onRemoved: () => void }) {
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<"refused" | "failed" | null>(null);
-  const confirm = () => {
-    setBusy(true); setSaid(null);
-    void removePlace(place.id).then((outcome) => {
-      setBusy(false);
-      if (outcome === "removed" || outcome === "gone") { onRemoved(); return; }
-      setAsking(false); setSaid(outcome === "refused" ? "refused" : "failed");
-    });
-  };
-  return <div data-rail-remove className="flex flex-col gap-1.5 border-t border-hairline/50 px-0.5 pt-1.5">
-    {asking
-      ? <div role="alertdialog" aria-label={t("rail.remove")} className="flex flex-col gap-2 px-1.5 pb-1">
-        <p className="text-[12px] leading-snug text-ink">{t(place.forget ? "rail.removeServerAsk" : "rail.removeAsk", { name: place.name })}</p>
-        <div className="flex gap-2">
-          <button type="button" data-rail-remove-confirm className="ui-button ui-button-primary" disabled={busy} onClick={confirm}>{t("rail.removeYes")}</button>
-          <button type="button" className="ui-button" disabled={busy} onClick={() => setAsking(false)}>{t("rail.removeNo")}</button>
-        </div>
-      </div>
-      : <button type="button" data-rail-remove-ask className={MENU_ROW} onClick={() => { setSaid(null); setAsking(true); }}>{t("rail.remove")}</button>}
-    {said && <p role="alert" className="px-1.5 pb-1 text-[12px] text-danger">{t(said === "refused" ? "rail.removeRefused" : "rail.removeFailed")}</p>}
-  </div>;
-}
-
-/** Show bots together in the menu of This computer (or the workspace of its own that runs) and of My Cloud: one checkable
- * row for the same switch as Settings → Plan & billing; main says what it is once it changed, and the menu stays open. */
-function TogetherRow({ on }: { on: boolean }) {
-  const [shown, setShown] = useState(on);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setShown(on), [on]);
-  const turn = () => {
-    if (busy) return;
-    setBusy(true); setFailed(false);
-    void setTogetherFromRail(!shown).then((now) => { setBusy(false); if (now === null) setFailed(true); else setShown(now); });
-  };
-  return <div data-rail-together className="flex flex-col gap-0.5 border-t border-hairline/50 px-0.5 pt-1.5">
-    <button type="button" role="checkbox" aria-checked={shown} data-rail-together-row className={MENU_ROW} disabled={busy} aria-busy={busy || undefined} onClick={turn}>
-      <span className="min-w-0 flex-1 truncate text-start">{t("rail.together")}</span>
-      {busy ? <Loader2 size={15} aria-hidden="true" className="shrink-0 animate-spin motion-reduce:animate-none" /> : shown && <Check size={15} aria-hidden="true" className="shrink-0" />}
-    </button>
-    {failed && <p role="alert" className="px-1.5 pb-1 text-[12px] text-danger">{t("together.switch.failed")}</p>}
-  </div>;
-}
-
-/** Make … my home in a server's menu: it asks first (MakeHomeConfirm, drawn by the rail itself so the menu can close). */
-function MakeHomeRow({ place, onAsk }: { place: RailPlace; onAsk: (place: RailPlace) => void }) {
-  return <div data-rail-make-home className="flex flex-col gap-0.5 border-t border-hairline/50 px-0.5 pt-1.5">
-    <button type="button" data-rail-make-home-start className={cn(MENU_ROW, "h-auto min-h-[30px] items-start py-1.5 touch:h-auto")} onClick={() => onAsk(place)}>
-      <House size={15} aria-hidden="true" className="mt-0.5 shrink-0" />
-      <span className="flex min-w-0 flex-col text-start">
-        <span className="text-[13px] text-ink">{t("rail.makeHome", { name: place.name })}</span>
-        <span className="text-[12px] leading-snug text-ink-secondary">{t("rail.makeHomeSub", { name: place.name })} {t("rail.makeHomeDataStays", { name: place.name })}</span>
-      </span>
-    </button>
-  </div>;
-}
-
-/** A place's own menu on the window's rail: its name and its colour, in the six swatches, saved by main for every place
- * whatever its server runs (on the Admin for a Cloud), and Remove from list for a Cloud its owner may take off their list.
- * A team member sees who may change its colour. The sidebar's place headers open it too (PlaceGroupHeader.tsx). */
 export function PlaceMenu({ place, top, onClose, onMakeHome }: { place: RailPlace; top: number; onClose: () => void; onMakeHome: (place: RailPlace) => void }) {
-  if (place.profile) return <LocalMenu place={place} top={top} onClose={onClose} />;
-  return <ListedMenu place={place} top={top} onClose={onClose} onMakeHome={onMakeHome} />;
-}
-
-function ListedMenu({ place, top, onClose, onMakeHome }: { place: RailPlace; top: number; onClose: () => void; onMakeHome: (place: RailPlace) => void }) {
-  const paint = place.paint;
-  const [pending, setPending] = useState<CloudSwatch | null>(null);
-  const [outcome, setOutcome] = useState<PlaceColorOutcome | null>(null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { (ref.current?.querySelector<HTMLElement>("[data-rail-rename], [role='radio'][tabindex='0']") ?? ref.current?.querySelector<HTMLElement>("[data-rail-remove-ask], [data-rail-make-home-start]"))?.focus(); }, []);
-  if (!paint && !place.removable && !place.makeHome && !place.renames && place.together === undefined) return null;
-  const name = place.kind === "computer" ? computerName(place) : place.name;
-  const choose = (swatch: CloudSwatch) => {
-    if (!paint || paint.locked || pending || swatch === paint.swatch) return;
-    setPending(swatch); setOutcome(null);
-    void recolorPlace(place.id, swatch).then((answer) => { setPending(null); setOutcome(answer); if (answer === "saved") onClose(); });
-  };
-  const note = paint?.locked === "member" || outcome === "refused" ? t("placeLook.member") : paint?.locked === "signed-out" ? t("placeLook.signedOut")
-    : outcome === "unsupported" ? t("placeLook.unsupported") : null;
-  return <div ref={ref} role="dialog" aria-label={name} data-rail-menu={place.id} className={cn("absolute left-full z-50 ml-2 w-72", MENU_SHEET)} style={{ top }}
+  if (!placeHasSettings(place)) return null;
+  return <div ref={ref} role="dialog" aria-label={place.kind === "computer" ? computerName(place) : place.name} data-rail-menu={place.id} className={cn("absolute left-full z-50 ml-2 w-72", MENU_SHEET)} style={{ top }}
     onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-    <div className="flex items-center gap-2 px-2 pt-1">
-      <PlaceMark place={place} size={22} />
-      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{name}</span>
-    </div>
-    {place.renames && <div className="px-0.5 pt-1"><RenameRow current={place.name} save={(next) => renamePlace(place.id, next)} onSaved={onClose} /></div>}
-    {paint && <>
-      <p className="px-2 pt-1 text-[12px] text-ink-secondary">{t("placeLook.title")}</p>
-      <div className="px-2 pb-1.5 pt-0.5">
-        <SwatchRadios value={pending ?? paint.swatch} onChange={choose} label={t("placeLook.aria", { name })} disabled={Boolean(paint.locked)} offset="menu" none />
-      </div>
-      {note && <p data-rail-menu-note className="px-2 pb-1 text-[12px] text-ink-secondary">{note}</p>}
-      {outcome === "failed" && <p role="alert" className="px-2 pb-1 text-[12px] text-danger">{t("placeLook.failed")}</p>}
-    </>}
-    {place.together !== undefined && <TogetherRow on={place.together} />}
-    {place.makeHome && <MakeHomeRow place={place} onAsk={onMakeHome} />}
-    {place.removable && <RemoveRow place={place} onRemoved={onClose} />}
+    <PlaceSettings place={place} onClose={onClose} onMakeHome={onMakeHome} />
   </div>;
 }
 
 const rowText = (place: RailPlace) => [placeStatus(place, Date.now()), place.signIn && t("accounts.needsSignIn")].filter(Boolean).join(" · ");
-
-/** Rename in a place's menu (a workspace of this computer's own, or a server saved by hand): its name in a field, saved on
- * Enter or Save by `save`; Escape or Cancel leaves it as it was. */
-function RenameRow({ current, save: saveName, onSaved }: { current: string; save: (name: string) => Promise<"saved" | "name" | "taken" | "failed">; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false);
-  const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<"taken" | "failed" | null>(null);
-  const start = () => { setName(current); setSaid(null); setEditing(true); };
-  const save = () => {
-    const next = name.trim();
-    if (!next || busy) return;
-    if (next === current) { setEditing(false); return; }
-    setBusy(true); setSaid(null);
-    void saveName(next).then((outcome) => {
-      setBusy(false);
-      if (outcome === "saved") { setEditing(false); onSaved(); return; }
-      setSaid(outcome === "taken" ? "taken" : "failed");
-    });
-  };
-  if (!editing) return <button type="button" data-rail-rename className={MENU_ROW} onClick={start}>{t("rail.rename")}</button>;
-  return <form data-rail-rename-form className="flex flex-col gap-1.5 px-1.5 pb-1" onSubmit={(event) => { event.preventDefault(); save(); }}>
-    <input autoFocus value={name} maxLength={80} disabled={busy} aria-label={t("rail.rename")} aria-invalid={said ? true : undefined}
-      onChange={(event) => { setName(event.target.value); setSaid(null); }}
-      onKeyDown={(event) => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setEditing(false); } }}
-      className="h-8 w-full rounded-md border border-hairline/60 bg-inset px-2 text-[13px] text-ink outline-none focus:border-accent/50" />
-    {said && <p role="alert" className="text-[12px] text-danger">{t(said === "taken" ? "rail.localTaken" : "rail.localFailed")}</p>}
-    <div className="flex gap-2">
-      <button type="submit" data-rail-rename-save className="ui-button ui-button-primary" disabled={busy || !name.trim()}>{t("rail.renameSave")}</button>
-      <button type="button" className="ui-button" disabled={busy} onClick={() => setEditing(false)}>{t("rail.removeNo")}</button>
-    </div>
-  </form>;
-}
-
-/** Shut down office: one click, no questions, since nothing is deleted. */
-function ShutDownRow({ place, onDone }: { place: RailPlace; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return <div data-rail-shutdown className="flex flex-col gap-1 px-0.5 pt-1">
-    <button type="button" className={MENU_ROW} disabled={busy} onClick={() => { setBusy(true); setFailed(false); void stopLocal(place.id).then((outcome) => { setBusy(false); if (outcome === "stopped") onDone(); else setFailed(true); }); }}>
-      {busy && <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{t("rail.shutDown")}
-    </button>
-    {failed && <p role="alert" className="px-1.5 text-[12px] text-danger">{t("rail.shutDownFailed")}</p>}
-  </div>;
-}
-
-/** Remove in a workspace's menu: asked first, in plain words; main stops it first if it runs, and its folder goes to the
- * Trash. */
-function RemoveLocalRow({ place, onRemoved }: { place: RailPlace; onRemoved: () => void }) {
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const confirm = () => {
-    setBusy(true); setFailed(false);
-    void removeLocal(place.id).then((outcome) => {
-      setBusy(false);
-      if (outcome === "removed") { onRemoved(); return; }
-      setAsking(false); setFailed(true);
-    });
-  };
-  const ask = t(window.ogb?.platform === "win32" ? "rail.localRemoveAskWin" : "rail.localRemoveAsk", { name: computerName(place) });
-  return <div data-rail-remove className="flex flex-col gap-1.5 border-t border-hairline/50 px-0.5 pt-1.5">
-    {asking
-      ? <div role="alertdialog" aria-label={t("rail.localRemove")} className="flex flex-col gap-2 px-1.5 pb-1">
-        <p className="text-[12px] leading-snug text-ink">{ask}</p>
-        <div className="flex gap-2">
-          <button type="button" data-rail-remove-confirm className="ui-button ui-button-primary inline-flex items-center gap-1.5" disabled={busy} onClick={confirm}>
-            {busy && <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}{t("rail.removeYes")}
-          </button>
-          <button type="button" data-rail-remove-cancel className="ui-button" disabled={busy} onClick={() => setAsking(false)}>{t("rail.removeNo")}</button>
-        </div>
-      </div>
-      : <button type="button" data-rail-remove-ask className={MENU_ROW} onClick={() => { setFailed(false); setAsking(true); }}>{t("rail.localRemove")}</button>}
-    {failed && <p role="alert" className="px-1.5 pb-1 text-[12px] text-danger">{t("rail.localRemoveFailed")}</p>}
-  </div>;
-}
-
-/** Which AI plan an office signs in with: its own, This computer's, or another office's. Takes effect when the office next opens. */
-function PlanRow({ place, others }: { place: RailPlace; others: RailPlace[] }) {
-  const [busy, setBusy] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const value = place.shareFrom ?? "own";
-  const lends = others.some((other) => other.shareFrom === place.profile);
-  const sources = others.filter((other) => other.profile && other.profile !== place.profile && !other.shareFrom);
-  const change = (next: string) => {
-    if (busy || next === value) return;
-    setBusy(true); setFailed(false);
-    void editLocal(place.id, { shareFrom: next === "own" ? null : next }).then((outcome) => { setBusy(false); if (outcome !== "saved") setFailed(true); });
-  };
-  return <div data-rail-plan className="px-2 pb-1.5 pt-1">
-    <label className="block text-[12px] text-ink-secondary" htmlFor={`plan-${place.id}`}>{t("rail.planTitle")}</label>
-    <Select id={`plan-${place.id}`} value={value} disabled={busy} size="sm" onChange={(event) => change(event.target.value)} className="mt-0.5">
-      <option value="own">{t("rail.planOwn")}</option>
-      {!lends && <option value="main">{t("rail.planMain")}</option>}
-      {!lends && sources.map((other) => <option key={other.id} value={other.profile}>{t("rail.planFrom", { name: computerName(other) })}</option>)}
-    </Select>
-    <p className="pt-0.5 text-[12px] text-ink-tertiary">{t(lends ? "rail.planLends" : "rail.planNote")}</p>
-    {failed && <p role="alert" className="text-[12px] text-danger">{t("rail.planFailed")}</p>}
-  </div>;
-}
-
-/** A workspace of this computer's own: its name (Rename), its colour in the six swatches, and Remove. */
-function LocalMenu({ place, top, onClose }: { place: RailPlace; top: number; onClose: () => void }) {
-  const others = usePlaces().places;
-  const [pending, setPending] = useState<CloudSwatch | null | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.querySelector<HTMLElement>("[data-rail-rename]")?.focus(); }, []);
-  const name = computerName(place), swatch = place.paint?.swatch ?? null;
-  const choose = (next: CloudSwatch) => {
-    const value = next === "slate" ? null : next;
-    if (pending !== undefined || value === swatch) return;
-    setPending(value); setFailed(false);
-    void editLocal(place.id, { color: value }).then((outcome) => { setPending(undefined); if (outcome === "saved") onClose(); else setFailed(true); });
-  };
-  return <div ref={ref} role="dialog" aria-label={name} data-rail-menu={place.id} className={cn("absolute left-full z-50 ml-2 w-72", MENU_SHEET)} style={{ top }}
-    onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); onClose(); } }}>
-    <div className="flex items-center gap-2 px-2 pt-1">
-      <PlaceMark place={place} size={22} />
-      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-ink">{name}</span>
-    </div>
-    <div className="px-0.5 pt-1"><RenameRow current={computerName(place)} save={async (next) => { const outcome = await editLocal(place.id, { name: next }); return outcome === "chain" ? "failed" : outcome; }} onSaved={onClose} /></div>
-    <p className="px-2 pt-1 text-[12px] text-ink-secondary">{t("placeLook.title")}</p>
-    <div className="px-2 pb-1.5 pt-0.5" data-rail-local-color>
-      <SwatchRadios value={(pending === undefined ? swatch : pending) ?? "slate"} onChange={choose} label={t("placeLook.aria", { name })} offset="menu" none />
-    </div>
-    {failed && <p role="alert" className="px-2 pb-1 text-[12px] text-danger">{t("placeLook.failed")}</p>}
-    <PlanRow place={place} others={others} />
-    {place.together !== undefined && <TogetherRow on={place.together} />}
-    <ShutDownRow place={place} onDone={onClose} />
-    <RemoveLocalRow place={place} onRemoved={onClose} />
-  </div>;
-}
 
 /** Every place, searchable: ⋯ once there are more than RAIL_SHOWN. */
 function MorePlaces({ places, canPair, onOpen, onMenu, onClose }: { places: RailPlace[]; canPair: boolean; onOpen: (place: RailPlace) => void; onMenu: (at: MenuAt) => void; onClose: () => void }) {
@@ -474,6 +212,18 @@ export function PlacesRail({ chrome = false }: { chrome?: boolean }) {
   const veil = chrome && going?.settling === undefined ? going : null;
   const covering = more || adding || connecting !== null || menu !== null || accounts !== null || veil !== null || footMenu || homeAsk !== null;
   useEffect(() => { if (chrome) void window.ogb?.rail?.expand?.(covering)?.catch(() => {}); }, [chrome, covering]);
+  const canPair = state.add.link || state.add.address, canAdd = state.add.cloud || canPair || state.add.organization === true || state.add.account === true || state.add.local === true;
+  useRailSheetRequests((sheet) => {
+    if (!chrome) return;
+    if (sheet === "add-place") {
+      if (canAdd) { track("rail_add", { step: "opened" }); setAdding(true); }
+      return;
+    }
+    const onScreen = state.places.find((place) => place.active) ?? null;
+    if (!placeHasSettings(onScreen)) return;
+    const nav = navRef.current;
+    setMenu({ place: onScreen, top: menuTop(nav, nav?.querySelector<HTMLElement>(`[data-rail-place="${CSS.escape(onScreen.id)}"]`) ?? null) });
+  });
   if (!state.places.length) return null;
   const bridge = window.ogb?.workspaces;
   const open = (place: RailPlace) => {
@@ -506,13 +256,8 @@ export function PlacesRail({ chrome = false }: { chrome?: boolean }) {
   const noDrag = draggable ? ({ WebkitAppRegion: "no-drag" } as CSSProperties) : undefined;
   const places = markingClicked(state.places, clicked?.id ?? null);
   const shown = shownPlaces(places);
-  const canPair = state.add.link || state.add.address, canAdd = state.add.cloud || canPair || state.add.organization === true || state.add.account === true || state.add.local === true;
   const addLabel = t(state.add.local ? "rail.addAny" : "rail.add");
-  // The menu opens next to the tile or row it was asked from (measured now, while that row is there), within the rail.
-  const openMenu = ({ place, from }: MenuAt) => {
-    const nav = navRef.current;
-    setMenu({ place, top: nav ? Math.max(8, Math.min(topWithin(from, nav) - 6, nav.clientHeight - 200)) : 8 });
-  };
+  const openMenu = ({ place, from }: MenuAt) => setMenu({ place, top: menuTop(navRef.current, from) });
   // The window's own rail paints nothing behind it: the page beside paints its frame colour there, or its sidebar's while
   // it draws no frame (electron/preload.cjs), so the rail and that page are one surface whatever look either wears.
   const surface = chrome ? (besideFramed ? "[--rail-surface:var(--color-frame)]" : "[--rail-surface:var(--color-panel)]")

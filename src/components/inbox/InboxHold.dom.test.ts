@@ -139,12 +139,13 @@ describe("reading a line in the inbox", () => {
     expect(group("for-you")).toEqual([approvalRow.id, questionRow.id, messageRow.id]);
     expect(group("activity")).toEqual([reportRow.id]);
     expect(document.querySelector(`[data-inbox-row="${messageRow.id}"] [data-inbox-reason]`)?.textContent).toBe("Messaged you");
-    expect(document.querySelector("[data-inbox-tab-count]")?.textContent).toBe("3");
+    expect(document.querySelector('[data-inbox-view-count="for-you"]')?.textContent, "the view tabs carry the number").toBe("3");
+    expect(document.querySelector("[data-inbox-tab-count]"), "not the title as well").toBeNull();
 
     await act(async () => { shown(inboxView([reportRow])); });
     expect(document.querySelector('[data-inbox-group="for-you"] [data-inbox-caught-up]')?.textContent).toBe("You're all caught up.");
     expect(group("activity")).toEqual([reportRow.id]);
-    expect(document.querySelector("[data-inbox-tab-count]")).toBeNull();
+    expect(document.querySelector('[data-inbox-view-count="for-you"]')).toBeNull();
 
     await act(async () => { setTeamPeople({ people: [], me: null, admin: true, needsYou: [{ kind: "connection", id: "c", at: 1, app: "github", botIds: ["reporter"], threadId: "rep-main", text: "Reconnect GitHub" }] }); });
     expect(document.querySelector("[data-inbox-caught-up]"), "a fix further down is for the person").toBeNull();

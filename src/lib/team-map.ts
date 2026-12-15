@@ -1,3 +1,4 @@
+import type { TeamMapTask } from "../../shared/office-work";
 import { t } from "./i18n";
 
 export interface TeamMapBot {
@@ -14,6 +15,7 @@ export interface TeamMapSnapshot {
   collaborations: Array<{ groupId: string; botIds: [string, string]; lastAt: number }>;
   queued: Array<{ sourceBotId: string; targetBotId: string; reason?: string; threadId?: string; groupId?: string }>;
   running: Array<{ sourceBotId: string; targetBotId: string; threadId: string; groupId?: string }>;
+  tasks?: TeamMapTask[];
 }
 
 export interface TeamMapSection<T extends TeamMapBot = TeamMapBot> {
@@ -115,6 +117,11 @@ export function teamMapStatus(bot: TeamMapBot, browsing?: string): TeamMapStatus
     ? { label: t("canvas.browsing", { site: browsing }), tone: "success", browsing }
     : { label: t("canvas.status.working"), tone: "success" };
   return { label: t("canvas.status.ready"), tone: "idle" };
+}
+
+/** Bot id to what it is on now, for the cards; the server lists only conversations the reader may open. */
+export function teamMapTaskByBot(snapshot: TeamMapSnapshot): Readonly<Record<string, TeamMapTask>> {
+  return Object.fromEntries((snapshot.tasks ?? []).map((task) => [task.botId, task]));
 }
 
 export function teamMapBotCount(count: number): string {

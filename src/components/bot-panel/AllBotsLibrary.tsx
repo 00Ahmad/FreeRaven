@@ -63,12 +63,17 @@ export function AllBotsLibrary({ bots, onClose }: { bots: readonly Bot[]; onClos
   );
 }
 
-/** Opens every bot's Library from one bot's Library tab; shown only while there is more than one bot. */
-export function AllBotsButton() {
+function OpenAllBotsLibrary({ onClose }: { onClose: () => void }) {
   const bots = useStoreSelector((s) => s.bots);
   const shown = useMemo(() => bots.filter((bot) => !bot.hidden), [bots]);
+  return <AllBotsLibrary bots={shown} onClose={onClose} />;
+}
+
+/** Opens every bot's Library from one bot's Library tab; shown only while there is more than one bot. */
+export function AllBotsButton() {
+  const several = useStoreSelector((s) => s.bots.filter((bot) => !bot.hidden).length >= 2);
   const [open, setOpen] = useState(false);
-  if (shown.length < 2) return null;
+  if (!several) return null;
   return (
     <>
       <div className="flex justify-end px-1 pt-2">
@@ -78,7 +83,7 @@ export function AllBotsButton() {
           {t("botPanel.library.allBots")}
         </button>
       </div>
-      {open && <AllBotsLibrary bots={shown} onClose={() => setOpen(false)} />}
+      {open && <OpenAllBotsLibrary onClose={() => setOpen(false)} />}
     </>
   );
 }

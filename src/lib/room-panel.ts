@@ -37,24 +37,24 @@ export function useRoomPanel(): string | null {
 }
 
 /** Whether the shell draws the open room's panel. Another room, another view, a bot panel or a mode change closes it. */
-export function useRoomPanelShown({ group, state, simple }: {
+export function useRoomPanelShown({ group, state, available, advanced }: {
   group: Pick<Group, "id"> | undefined;
   state: Pick<AppState, "selectedId" | "activeView" | "settingsOpen">;
-  simple: boolean;
+  available: boolean;
+  advanced: boolean;
 }): boolean {
   const open = useRoomPanel();
-  useEffect(() => closeRoomPanel(), [state.selectedId, state.activeView, simple]);
+  useEffect(() => closeRoomPanel(), [state.selectedId, state.activeView, advanced]);
   useEffect(() => {
     if (state.settingsOpen) closeRoomPanel();
   }, [state.settingsOpen]);
-  return simple && state.activeView === "chat" && group !== undefined && open === group.id;
+  return available && state.activeView === "chat" && group !== undefined && open === group.id;
 }
 
 // A remote client cannot open desktop panels, so it keeps every control in the header.
-export function simpleRoomHeader({ advanced, remoteClient, group }: {
-  advanced: boolean;
+export function roomInfoHeader({ remoteClient, group }: {
   remoteClient: boolean;
   group: Pick<Group, "dm">;
 }): boolean {
-  return !advanced && !remoteClient && !group.dm;
+  return !remoteClient && !group.dm;
 }

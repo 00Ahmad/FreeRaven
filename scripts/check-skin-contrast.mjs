@@ -147,7 +147,10 @@ function contrast(fgValue, bgValue) {
 // Pairs taken from what the components render.
 // The frame carries the sidebar's names, previews and times in a framed window.
 const SURFACES = ["--color-app", "--color-panel", "--color-frame", "--color-raised", "--color-raised-hover", "--color-card", "--color-inset", "--color-composer", "--color-menu"];
+// The Tools popup's tiles: a white glyph on each tool's colour.
+const TILES = ["green", "blue", "red", "orange", "purple", "cyan", "pink", "yellow", "teal", "coral", "silver", "chrome"].map((hue) => `--tile-${hue}`);
 const PAIRS = [
+  ...TILES.map((tile) => ["--tile-ink", tile, 4.5]),
   ...SURFACES.map((s) => ["--color-ink", s, 4.5]),
   ...SURFACES.map((s) => ["--color-ink-secondary", s, 4.5]),
   // Quiet text is body-size, so it is held to the same 4.5:1.

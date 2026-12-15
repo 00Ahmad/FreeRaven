@@ -11,10 +11,10 @@ import type { InstanceInfo } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { ConnectAiDialog } from "./ConnectAi";
+import { ConnectAiHeading } from "./connect-ai-look";
+import { SETUP_MARK_SIZE, SETUP_QUIET, SetupColumn } from "./setup-look";
 import { SignInPill, useSignInPill } from "./SignInPill";
 import { aiRuns, useWelcomeAi } from "./welcome-ai";
-
-const MASCOT_SIZE = 72;
 
 /** An AI the first run can land in the chat with: one that can run a bot, isn't OpenCode's free backup and hasn't failed
  * its test message. */
@@ -60,44 +60,45 @@ export function FirstAiScreen({ onConnected, onLater, usageData, onUsageData }: 
   const waitsFor = shown.some(({ instance }) => instance?.instanceId === testing) ? testing : shown[0]?.instance?.instanceId;
   const failure = shown.map(({ kind }) => pills[kind].error).find(Boolean)
     ?? (tested?.state === "failed" ? tested.error ?? t("onboarding.engines.noAnswer", { name: tested.instance.displayName }) : null);
+  const mark = (
+    <span className="flex shrink-0" style={{ width: SETUP_MARK_SIZE, height: SETUP_MARK_SIZE }}>
+      {logo ? (
+        <img src={logo} alt="" width={SETUP_MARK_SIZE} height={SETUP_MARK_SIZE} className="size-full object-contain" />
+      ) : raven ? (
+        <BotAvatar bot={raven} size={SETUP_MARK_SIZE} />
+      ) : (
+        <RavenAvatar color="chrome" size={SETUP_MARK_SIZE} label={DEFAULT_BOT_NAME} />
+      )}
+    </span>
+  );
   return (
     <ConnectAiPlaceContext.Provider value="meet">
-      <div className="flex min-h-full w-full flex-col items-center justify-center px-4 py-12 text-center">
-        <span className="flex shrink-0" style={{ width: MASCOT_SIZE, height: MASCOT_SIZE }}>
-          {logo ? (
-            <img src={logo} alt="" width={MASCOT_SIZE} height={MASCOT_SIZE} className="size-full object-contain" />
-          ) : raven ? (
-            <BotAvatar bot={raven} size={MASCOT_SIZE} />
-          ) : (
-            <RavenAvatar color="chrome" size={MASCOT_SIZE} label={DEFAULT_BOT_NAME} />
-          )}
-        </span>
-        <h1 id="welcome-title" className="mt-6 max-w-[560px] text-[28px] font-normal leading-[34px] tracking-[-0.02em] text-ink">
-          {t("onboarding.welcome.title", { app: productName() })}
-        </h1>
-        <p className="mt-2 max-w-[420px] text-[14px] leading-5 text-ink-secondary">{t("onboarding.welcome.connect")}</p>
-        <div data-first-ais="" className="mt-8 flex w-[320px] max-w-full flex-col items-center gap-2">
-          {shown.map(({ kind, instance }, index) => (
-            <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}
-              name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
-              setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
-              waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
-              onDialog={() => setDialog(true)} onPick={instance && (() => setChosen(instance.instanceId))} />
-          ))}
-        </div>
-        <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
-          <button type="button" onClick={() => setDialog(true)} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.otherWays")}</button>
-          <span aria-hidden="true"> · </span>
-          <button type="button" data-welcome-later="" onClick={() => { step("later"); onLater(); }} className="rounded transition-colors hover:text-ink">{t("onboarding.meet.setupLater")}</button>
-        </p>
-        {failure && <p role="alert" className="mt-2 max-w-[420px] text-[13px] leading-[18px] text-danger">{failure}</p>}
-        {usageData !== null && <label className="mt-8 flex max-w-[420px] cursor-pointer items-start gap-2 text-left text-[12px] leading-[18px] text-ink-secondary">
-          <input type="checkbox" data-welcome-usage-data="" checked={usageData} onChange={(event) => onUsageData(event.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-accent" />
-          <span>
-            {t("onboarding.welcome.usageData")}{" · "}
-            <a href={PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text hover:underline">{t("onboarding.welcome.usageDataLink")}</a>
-          </span>
-        </label>}
+      <div className="flex min-h-full w-full flex-col items-center justify-center px-6 py-12 text-center">
+        <SetupColumn mark={mark}>
+          <ConnectAiHeading id="welcome-title" title={t("onboarding.welcome.title", { app: productName() })} subtitle={t("onboarding.welcome.connect")} />
+          <div data-first-ais="" className="mt-8 flex w-[320px] max-w-full flex-col items-center gap-2">
+            {shown.map(({ kind, instance }, index) => (
+              <SignInPill key={kind} pill={pills[kind]} instance={instance} quiet={index > 0}
+                name={kind === "chatgpt" ? t("cloudSignIn.codex") : undefined}
+                setUp={kind === "chatgpt" && instance?.snapshot.state !== "available"}
+                waiting={(testing !== null && instance?.instanceId === waitsFor) || settling(instance)}
+                onDialog={() => setDialog(true)} onPick={instance && (() => setChosen(instance.instanceId))} />
+            ))}
+          </div>
+          <p className="mt-3 text-[13px] leading-[18px] text-ink-secondary">
+            <button type="button" onClick={() => setDialog(true)} className={SETUP_QUIET}>{t("onboarding.meet.otherWays")}</button>
+            <span aria-hidden="true"> · </span>
+            <button type="button" data-welcome-later="" onClick={() => { step("later"); onLater(); }} className={SETUP_QUIET}>{t("onboarding.meet.setupLater")}</button>
+          </p>
+          {failure && <p role="alert" className="mt-2 text-[13px] leading-[18px] text-danger">{failure}</p>}
+          {usageData !== null && <label className="mt-8 flex cursor-pointer items-start gap-2 text-left text-[12px] leading-[18px] text-ink-secondary">
+            <input type="checkbox" data-welcome-usage-data="" checked={usageData} onChange={(event) => onUsageData(event.target.checked)} className="mt-0.5 size-3.5 shrink-0 accent-accent" />
+            <span>
+              {t("onboarding.welcome.usageData")}{" · "}
+              <a href={PRIVACY_DOCS_URL} target="_blank" rel="noopener noreferrer" className="text-accent-text hover:underline">{t("onboarding.welcome.usageDataLink")}</a>
+            </span>
+          </label>}
+        </SetupColumn>
         {dialog && <ConnectAiDialog tested={tested} onChoose={setChosen} onClose={() => setDialog(false)} />}
       </div>
     </ConnectAiPlaceContext.Provider>

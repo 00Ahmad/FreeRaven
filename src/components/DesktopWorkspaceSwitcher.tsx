@@ -6,7 +6,8 @@ import type { Action } from "@/state/store";
 import type { CloudPlanSnapshot } from "../../electron/cloud-account.mjs";
 import { cloudColor } from "@/lib/cloud-look";
 import { t } from "@/lib/i18n";
-import { railShown, usePlaces, windowPlaceName } from "@/lib/places";
+import { windowPlaceName } from "@/lib/places";
+import { switcherStatus } from "@/lib/switcher-status";
 import { CloudTile } from "./cloud-buy/parts";
 import { SIMPLE_RAIL_BUTTON } from "./SidebarSimpleTop";
 
@@ -83,12 +84,15 @@ type SwitcherProps = {
   compact?: boolean; inline?: boolean; pill?: boolean; rail?: boolean; cloudHome?: boolean; owner?: string | null; howTo?: boolean; place?: string; onMenuClosed?: () => void;
 };
 
-/** The place on screen and the native Server menu; where a rail of places stands beside the page, the rail switches
- * instead: the window's own rail at every width, one drawn on the page on a wide window. */
+/** The place on screen, with its status in words, and the native Server menu: the one door to switch place, whether or
+ * not the rail of places stands beside the page. */
 export function DesktopWorkspaceSwitcher(props: SwitcherProps) {
-  const places = usePlaces();
-  const switcher = <Switcher {...props} />;
-  return railShown(places) ? <div data-switcher-beside-rail className={places.beside ? "hidden" : "contents md:hidden"}>{switcher}</div> : switcher;
+  return <Switcher {...props} />;
+}
+
+function StatusWords({ text, pill }: { text: string | null; pill: boolean }) {
+  if (!text) return null;
+  return <span data-switcher-status className={cn("shrink-0 font-normal text-ink-tertiary", pill ? "@max-[160px]/sidebar-top:hidden" : "@max-[140px]/sidebar-top:hidden")}>· {text}</span>;
 }
 
 function Switcher({ compact = false, inline = false, pill = false, rail = false, cloudHome = false, owner = null, howTo = false, place, onMenuClosed }: SwitcherProps) {
@@ -107,7 +111,8 @@ function Switcher({ compact = false, inline = false, pill = false, rail = false,
       className={pill ? "flex h-8 min-w-0 items-center gap-1 rounded-full px-3 text-[13px] font-medium text-ink-secondary" : "flex min-w-0 items-center gap-1.5 px-2 text-[13px] font-medium text-ink-secondary"}>
       <Cloud size={pill ? 15 : 14} aria-hidden="true" className={pill ? "hidden shrink-0 text-ink-secondary @max-[124px]/sidebar-top:block" : "shrink-0 text-ink-secondary"} />
       <span className={pill ? "min-w-0 truncate @max-[124px]/sidebar-top:hidden" : "min-w-0 truncate"}>{cloudName}</span>
-      {(onLine || whose) && <span className="sr-only">{onLine ? ` · ${onLine}` : ""}{whose ? ` · ${whose}` : ""}</span>}
+      <StatusWords text={onLine || null} pill={pill} />
+      {whose && <span className="sr-only"> · {whose}</span>}
     </div>;
     return <div data-cloud-home-indicator className={cn("py-1.5", compact ? "px-2" : "px-3")}>
       <div title={label} className={cn("flex items-center gap-2 py-2 text-[13px] font-medium text-ink", compact ? "justify-center px-1" : "px-2")}>
@@ -120,6 +125,7 @@ function Switcher({ compact = false, inline = false, pill = false, rail = false,
   const name = current?.profileName ?? (current?.local && !current.localPath ? t("place.local") : current?.name) ?? (cloudHome ? cloudName : t("sidebar.servers"));
   const Icon = current?.local === false || (cloudHome && !current) ? Cloud : Laptop;
   const shown = cloudHome ? withPower(name) : name;
+  const status = switcherStatus({ office: Boolean(current?.profileName), onLine: cloudHome ? onLine : "" });
   const title = current?.origin ? `${shown} · ${current.origin}` : shown;
   const label = t("sidebar.switchServer", { name: shown });
   if (rail) return <div data-workspace-switcher="rail" className="relative">
@@ -140,6 +146,7 @@ function Switcher({ compact = false, inline = false, pill = false, rail = false,
       style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
       {cloudColor(current?.color) ? <CloudTile color={current?.color} size={16} /> : <Icon size={pill ? 15 : 14} aria-hidden="true" data-switcher-icon className={pill ? "hidden shrink-0 text-ink-secondary @max-[124px]/sidebar-top:block" : "shrink-0 text-ink-secondary"} />}
       <span className={pill ? "min-w-0 truncate @max-[124px]/sidebar-top:hidden" : "min-w-0 truncate @max-[96px]/sidebar-top:hidden"}>{name}</span>
+      <StatusWords text={status} pill={pill} />
       <ChevronDown size={pill ? 12 : 11} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
     </button>
     {error && <p role="alert" className="absolute right-2 top-full z-40 mt-1 w-56 max-w-[calc(100%-1rem)] rounded-md bg-menu px-2 py-1 text-[11px] text-danger shadow-lg">{error}</p>}

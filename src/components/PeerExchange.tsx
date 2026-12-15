@@ -1,7 +1,7 @@
 // Another bot's long request reads as one line in the chat. It opens in place, and its back-and-forth with this bot opens beside the chat.
 import { createContext, use, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, MessagesSquare, X } from "lucide-react";
+import { ChevronRight, MessagesSquare } from "lucide-react";
 import { BotAvatar } from "./Avatar";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { formatTime } from "@/lib/clock-time";
@@ -10,11 +10,17 @@ import { peerExchange, type ExchangeLine, type PeerLine } from "@/lib/peer-messa
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import type { Bot, Message } from "@/state/store";
+import type { PeerTalk } from "./bot-talk-pane/bot-talk";
+import { BesidePaneHeader } from "./beside-pane/BesidePaneHeader";
 
 /** The thread's messages, so an opened request can show its whole exchange. */
 export const PeerMessagesContext = createContext<readonly Message[]>([]);
 
-const authorOf = (bots: readonly Bot[], peer: Pick<PeerLine, "botId" | "name">) =>
+/** Opens a request's exchange in the pane beside the chat, or in the fork's pane in place of the fork. Null where neither
+ * hosts it (a chat drawn on its own): the exchange opens in its own drawer there. */
+export const OpenPeerTalkContext = createContext<((talk: PeerTalk) => void) | null>(null);
+
+export const authorOf = (bots: readonly Bot[], peer: Pick<PeerLine, "botId" | "name">) =>
   bots.find((b) => b.id === peer.botId) ?? bots.find((b) => b.name === peer.name);
 
 function PeerAvatar({ bot, name }: { bot?: Bot; name: string }) {
@@ -65,10 +71,12 @@ interface PeerContext {
 /** Under an opened request: fold it again, or see the whole exchange beside the chat. */
 export function PeerOpenedActions({ onFold, ...context }: PeerContext & { onFold: () => void }) {
   const [viewing, setViewing] = useState(false);
+  const openTalk = use(OpenPeerTalkContext);
+  const view = () => openTalk ? openTalk({ peer: context.peer, botId: context.botId, botName: context.botName }) : setViewing(true);
   return (
     <div className="mt-1 flex items-center gap-3 pl-0.5 text-[13px] text-ink-secondary">
       <button type="button" onClick={onFold} className="hover:text-ink">{t("chat.showLess")}</button>
-      <button type="button" onClick={() => setViewing(true)} className="flex items-center gap-1 hover:text-ink" data-testid="peer-view-exchange">
+      <button type="button" onClick={view} className="flex items-center gap-1 hover:text-ink" data-testid="peer-view-exchange">
         <MessagesSquare size={13} />
         {t("chat.peer.viewExchange")}
       </button>
@@ -101,31 +109,38 @@ export function PeerExchangeView({ lines, peerName, peerBot, botName, self, onCl
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <aside ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title} data-testid="peer-exchange" className="flex h-full w-[min(440px,100vw)] flex-col border-l border-hairline/50 bg-panel shadow-2xl shadow-black/50">
-        <header className="flex items-center justify-between gap-3 border-b border-hairline/40 px-4 py-3">
-          <h2 className="truncate text-[14px] font-medium text-ink">{title}</h2>
-          <button type="button" onClick={onClose} title={t("common.close")} aria-label={t("common.close")} className="rounded p-1 text-ink-secondary hover:bg-raised hover:text-ink">
-            <X size={16} />
-          </button>
-        </header>
-        <ol className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
-          {lines.map((line) => {
-            const name = line.from === "peer" ? peerName : botName;
-            return (
-              <li key={line.id} className="flex flex-col gap-1" data-from={line.from}>
-                <div className="flex items-center gap-1.5 text-[11px] text-ink-tertiary">
-                  <PeerAvatar bot={line.from === "peer" ? peerBot : self} name={name} />
-                  <span className="font-medium text-ink-secondary">{name}</span>
-                  <span>· {formatTime(line.at)}</span>
-                </div>
-                <div className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl px-3 py-2 text-[14px] leading-relaxed text-ink", line.from === "peer" ? "bg-card" : "bg-inset/40")}>
-                  {line.text}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <BesidePaneHeader title={title} onClose={onClose} closeLabel={t("common.close")} />
+        <PeerExchangeLines lines={lines} peerName={peerName} peerBot={peerBot} botName={botName} self={self} />
       </aside>
     </div>
+  );
+}
+
+export function PeerExchangeLines({ lines, peerName, peerBot, botName, self }: {
+  lines: readonly ExchangeLine[];
+  peerName: string;
+  peerBot?: Bot;
+  botName: string;
+  self?: Bot;
+}) {
+  return (
+    <ol className="flex-1 space-y-3 overflow-y-auto px-4 py-3">
+      {lines.map((line) => {
+        const name = line.from === "peer" ? peerName : botName;
+        return (
+          <li key={line.id} className="flex flex-col gap-1" data-from={line.from}>
+            <div className="flex items-center gap-1.5 text-[11px] text-ink-tertiary">
+              <PeerAvatar bot={line.from === "peer" ? peerBot : self} name={name} />
+              <span className="font-medium text-ink-secondary">{name}</span>
+              <span>· {formatTime(line.at)}</span>
+            </div>
+            <div className={cn("whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl px-3 py-2 text-[14px] leading-relaxed text-ink", line.from === "peer" ? "bg-card" : "bg-inset/40")}>
+              {line.text}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

@@ -293,7 +293,7 @@ describe("taking control of a Local VM", () => {
     expect(fixture.controls, "watching must not pause the bot").toEqual([]);
     expect(liveDesktop()).toBeNull();
 
-    const exit = watch()!.querySelector<HTMLButtonElement>("header button")!;
+    const exit = [...watch()!.querySelectorAll<HTMLButtonElement>("header button")].find((candidate) => candidate.textContent?.trim() === "Exit fullscreen")!;
     expect(exit.getAttribute("aria-label"), "Exit keeps its name when its text is hidden on narrow windows").toBe("Exit fullscreen");
 
     // Something beneath the view that also listens for Escape (a turns call ends on it) must not get the same press.
@@ -368,10 +368,11 @@ describe("taking control of a Local VM", () => {
     trigger.focus();
     await press("Full screen");
     const watch = document.querySelector<HTMLElement>("[data-watch-full-screen]")!;
-    const [exit, take] = [...watch.querySelectorAll("button")];
+    const [take, exit] = [...watch.querySelectorAll("button")];
+    expect(take!.textContent?.trim()).toBe("Take control");
     expect(document.activeElement).toBe(exit);
-    exit!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", shiftKey: true, bubbles: true, cancelable: true }));
-    expect(document.activeElement, "Shift+Tab from Exit must stay in full screen").toBe(take);
+    exit!.dispatchEvent(new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true }));
+    expect(document.activeElement, "Tab from Exit must stay in full screen").toBe(take);
     pressEscape();
     await settle();
     expect(document.querySelector("[data-watch-full-screen]")).toBeNull();
@@ -395,7 +396,8 @@ describe("taking control of a Local VM", () => {
     expect(releases(), "leaving the Screen view left the bot waiting").toHaveLength(1);
 
     fixture.beacons = [];
-    const backToScreen = document.querySelector<HTMLElement>('[data-computer-panel-back="screen"]');
+    const backToScreen = [...document.querySelectorAll<HTMLElement>('[data-testid="computer-tabs"] [role="tab"]')]
+      .find((candidate) => candidate.textContent?.trim() === "Screen") ?? null;
     expect(backToScreen, "Simple's Browser view has no way back to Screen").not.toBeNull();
     flushSync(() => backToScreen!.click());
     await settle();

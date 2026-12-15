@@ -121,7 +121,7 @@ export function DraftSteps({ steps, skipped, onSkip, disabled }: {
   };
   return (
     <ol aria-label={t("skillBurger.layers")} className="burger-layers flex max-h-80 min-h-0 flex-col gap-[3px] overflow-y-auto">
-      {shown.map((step) => {
+      {shown.map((step, index) => {
         const line = draftLine(step);
         const kept = !skipped.has(step.id);
         const expanded = open.has(step.id);
@@ -139,6 +139,7 @@ export function DraftSteps({ steps, skipped, onSkip, disabled }: {
               <button type="button" onClick={() => setOpen((current) => { const next = new Set(current); if (next.has(step.id)) next.delete(step.id); else next.add(step.id); return next; })}
                 aria-expanded={expanded} title={t("skillBurger.draft.details", { step: line })}
                 className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-accent/60">
+                <span aria-hidden="true" className="w-3.5 shrink-0 text-end text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>
                 {step.kind === "delegate" ? <Users size={16} aria-hidden="true" className="shrink-0 text-ink-secondary" /> : <LayerIcon kind={step.kind} app={step.app} />}
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className={cn("min-w-0 truncate", judged && "text-ink-secondary", !kept && "line-through")}>{line}</span>

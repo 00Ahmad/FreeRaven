@@ -14,7 +14,7 @@ function Label({ children }: { children: string }) {
 }
 
 /** Reads every conversation of the department's bots and its group chats; shown only while something there is unread. */
-function MarkDepartmentRead({ name, className, onDone }: { name: string; className: string; onDone: () => void }) {
+export function MarkDepartmentRead({ name, className, onDone, inMenu = true }: { name: string; className: string; onDone: () => void; inMenu?: boolean }) {
   const { bots, groups } = useStoreSelector((state) => ({ bots: state.bots, groups: state.groups }), sameFields);
   const dispatch = useStoreDispatch();
   const [reading, setReading] = useState(false);
@@ -31,13 +31,13 @@ function MarkDepartmentRead({ name, className, onDone }: { name: string; classNa
       setReading(false);
     }
   };
-  return <button type="button" role="menuitem" data-team-mark-read className={className} disabled={reading} onClick={() => void read()}>
+  return <button type="button" role={inMenu ? "menuitem" : undefined} data-team-mark-read className={className} disabled={reading} onClick={() => void read()}>
     {reading ? <Loader2 size={16} className="animate-spin" /> : <CheckCheck size={16} />}<Label>{reading ? t("team.markingAllRead") : t("team.markAllRead")}</Label>
   </button>;
 }
 
 /** Pause or resume every bot in the department: only the owner or an admin. */
-function PauseDepartment({ name, className, onDone }: { name: string; className: string; onDone: () => void }) {
+export function PauseDepartment({ name, className, onDone, inMenu = true }: { name: string; className: string; onDone: () => void; inMenu?: boolean }) {
   const config = useStoreSelector((state) => state.config);
   const dispatch = useStoreDispatch();
   const [saving, setSaving] = useState(false);
@@ -54,18 +54,19 @@ function PauseDepartment({ name, className, onDone }: { name: string; className:
       setSaving(false);
     }
   };
-  return <button type="button" role="menuitem" data-team-pause={paused ? "resume" : "pause"} className={className} disabled={saving} onClick={() => void toggle()}>
+  return <button type="button" role={inMenu ? "menuitem" : undefined} data-team-pause={paused ? "resume" : "pause"} className={className} disabled={saving} onClick={() => void toggle()}>
     {saving ? <Loader2 size={16} className="animate-spin" /> : paused ? <Play size={16} /> : <Pause size={16} />}<Label>{t(paused ? "pause.resumeDepartment" : "pause.pauseDepartment")}</Label>
   </button>;
 }
 
-/** A department's menu, from its line's ⋯ or a right-click on its name. */
-export function TeamMenuItems({ onGroupChat, onAddBots, onManagePeople, onRename, onShare, onDelete, onSetForAll, onMoveUp, onMoveDown, department, onRead }: {
+export interface DepartmentActions {
   /** The department this menu is for: with it, the menu offers Mark all as read. */
   department?: string;
   onRead?: () => void;
   /** Absent, like Manage people, for someone who may not look after the department: only its owner, an admin or a Lead. */
   onAddBots?: () => void;
+  /** The words for onAddBots where the opener has its own. */
+  addBotsLabel?: string;
   /** Opens the department's own group chat, which stays out of the list until it is used. */
   onGroupChat?: () => void;
   onManagePeople?: () => void;
@@ -76,10 +77,16 @@ export function TeamMenuItems({ onGroupChat, onAddBots, onManagePeople, onRename
   onShare?: () => void;
   onDelete?: () => void;
   onSetForAll?: () => void;
+  onDefaults?: () => void;
+  onInstructions?: () => void;
+  onMemory?: () => void;
   /** Only on the phone layout, which has no Alt+Up/Down and where a touch drag of a heading can't be relied on. */
   onMoveUp?: () => void;
   onMoveDown?: () => void;
-}) {
+}
+
+/** A department's menu, from a right-click on its name. */
+export function TeamMenuItems({ onGroupChat, onAddBots, onManagePeople, onRename, onShare, onDelete, onSetForAll, onMoveUp, onMoveDown, department, onRead }: DepartmentActions) {
   const item = cn(MENU_ITEM, "hover:bg-menu-hover [&>svg]:shrink-0 [&>svg]:text-ink-secondary");
   return (
     <>

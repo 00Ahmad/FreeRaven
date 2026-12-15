@@ -7,6 +7,7 @@ import { BotPickerList } from "./BotPickerList";
 import { t } from "@/lib/i18n";
 import { imeComposing } from "@/lib/send-key";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
+import { openNewBotSheet } from "@/lib/new-bot-sheet";
 
 export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
   section?: string;
@@ -68,7 +69,7 @@ export function TeamDialog({ section, rename = false, onClose, onRenamed }: {
     }
   };
   const createBot = () => {
-    const newBot = () => dispatch({ type: "newBot", section });
+    const newBot = () => openNewBotSheet({ section });
     if (!unchanged) { void save(newBot); return; }
     onCloseRef.current();
     newBot();

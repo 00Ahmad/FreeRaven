@@ -55,7 +55,7 @@ describe("the draft block", () => {
   it("saves the person's edit", async () => {
     await shown();
     await act(async () => { type(container.querySelector("textarea")!, "We shipped it today."); });
-    expect(buttons()).toEqual(["Save", "Cancel", "Copy", "Use in message"]);
+    expect(buttons()).toEqual(["Copy", "Use in message", "Cancel", "Save"]);
     await click("Save");
     expect(posted).toEqual([{ path: "/api/draft-block", body: { threadId: "t1", messageId: "m1", text: "We shipped it today." } }]);
   });

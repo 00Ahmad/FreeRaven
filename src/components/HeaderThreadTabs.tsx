@@ -1,6 +1,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type WheelEvent as ReactWheelEvent } from "react";
 import { Pin, Plus, X } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { focusComposer } from "@/lib/focus-composer";
 import { t } from "@/lib/i18n";
 import { sameDrawnBot } from "@/lib/drawn-bots";
 import { useActiveLocale } from "@/lib/use-active-locale";
@@ -200,7 +201,7 @@ const Strip = memo(function Strip({ bot, tabs, active }: StripProps) {
         })}
       </div>
       {canWrite && (
-        <button type="button" data-thread-tabs-new aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => dispatch({ type: "newTask", botId: bot.id })}
+        <button type="button" data-thread-tabs-new aria-label={t("task.newShort")} title={t("task.newShort")} onClick={() => { dispatch({ type: "newTask", botId: bot.id }); focusComposer(); }}
           className="mb-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors duration-[120ms] hover:bg-ink/[0.06] hover:text-ink active:bg-ink/[0.08] motion-reduce:transition-none">
           <Plus size={16} aria-hidden="true" />
         </button>

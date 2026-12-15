@@ -21,6 +21,9 @@ import { NewAutomation, type SetUpKind } from "./automations/NewAutomation";
 import { groupByBot, matchesSearch } from "./automations/list-groups";
 import { FixButton, StatusMark } from "./automations/parts";
 import { usePausedByAll } from "./automations/paused-by-all";
+import { RunLogs } from "./automations/RunLogs";
+import { inSmartList, smartListCounts, type SmartList } from "./automations/smart-lists";
+import { SmartListTiles } from "./automations/SmartListTiles";
 import { RoutineEditor } from "./RoutineCalendarPage";
 import { Select } from "./Select";
 import { Switch } from "./SettingsPrimitives";
@@ -44,7 +47,8 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
   const appTriggers = useAppTriggers();
   const backButtonRef = useRef<HTMLButtonElement>(null);
   const focus = state.routinesFocus;
-  const view = focus?.view === "calendar" ? "calendar" : "list";
+  const view = focus?.section === "logs" ? "logs" : focus?.view === "calendar" ? "calendar" : "list";
+  const [smart, setSmart] = useState<SmartList | null>(null);
   const [openId, setOpenId] = useState<string | null>(focus?.section !== "logs" ? focus?.routineId ?? null : null);
   const [botFilter, setBotFilter] = useState(focus?.botId ?? "all");
   const [department, setDepartment] = useState("all");
@@ -82,7 +86,9 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
   const showSearch = all.length >= FILTER_FROM;
   const query = showSearch ? search.trim() : "";
   const sentenceOf = (automation: Automation) => automationSentence(automation, botName(automation.botId));
-  const listed = orderAutomations(all.filter((automation) => inDepartment(automation.botId) && (!showFilter || botFilter === "all" || automation.botId === botFilter)
+  const scoped = all.filter((automation) => inDepartment(automation.botId) && (!showFilter || botFilter === "all" || automation.botId === botFilter));
+  const counts = smartListCounts(scoped);
+  const listed = orderAutomations(scoped.filter((automation) => (!smart || inSmartList(smart, automation))
     && matchesSearch(query, automation.name, sentenceOf(automation), botName(automation.botId))));
   const emptyShown = view === "list" && listed.length === 0 && !query && !state.routinesUnreadable && (all.length > 0 || (state.routinesLoadState !== "loading" && state.hydrated));
   const groups = groupByBot(listed, botName);
@@ -105,7 +111,7 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
                 {departments.hasGeneral && <option value={GENERAL_DEPARTMENT}>{t("automations.generalDepartment")}</option>}
               </Select>
             )}
-            {showFilter && view === "list" && (
+            {showFilter && view !== "calendar" && (
               <Select size="sm" aria-label={t("automations.allBots")} value={botFilter} onChange={(event) => setBotFilter(event.target.value)} className="max-w-[180px]">
                 <option value="all">{t("automations.allBots")}</option>
                 {departmentBots.map((bot) => <option key={bot.id} value={bot.id}>{bot.name}</option>)}
@@ -118,10 +124,13 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
               </button>
             )}
             <div role="group" aria-label={t("automations.view")} className="flex items-center rounded-lg border border-hairline/50 bg-panel p-0.5">
-              {(["list", "calendar"] as const).map((option) => (
-                <button key={option} type="button" aria-pressed={view === option} onClick={() => dispatch({ type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter })}
+              {(["list", "calendar", "logs"] as const).map((option) => (
+                <button key={option} type="button" aria-pressed={view === option} data-automations-view={option}
+                  onClick={() => dispatch(option === "logs"
+                    ? { type: "showRoutines", section: "logs", botId: botFilter === "all" ? undefined : botFilter }
+                    : { type: "showRoutines", view: option, botId: botFilter === "all" ? undefined : botFilter })}
                   className={cn("rounded-md px-3 py-1 text-[13px] font-medium", view === option ? "bg-raised text-ink shadow-sm" : "text-ink-secondary hover:text-ink")}>
-                  {option === "list" ? t("automations.list") : t("automations.calendar")}
+                  {option === "list" ? t("automations.list") : option === "calendar" ? t("automations.calendar") : t("routines.logs")}
                 </button>
               ))}
             </div>
@@ -130,11 +139,18 @@ export function TriggersPage({ onBack, onOpenRoom }: { onBack: () => void; onOpe
       </ToolPageHeader>
 
       <div className="relative flex min-h-0 flex-1">
-        {view === "calendar" ? <AutomationsCalendar botFilter={botFilter} department={activeDepartment} selectedAutomationId={openId} onOpenAutomation={setOpenId} onOpenRoom={onOpenRoom} /> : (
+        {view === "calendar" ? <AutomationsCalendar botFilter={botFilter} department={activeDepartment} selectedAutomationId={openId} onOpenAutomation={setOpenId} onOpenRoom={onOpenRoom} /> : view === "logs" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
+              <RunLogs automations={scoped} automationId={focus?.routineId} botName={botName} actions={actions} />
+            </div>
+          </div>
+        ) : (
           <div className="min-h-0 flex-1 overflow-y-auto">
             <div className="mx-auto w-full max-w-3xl p-4 sm:p-6">
               <LimitWarnings botFilter={showFilter ? botFilter : "all"} />
               {state.routinesUnreadable && <div role="alert" className="mb-4 rounded-lg bg-danger/10 p-3 text-[12px] leading-relaxed text-danger" data-routines-unreadable="">{t("routines.unreadable")}</div>}
+              {all.length > 0 && <SmartListTiles counts={counts} picked={smart} onPick={setSmart} />}
               {all.length === 0 && !state.routinesUnreadable && state.routinesLoadState !== "loading" && state.hydrated ? (
                 <section aria-label={t("automations.empty.title")} className="px-6 py-16 text-center">
                   <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-accent/10 text-accent"><Zap size={22} /></div>

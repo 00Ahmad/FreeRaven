@@ -110,8 +110,12 @@ describe("the inbox tab", () => {
     await mount();
     const chip = document.querySelector("[data-inbox-tab-chip]")!;
     expect(chip.textContent).toContain("Inbox");
-    expect(chip.querySelector("[data-inbox-tab-count]")!.textContent).toBe("2");
+    expect(document.querySelector('[data-inbox-view-tab="all"] [data-inbox-view-count]')!.textContent, "the list's count is on its All tab").toBe("2");
     expect(listed()).toEqual(["q1", "q2", "n1"]);
+    await click('[data-inbox-row="q1"] > button');
+    expect(document.querySelector("[data-inbox-view-tab]"), "reading a line, the tabs give way").toBeNull();
+    expect(document.querySelector("[data-inbox-tab-chip] [data-inbox-tab-count]")!.textContent, "and the title carries the count").toBe("2");
+    await click('[aria-label="Back to the list"]');
     const first = document.querySelector('[data-inbox-row="q1"]')!;
     expect(first.querySelector("[data-inbox-from]")!.textContent).toBe("Planner");
     expect(first.querySelector("[data-inbox-subject]")!.textContent).toBe("Q1: who is the self-hoster");

@@ -15,6 +15,7 @@ import { DeviceMoveControls } from "./DeviceMoveBots";
 import { CommandRow, PairCodePanel, SERVER_COMMANDS } from "./PairCodePanel";
 import { StatusMark } from "./device-parts";
 import { ServerSetup } from "./ServerSetup";
+import { Step, Steps } from "./NumberedSteps";
 
 const TAILSCALE_GET = "https://tailscale.com/download";
 
@@ -36,28 +37,6 @@ type ComputerDirection = "connect" | "share";
 
 const CARD = "settings-card relative flex flex-col gap-5 rounded-[12px] bg-menu p-4 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:shadow-[inset_0_0_0_0.5px_var(--settings-edge)] after:content-['']";
 const BODY = "text-[13px] leading-[18px] text-ink-secondary";
-
-/** One numbered step: its number (a check once done), its title, and what to do under it. A step still to come is quiet. */
-function Step({ n, title, state = "now", children }: { n: number; title: string; state?: "done" | "now" | "later"; children?: ReactNode }) {
-  return (
-    <li data-step={n} data-step-state={state} className="flex gap-3">
-      <span aria-hidden="true" className={cn("flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-medium leading-none tabular-nums",
-        state === "done" ? "bg-success" : state === "now" ? "bg-ink text-app" : "shadow-[inset_0_0_0_1px_var(--settings-edge)] text-ink-tertiary")}>
-        {state === "done" ? <Check size={12} strokeWidth={2.5} /> : n}
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <span className={cn("text-[13px] font-medium leading-5 [text-wrap-style:auto]!", state === "later" ? "text-ink-tertiary" : "text-ink")}>
-          <span className="sr-only">{t("devicesPage.addFlow.stepOf", { n })}</span>{title}
-        </span>
-        {state !== "later" && children}
-      </div>
-    </li>
-  );
-}
-
-function Steps({ children }: { children: ReactNode }) {
-  return <ol className="flex flex-col gap-5">{children}</ol>;
-}
 
 /** Under the step's own why, the next step alone: what Tailscale is was said once already. */
 const stepLine = (network: PrivateNetwork) => (network.state === "unknown" ? t("devicesPage.network.line.setUpChecks")

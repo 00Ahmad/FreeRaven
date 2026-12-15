@@ -3,6 +3,7 @@ import { ArrowUp, CalendarCheck, Eye, Newspaper, Search, type LucideIcon } from 
 import { RavenAvatar } from "@/components/Avatar";
 import { engineReady } from "@/components/EngineLibrary";
 import { staggerIndex } from "@/components/onboarding/beats/shared";
+import { SETUP_BODY, SETUP_MARK_SIZE, SETUP_TITLE } from "@/components/onboarding/setup-look";
 import { withViewTransition } from "@/components/onboarding/view-transition";
 import { track } from "@/lib/analytics";
 import { productName } from "@/lib/brand";
@@ -152,14 +153,14 @@ export function CloudIntent() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_100%_at_50%_0%,color-mix(in_oklab,var(--color-accent)_9%,transparent),transparent)]"
       />
-      <div className="stagger relative mx-auto flex w-full max-w-[620px] flex-col px-6 pb-12 pt-[clamp(48px,12vh,128px)]">
+      <div className="stagger relative mx-auto flex w-full max-w-[608px] flex-col px-6 pb-12 pt-[clamp(48px,12vh,128px)]">
         <div className="animate-rise flex justify-center" style={staggerIndex(0)}>
-          <RavenAvatar color="green" state={face} motion={motion.kind} motionKey={motion.key} size={64} label={productName()} />
+          <RavenAvatar color="green" state={face} motion={motion.kind} motionKey={motion.key} size={SETUP_MARK_SIZE} label={productName()} />
         </div>
-        <h1 className="animate-rise mt-5 text-center text-[24px] font-semibold tracking-[-0.015em] text-ink [text-wrap:balance]" style={staggerIndex(1)}>
+        <h1 className={cn(SETUP_TITLE, "animate-rise mt-6 text-center")} style={staggerIndex(1)}>
           {t("cloudIntent.title")}
         </h1>
-        <p className="animate-rise mx-auto mt-2 max-w-[460px] text-center text-[14px] leading-relaxed text-ink-secondary [text-wrap:pretty]" style={staggerIndex(2)}>
+        <p className={cn(SETUP_BODY, "animate-rise mx-auto mt-2 max-w-[400px] text-center")} style={staggerIndex(2)}>
           {t("cloudIntent.intro")}
         </p>
 

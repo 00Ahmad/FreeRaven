@@ -78,7 +78,7 @@ import { composerForkOwner, composerPlaceholder, sendLabels, SIMPLE_COMPOSER, SI
 import { PendingApprovalActions, PendingApprovalPanel, pendingApprovals } from "./PendingApproval";
 import { CallButton } from "./CallView";
 import { GroupCallButton } from "./GroupCallView";
-import { ApprovalChip, ComposerPlusMenu, GoalToggle } from "./ComposerPlusMenu";
+import { ApprovalChip, GoalToggle } from "./ComposerPlusMenu";
 import { PlaceMark } from "./PlaceChip";
 import type { Place } from "@/lib/place";
 import { PhonePlus } from "./PhonePlus";
@@ -747,8 +747,7 @@ export function Composer({
               count={approvals.length}
               index={0}
               locale={activeLocale()} threadId={threadId}
-              actions={<PendingApprovalActions part="primary" pending={approval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
-              more={approval.message.inbox ? undefined : <PendingApprovalActions part="more" pending={approval} threadId={threadId} bot={approvalBot} onCancelTurn={interruptTurn} />}
+              actions={<PendingApprovalActions pending={approval} threadId={threadId} bot={approvalBot} onCancelTurn={approval.message.inbox ? undefined : interruptTurn} />}
             />
           </div>
         )}
@@ -817,7 +816,9 @@ export function Composer({
           />
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
-              <ComposerPlusMenu onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined} />
+              <PhonePlus inline onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined}
+                approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
+                callBotId={bot && !group && !placed ? bot.id : undefined} place={place} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}
@@ -978,8 +979,8 @@ export function Composer({
             <Mic size={16} className="[&_rect]:fill-current" />
           </button>
         )}
-        {callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked} />}
-        {callShown && group && !advanced && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={slot.fill} ink={slot.ink} />}
+        {callShown && bot && !group && !placed && <CallButton bot={bot} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} inverse={singleRow} modeMenu={!stacked && !simpleDock} />}
+        {callShown && group && !(advanced && remoteClient) && <GroupCallButton group={group} members={members ?? []} placement="composer" fill={advanced || singleRow ? undefined : slot.fill} ink={slot.ink} />}
         {sendable && !locked && (
           <ComposerSendButton compact={simpleDock} waits={!fork.command && !side.command && busy && !steersNow} label={sendNames.label} title={sendNames.title} look={slot.button}
             disabled={attachmentPending} onSend={(alternate) => send(followUpFor(alternate))} onChoose={send}

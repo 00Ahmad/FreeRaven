@@ -32,6 +32,13 @@ export function switchNote(result: Pick<RailOpenResult | AccountSwitchResult, "o
   }
 }
 
+/** Signs out an account kept on this device: the accounts as main lists them after, and what to say when it didn't go through. */
+export function signOutAccount(id: string): Promise<{ view: AccountsView | null; note: string | null }> {
+  const bridge = window.ogb?.remoteClient?.active ? undefined : window.ogb?.accounts;
+  if (!bridge) return Promise.resolve({ view: null, note: t("accounts.failed") });
+  return bridge.signOut(id).then((result) => ({ view: result.view, note: switchNote(result) }), () => ({ view: null, note: t("accounts.failed") }));
+}
+
 /** Whether main will open the accounts sheet from this page (a refused click would do nothing, so the row waits for a yes). */
 export function useSheetOffered(enabled = true): boolean {
   const remote = window.ogb?.accountSheet;
@@ -65,7 +72,7 @@ export function useAccounts(): AccountsAccess & { sheet: { email: string | null;
     view: own ? view : null,
     openSheet: !own && offered && remote ? () => { void remote.open().catch(() => {}); } : null,
     noRail: !places.beside && !places.places.length,
-    signOut: (id) => { void bridge?.signOut(id).then((result) => { setView(result.view); const note = switchNote(result); if (note) setSheet({ email: null, note }); }).catch(() => setSheet({ email: null, note: t("accounts.failed") })); },
+    signOut: (id) => { void signOutAccount(id).then((said) => { if (said.view) setView(said.view); if (said.note) setSheet({ email: null, note: said.note }); }); },
     add: (email) => setSheet({ email: email ?? "", note: null }),
     sheet,
     closeSheet: () => setSheet(null),

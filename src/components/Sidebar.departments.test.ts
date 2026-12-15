@@ -54,6 +54,7 @@ const drawSidebar = (Sidebar as unknown as { type: (props: import("react").Compo
 import { NEW_DEPARTMENT } from "./SidebarBotDrag";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { ConfirmDialog } from "./ConfirmDialog";
+import { DepartmentInfoCard } from "./DepartmentInfoCard";
 import { TeamDialog } from "./lazy-screens";
 
 const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
@@ -412,11 +413,13 @@ describe("who may drag a bot: whoever the bot menu offers Move to department", (
   });
 });
 
-describe("a department's menu in Simple", () => {
+describe("a department's menu in Simple, on the Department info card its ⋯ opens", () => {
   const openMenu = (name: string) => {
     const button = { getBoundingClientRect: () => ({ right: 280, bottom: 300 }), focus: vi.fn(), isConnected: true } as unknown as HTMLButtonElement;
     header(name).onMenu!(button);
-    return render().find((node) => node.type === TeamMenuItems)!.props as unknown as Parameters<typeof TeamMenuItems>[0];
+    const card = render().find((node) => node.type === DepartmentInfoCard)!.props as unknown as Parameters<typeof DepartmentInfoCard>[0];
+    expect(card.name).toBe(name);
+    return card.actions;
   };
 
   it("renames it in place", async () => {

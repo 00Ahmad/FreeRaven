@@ -1,10 +1,11 @@
-import { createElement } from "react";
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { setLocale } from "@/lib/i18n";
 import { StoreProvider, type Bot, type Message } from "@/state/store";
 import { ApprovalCard } from "./ApprovalCard";
+import { AskMoreMenu, type AskMoreItem } from "./AskMoreMenu";
 import {
   PendingApprovalActions,
   PendingApprovalPanel,
@@ -42,6 +43,21 @@ function commandApproval(answered?: "allow" | "deny"): { message: Message; pendi
 afterEach(() => {
   setLocale("en");
 });
+
+/** The card's answers as rendered, with the ones folded under More (their words and hints) after them. */
+function offeredActions(pending: Pending): string {
+  let tree: ReactNode = null;
+  const Actions = () => (tree = PendingApprovalActions({
+    pending,
+    threadId: "thread-1",
+    bot: { id: "bot-1", name: "Mochi" } as Bot,
+    onCancelTurn: () => undefined,
+  }));
+  const markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(Actions)));
+  const more = Children.toArray((tree as ReactElement<{ children?: ReactNode }> | null)?.props.children)
+    .find((node) => isValidElement(node) && node.type === AskMoreMenu) as ReactElement<{ items: AskMoreItem[] }> | undefined;
+  return [markup, ...(more?.props.items ?? []).map((item) => [item.label, item.ariaLabel ?? "", item.title ?? ""].join("\n"))].join("\n");
+}
 
 describe("German approval cards", () => {
   it("renders a pending command approval in German", () => {
@@ -97,16 +113,7 @@ describe("German approval cards", () => {
     setLocale("de");
     const { pending } = commandApproval();
 
-    const markup = renderToStaticMarkup(createElement(
-      StoreProvider,
-      null,
-      createElement(PendingApprovalActions, {
-        pending,
-        threadId: "thread-1",
-        bot: { id: "bot-1", name: "Mochi" } as Bot,
-        onCancelTurn: () => undefined,
-      }),
-    ));
+    const markup = offeredActions(pending);
 
     expect(markup).toContain("Ausführung abbrechen");
     expect(markup).toContain("Ablehnen");
@@ -264,18 +271,10 @@ describe("Brazilian Portuguese approval cards", () => {
     setLocale("pt-BR");
     const { pending } = commandApproval();
 
-    const markup = renderToStaticMarkup(createElement(
-      StoreProvider,
-      null,
-      createElement(PendingApprovalActions, {
-        pending,
-        threadId: "thread-1",
-        bot: { id: "bot-1", name: "Mochi" } as Bot,
-        onCancelTurn: () => undefined,
-      }),
-    ));
+    const markup = offeredActions(pending);
 
     expect(markup).toContain("Cancelar sessão");
+    expect(markup).toContain('aria-label="Mais"');
     expect(markup).toContain("Negar");
     expect(markup).toContain("Sempre permitir");
     expect(markup).toContain("Permitir uma vez");

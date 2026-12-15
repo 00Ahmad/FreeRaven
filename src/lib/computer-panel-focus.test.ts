@@ -65,10 +65,10 @@ describe("computer panel entry focus", () => {
     expect(focusedId()).toBe("close");
   });
 
-  it("skips a hidden tab row for the Back arrow", () => {
-    const root = panel(`<div hidden>${tabRow("computer")}</div><button data-computer-panel-back="panel" id="back">Back</button>`);
+  it("skips a hidden tab row for the close button", () => {
+    const root = panel(`<div hidden>${tabRow("computer")}</div>` + close());
     focusComputerPanelEntry(root);
-    expect(focusedId()).toBe("back");
+    expect(focusedId()).toBe("close");
   });
 });
 
@@ -101,7 +101,7 @@ describe("computer panel close hand-off", () => {
 
   it("falls back to the chat header when the opener was unmounted", () => {
     const chatButton = document.createElement("button");
-    chatButton.dataset.tour = "computer";
+    chatButton.dataset.chatheadInfo = "true";
     chatButton.id = "chat-computer";
     document.body.append(chatButton);
     const opener = document.createElement("button");

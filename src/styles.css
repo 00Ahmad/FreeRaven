@@ -307,6 +307,23 @@
      skin; on a dark ground it reads as nothing, so the dark skins keep their 0.5px ring alone. */
   --shadow-composer: 0 2px 8px -1px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.03), 0 0 0 1px rgb(28 28 28 / 0.04);
 }
+/* The Tools popup's tiles, one colour per tool: Daylight's bot colours, the same in every skin as an app icon's are,
+   each carrying a white glyph at 4.5:1 or more. */
+:root {
+  --tile-ink: #ffffff;
+  --tile-green: #00864c;
+  --tile-blue: #2271e3;
+  --tile-red: #d63a42;
+  --tile-orange: #b35e15;
+  --tile-purple: #8057c8;
+  --tile-cyan: #0b7f99;
+  --tile-pink: #d2357a;
+  --tile-yellow: #91701b;
+  --tile-teal: #018375;
+  --tile-coral: #d83920;
+  --tile-silver: #6e7580;
+  --tile-chrome: #697688;
+}
 /* Daylight's composer rests on that lift alone; its 0.5px ring comes back on hover and while it holds focus.
    Unlayered, so it wins over the ring utility the shell carries. */
 :root[data-skin="daylight"] .composer-shell:not(:hover, :focus-within) {
@@ -4137,7 +4154,7 @@ button:disabled.bg-danger {
   :root[data-chat-tabs-frame="simple"] [data-sidebar-top-row="simple"] :is([data-rail-toggle], [data-sidebar-top-buttons] button.size-9) { width: 32px; height: 32px; }
   [data-chathead-tabs] [data-chathead-row] { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; height: 100%; }
   [data-chathead-tabs] [data-chathead-identity] { grid-column: 2; justify-self: stretch; align-self: stretch; -webkit-app-region: drag !important; }
-  [data-chathead-tabs] [data-chathead-identity] > :not([data-thread-tabs], [data-chathead-status]) { display: none; }
+  [data-chathead-tabs] :is([data-chathead-identity], [data-chathead-name-row]) > :not([data-thread-tabs], [data-chathead-status], [data-chathead-name-row]) { display: none; }
   [data-chathead-tabs="advanced"] [data-chathead-identity] { margin-inline-start: 8px; }
   [data-chathead-tabs] [data-chathead-controls] { grid-column: 3; margin-inline-start: 8px; gap: 10px; }
   [data-chathead-tabs="simple"] { height: 48px; padding-inline-end: 16px; }

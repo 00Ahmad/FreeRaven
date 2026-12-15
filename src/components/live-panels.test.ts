@@ -12,7 +12,6 @@ vi.mock("./DesktopCapabilities", async (importOriginal) => ({
   useCaptionChrome: () => ({ padClass: undefined }),
 }));
 
-const { InspectorPanel } = await import("./InspectorPanel");
 const { ActivityPanel } = await import("./ActivityPanel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { publishLiveFrame, publishMissedFrames } = await import("@/lib/live-events");
@@ -40,13 +39,13 @@ const missed = () => publishMissedFrames();
 const fetched: string[] = [];
 let root: Root;
 const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((resolve) => setTimeout(resolve, 0)); };
-async function mount(panel: typeof InspectorPanel | typeof ActivityPanel) {
-  const state: AppState = { ...initialState, bots: [bot], selectedId: bot.id };
+async function mount(opened: "inspector" | "activity") {
+  const state: AppState = { ...initialState, bots: [bot], selectedId: bot.id, inspectorOpen: opened === "inspector", activityOpen: opened === "activity" };
   const value = { state, dispatch: vi.fn(), flushBotPatches: async () => null, refreshInstances: async () => {}, refreshModels: async () => {} };
   const container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
-  const render = (next: Bot) => flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(panel, { bot: next }) })));
+  const render = (next: Bot) => flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ActivityPanel, { bot: next }) })));
   render(bot);
   await settle();
   return render;
@@ -71,7 +70,7 @@ afterEach(() => {
 
 describe("Inspector on the app's live stream", () => {
   it("retains a distinct equal-time live event received before a later refresh", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     frame(runtime("before-equal", { type: "item.started", itemType: "tool", title: "pre-refresh equal tail" }));
@@ -94,7 +93,7 @@ describe("Inspector on the app's live stream", () => {
   it("buffers distinct equal-time live events during the initial snapshot load", async () => {
     let finish!: (response: Response) => void;
     vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { finish = resolve; }));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     frame(runtime("initial-live", { type: "item.started", itemType: "tool", title: "equal time live tail" }));
@@ -112,7 +111,7 @@ describe("Inspector on the app's live stream", () => {
   it("deduplicates live events already present in the initial snapshot", async () => {
     let finish!: (response: Response) => void;
     vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { finish = resolve; }));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     const overlap = runtime("initial-overlap", { type: "item.started", itemType: "tool", title: "initial overlap" });
@@ -129,7 +128,7 @@ describe("Inspector on the app's live stream", () => {
   it("keeps the initial live tail when the first snapshot fails", async () => {
     let finish!: (response: Response) => void;
     vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => { finish = resolve; }));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     frame(runtime("initial-failed", { type: "item.started", itemType: "tool", title: "live despite failure" }));
@@ -140,7 +139,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("keeps live events missing from a stale refresh snapshot, including an unflushed batch", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     frame(runtime("before-refresh", { type: "item.started", itemType: "tool", title: "not on disk yet" }));
@@ -163,7 +162,7 @@ describe("Inspector on the app's live stream", () => {
       ],
       total: { runtime: 1, native: 400 },
     }))));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((el) => el.textContent === name)!;
     const row = (text: string) => [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent?.includes(text))!;
     flushSync(() => tab("events").click());
@@ -190,7 +189,7 @@ describe("Inspector on the app's live stream", () => {
       entries: [{ kind: "native", at: "1", data: { at: "1", dir: "out", source: "fixture", msg: { detail: "still the same record" } } }],
       total: { runtime: 0, native: 1 },
     }))));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const raw = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((el) => el.textContent === "raw")!;
     flushSync(() => raw.click());
     const row = [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent?.includes("fixture"))!;
@@ -208,7 +207,7 @@ describe("Inspector on the app's live stream", () => {
       entries: [{ kind: "native", at: "2026-10-04T09:00:00.000Z", data: { at: "2026-10-04T09:00:00.000Z", dir: "out", source: "fixture", msg: { type: "raw retained" } } }],
       total: { runtime: 700, native: 12 },
     }))));
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     flushSync(() => {
@@ -232,7 +231,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("shows this thread's runtime events and opens no stream of its own", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     flushSync(() => {
@@ -245,7 +244,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("merges events received during a reload once and keeps the new live tail", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     let finish!: (response: Response) => void;
@@ -263,7 +262,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("lets only the newest refresh merge its buffered tail", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
     flushSync(() => events.click());
     frame(runtime("before", { type: "item.started", itemType: "tool", title: "before either fetch" }));
@@ -283,7 +282,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("cancels the old thread's queued batch when switching conversations", async () => {
-    const render = await mount(InspectorPanel);
+    const render = await mount("inspector");
     frame(runtime("old", { type: "item.started", itemType: "tool", title: "old queued work" }));
     render({ ...bot, threadId: "next-thread" });
     const events = [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((tab) => tab.textContent === "events")!;
@@ -294,7 +293,7 @@ describe("Inspector on the app's live stream", () => {
   });
 
   it("reloads from disk when the stream missed frames it could not replay", async () => {
-    await mount(InspectorPanel);
+    await mount("inspector");
     expect(fetched).toEqual(["/api/threads/thread/events?limit=400"]);
     missed();
     await settle();
@@ -309,7 +308,7 @@ describe("Activity on the app's live stream", () => {
     vi.stubGlobal("fetch", () => Promise.resolve(new Response(JSON.stringify({ rows: [{
       at: "2026-10-04T09:00:00.000Z", threadId: "thread", tool, app: "Email", appKey: "activity.app.email", label: "Send email", outcome: "ran",
     }] }))));
-    await mount(ActivityPanel);
+    await mount("activity");
     const line = [...document.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.title === tool)!;
     expect(line.querySelector(".font-medium")?.textContent).toBe(app);
     expect(line.textContent).toContain("Send email");
@@ -317,7 +316,7 @@ describe("Activity on the app's live stream", () => {
   });
 
   it("reloads when one of the bot's turns settles, with no stream of its own", async () => {
-    await mount(ActivityPanel);
+    await mount("activity");
     expect(fetched).toEqual(["/api/bots/bot/activity?limit=300"]);
     frame(runtime("e3", { type: "turn.completed", ok: true }, "other-thread"));
     frame(runtime("e4", { type: "turn.completed", ok: true }));
@@ -328,7 +327,7 @@ describe("Activity on the app's live stream", () => {
   });
 
   it("still reloads when the bot changes while a settled turn waits", async () => {
-    const render = await mount(ActivityPanel);
+    const render = await mount("activity");
     frame(runtime("e5", { type: "turn.completed", ok: true }));
     render({ ...bot, unread: true, tasks: [...bot.tasks!] });
     await new Promise((resolve) => setTimeout(resolve, 450));
@@ -337,7 +336,7 @@ describe("Activity on the app's live stream", () => {
   });
 
   it("reloads when the stream missed frames it could not replay", async () => {
-    await mount(ActivityPanel);
+    await mount("activity");
     missed();
     await settle();
     expect(fetched).toHaveLength(2);

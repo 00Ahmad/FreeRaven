@@ -50,6 +50,16 @@ describe("the exchanges in a job", () => {
     expect(entry!.asker).toEqual({ name: "A teammate" });
   });
 
+  it("carry the task, the answer and the question the server sends", () => {
+    const asked = node("a", { parentId: "root", botId: "pessoal", botName: "Pessoal", status: "needs_input", threadTitle: "Pick the colours", question: "Is dark blue OK?" });
+    const answered = node("b", { parentId: "root", botId: "scout", botName: "Scout", status: "completed", result: "5 sites", finishedAt: 2_000 });
+    const [first, second] = exchangesOf({ ...job([root, asked, answered]), counts: { queued: 0, running: 1, waiting: 0, needsInput: 1, completed: 1, failed: 0, cancelled: 0 } }, "A teammate");
+    expect(first).toMatchObject({ id: "a", threadTitle: "Pick the colours", question: "Is dark blue OK?" });
+    expect(first).not.toHaveProperty("result");
+    expect(second).toMatchObject({ id: "b", result: "5 sites" });
+    expect(second).not.toHaveProperty("threadTitle");
+  });
+
 });
 
 describe("an exchange's lines in the helper's thread", () => {

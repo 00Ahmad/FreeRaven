@@ -44,11 +44,11 @@ function type(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
 }
 
 describe("the Gmail draft card", () => {
-  it("shows the draft with Send, Edit and Open in Gmail", async () => {
+  it("shows the draft with Open in Gmail, Edit and Send, the main button last", async () => {
     await shown();
     const text = container.textContent ?? "";
     for (const part of ["Gmail draft", "ana@example.com", "cy@example.com", "Launch", "Ready to go."]) expect(text).toContain(part);
-    expect([...container.querySelectorAll("button")].map((one) => one.textContent)).toEqual(["Send", "Edit", "Open in Gmail"]);
+    expect([...container.querySelectorAll("button")].map((one) => one.textContent)).toEqual(["Open in Gmail", "Edit", "Send"]);
     expect(posted).toEqual([]);
   });
 

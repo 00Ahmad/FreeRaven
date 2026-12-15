@@ -14,6 +14,7 @@ import { BotAvatar } from "../Avatar";
 import { useCaptionChrome } from "../DesktopCapabilities";
 import { ManageMembersPanel } from "../ManageMembersPanel";
 import { useBulletinEditor } from "../RoomBulletin";
+import { RoomChiefAbsent } from "../RoomChiefAbsent";
 import { RoomMoreMenu } from "../RoomMoreMenu";
 import { RoomWorkingFolder, roomWorkingFolder } from "../RoomWorkingFolder";
 import { buttonCls, Card, ColRow, NavRow, PageHeader, PageIntro, roundButtonCls, rowCls, RowText } from "../bot-panel/rows";
@@ -200,6 +201,7 @@ export function RoomPanel({ group, overlay = false }: { group: Group; overlay?: 
           {page === null ? (
             <>
               <RoomHero group={group} members={members} />
+              <div className="-mx-5 mt-3"><RoomChiefAbsent group={group} /></div>
               <Card>
                 <NavRow
                   data-panel-page="responder"

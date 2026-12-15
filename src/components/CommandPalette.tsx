@@ -1,7 +1,7 @@
 import { groupDisplayName } from "@/lib/group-name";
 import { t } from "@/lib/i18n";
 import { memo, useEffect, useRef, useState } from "react";
-import { MessageSquare, Search, Sparkles, SunMoon, Users } from "lucide-react";
+import { MessageSquare, Search, SunMoon, Users } from "lucide-react";
 import { BotAvatar } from "./Avatar";
 import { api, openBot } from "@/state/store";
 import { useBotsApartFromTurns, useGroupsApartFromTurns, type BotApartFromTurns, type GroupApartFromTurns } from "@/state/apart-from-turns";
@@ -15,11 +15,14 @@ import { landOnSearchHit } from "@/lib/focus-message";
 import { imeComposing } from "@/lib/send-key";
 import { readColorScheme } from "@/lib/color-scheme";
 import { applySkinChoice, THEME_SKINS } from "@/lib/skins";
+import { matchPages, type PalettePage } from "@/lib/palette-pages";
+import { openPalettePage, PAGE_ICONS, usePalettePages } from "./command-palette-pages";
+import { PaletteDialogHost } from "./palette-dialogs";
 
 type PaletteEntry =
   | { kind: "bot"; bot: BotApartFromTurns }
   | { kind: "room"; group: GroupApartFromTurns }
-  | { kind: "skills" }
+  | { kind: "page"; page: PalettePage }
   | { kind: "theme" }
   | { kind: "message"; hit: SearchHit };
 
@@ -33,6 +36,7 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   const store = useStoreRef(), dispatch = store.dispatch, allBots = useBotsApartFromTurns(), groups = useGroupsApartFromTurns();
   useActiveLocale();
   const showThreads = useShowThreads();
+  const allPages = usePalettePages();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [messageHits, setMessageHits] = useState<SearchHit[]>([]);
@@ -92,16 +96,16 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
     selectedRef.current?.scrollIntoView({ block: "nearest" });
   }, [cursor, messageHits]);
 
-  if (!open) return null;
+  if (!open) return <PaletteDialogHost />;
 
   const bots = rankByName(allBots.filter((b) => !b.hidden), q);
   const rooms = rankByName(groups.map((group) => ({ ...group, name: groupDisplayName(group) })), q);
-  const skillsCommand = t("sidebar.nav.skills").toLowerCase().includes(q) || "skills".includes(q);
+  const pages = matchPages(allPages, q);
   const themeCommand = t("palette.toggleTheme").toLowerCase().includes(q);
   const entries: PaletteEntry[] = [
     ...bots.map((bot): PaletteEntry => ({ kind: "bot", bot })),
     ...rooms.map((group): PaletteEntry => ({ kind: "room", group })),
-    ...(skillsCommand ? [{ kind: "skills" } as const] : []),
+    ...pages.map((page): PaletteEntry => ({ kind: "page", page })),
     ...(themeCommand ? [{ kind: "theme" } as const] : []),
     ...(q ? messageHits.map((hit): PaletteEntry => ({ kind: "message", hit })) : []),
   ];
@@ -115,8 +119,8 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
       } catch (error) {
         dispatch({ type: "error", message: error instanceof Error ? error.message : String(error) });
       }
-    } else if (entry.kind === "skills") {
-      dispatch({ type: "showSkills" });
+    } else if (entry.kind === "page") {
+      openPalettePage(entry.page, dispatch);
     } else if (entry.kind === "theme") {
       applySkinChoice(readColorScheme() === "dark" ? THEME_SKINS.light : THEME_SKINS.dark);
     } else if (entry.kind === "bot") {
@@ -148,8 +152,8 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   };
 
   const roomOffset = bots.length;
-  const skillsOffset = bots.length + rooms.length;
-  const themeOffset = skillsOffset + (skillsCommand ? 1 : 0);
+  const pagesOffset = bots.length + rooms.length;
+  const themeOffset = pagesOffset + pages.length;
   const messageOffset = themeOffset + (themeCommand ? 1 : 0);
 
   const row = (key: string, index: number, onPick: () => void, children: React.ReactNode, twoLine = false) => (
@@ -170,6 +174,8 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
   );
 
   return (
+    <>
+    <PaletteDialogHost />
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 p-6 pt-[14vh] [:root[data-skin=daylight]_&]:bg-black/[0.18]"
       onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}
@@ -236,21 +242,23 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
               </>,
             ),
           )}
-          {(skillsCommand || themeCommand) && (
+          {(pages.length > 0 || themeCommand) && (
             <div className="px-3 pb-1 pt-2 text-[12px] font-medium text-ink-tertiary">
               {t("palette.commands")}
             </div>
           )}
-          {skillsCommand &&
-            row(
-              "command:skills",
-              skillsOffset,
-              () => void activate({ kind: "skills" }),
+          {pages.map((page, i) => {
+            const Icon = PAGE_ICONS[page.id];
+            return row(
+              `page:${page.id}`,
+              pagesOffset + i,
+              () => void activate({ kind: "page", page }),
               <>
-                <Sparkles size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
-                <span className="truncate text-[14px] text-ink">{t("sidebar.nav.skills")}</span>
+                <Icon size={16} className="mx-[3px] shrink-0 text-ink-secondary" />
+                <span className="truncate text-[14px] text-ink">{page.label}</span>
               </>,
-            )}
+            );
+          })}
           {themeCommand &&
             row(
               "command:theme",
@@ -291,5 +299,6 @@ export const CommandPalette = memo(function CommandPalette({ onOpenChange }: { o
         </div>
       </div>
     </div>
+    </>
   );
 });

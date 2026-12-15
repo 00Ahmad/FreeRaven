@@ -17,26 +17,36 @@ export function useTeamName(): string | null {
   return typeof team?.name === "string" && team.name ? team.name : null;
 }
 
-/** A bot's Share button on a team: opens who has access. `headerMenu` holds what else the button offers there, and
- * `leading` what sits before the button and opens the same dialog. */
-export function ShareBotButton({ bot, className, headerMenu, iconSize = 16, leading }: {
-  bot: Bot; className: string; headerMenu?: ReactNode; iconSize?: number; leading?: (open: () => void) => ReactNode;
-}) {
+/** Who has access to a team bot, as a dialog: `open` shows it, `dialog` is drawn wherever the opener sits, with its Undo toast. */
+export function useShareDialog(bot: Bot, headerMenu?: ReactNode): { teamName: string | null; open: () => void; dialog: ReactNode } {
   const teamName = useTeamName();
-  const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
   const [change, setChange] = useState<AccessChange | null>(null);
   const settled = useCallback(() => setChange(null), []);
+  const open = useCallback(() => setShown(true), []);
+  const dialog = teamName ? <>
+    {shown && <ShareBotDialog bot={bot} teamName={teamName} onClose={() => setShown(false)} onChanged={setChange} headerMenu={headerMenu} />}
+    {change && <UndoToast key={`${change.text}:${JSON.stringify(change.after)}`} text={change.text}
+      onUndo={() => saveAccess(bot.id, change.before)} onDone={settled} />}
+  </> : null;
+  return { teamName, open, dialog };
+}
+
+/** A bot's Share button on a team: opens who has access. `headerMenu` holds what else the button offers there,
+ * `leading` what sits before the button and opens the same dialog, and `button: false` leaves only `leading`. */
+export function ShareBotButton({ bot, className, headerMenu, iconSize = 16, leading, button = true }: {
+  bot: Bot; className: string; headerMenu?: ReactNode; iconSize?: number; leading?: (open: () => void) => ReactNode; button?: boolean;
+}) {
+  const { teamName, open, dialog } = useShareDialog(bot, headerMenu);
   if (!teamName) return null;
   return (
     <>
-      {leading?.(() => setOpen(true))}
-      <button type="button" data-panel-share data-share-bot-button aria-label={t("botAccess.share")} title={t("botAccess.share")}
-        aria-haspopup="dialog" onClick={() => setOpen(true)} className={className}>
+      {leading?.(open)}
+      {button && <button type="button" data-panel-share data-share-bot-button aria-label={t("botAccess.share")} title={t("botAccess.share")}
+        aria-haspopup="dialog" onClick={open} className={className}>
         <Share size={iconSize} aria-hidden="true" className="pointer-events-none" />
-      </button>
-      {open && <ShareBotDialog bot={bot} teamName={teamName} onClose={() => setOpen(false)} onChanged={setChange} headerMenu={headerMenu} />}
-      {change && <UndoToast key={`${change.text}:${JSON.stringify(change.after)}`} text={change.text}
-        onUndo={() => saveAccess(bot.id, change.before)} onDone={settled} />}
+      </button>}
+      {dialog}
     </>
   );
 }

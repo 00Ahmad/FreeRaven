@@ -3,6 +3,8 @@ export declare const CHROME_RAIL_PATH: string;
 export declare const RAIL_OFFER_GRACE_MS: number;
 export type RailAction = "team-map" | "plan" | "announcements" | "shortcuts" | "about";
 export declare const RAIL_ACTIONS: readonly RailAction[];
+export type RailSheet = "place-settings" | "add-place";
+export declare const RAIL_SHEETS: readonly RailSheet[];
 /** What the page beside the window's rail knows of it: whether this window has one and whether the person hid it. Never
  * the places on it. */
 export interface ChromeRailState { available: boolean; hidden: boolean }
@@ -42,6 +44,8 @@ export interface ChromeRailBridge {
   /** The rail's own page: whether the page beside it has announcements new to the person; null while that page hasn't
    * said (it can't open what the foot asks for yet, or ever, on an older Cloud). */
   onUnread?(callback: (unread: boolean | null) => void): () => void;
+  /** The rail's own page: the Server menu's "{place} settings…" or "Add a place…", for it to open its own sheet. */
+  onOpenSheet?(callback: (sheet: RailSheet) => void): () => void;
 }
 export interface ChromeRail {
   attach(window: unknown): void;
@@ -55,6 +59,8 @@ export interface ChromeRail {
   /** The skin of the page beside the rail, worn by the rail's page now and each time it loads, unless that page's
    * document told its whole look. */
   wearSkin(skin: string): void;
+  /** The rail's page opens that sheet, while the rail is shown. */
+  openSheet(sheet: RailSheet): void;
   send(channel: string, ...values: unknown[]): void;
   install(ipcMain: { handle(channel: string, handler: (...args: any[]) => unknown): void; on(channel: string, listener: (...args: any[]) => void): void }): void;
 }

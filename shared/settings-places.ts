@@ -111,7 +111,7 @@ export const SETTINGS_PLACES = [
   {"id":"bubbles","path":"Settings → Appearance → Use the bot's color for my messages","words":["message color","my messages","bubbles"]},
   {"id":"tool-calls","path":"Settings → Appearance → Chat","words":["tool calls","this run","chat width","font","typeface","text size","font size","larger text"]},
   {"id":"layout","path":"Settings → Appearance → Layout","words":["show your computers","rail","window frame","title bar","threads","tools layout","pinned","circles","universal pins","pinned panels"],"advanced":true},
-  {"id":"skill-burger-switch","path":"Settings → Features → Skill Burger","words":["skill burger","skill burgers","burger","saved runs","workflows"]},
+  {"id":"skill-burger-switch","path":"Settings → Features → Skill maker","words":["skill burger","skill burgers","burger","saved runs","workflows"]},
   {"id":"thread-tabs","path":"Settings → Features → Thread tabs","words":["tabs","threads"]},
   {"id":"suggested-replies","path":"Settings → Features → Suggested replies","words":["suggestions","autocomplete","next reply","tab"]},
   {"id":"promotions","path":"Settings → Features → Promotional messages","words":["ads","offers","upgrade messages","sponsor"]},

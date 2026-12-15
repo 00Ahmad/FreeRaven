@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { activeLocale, t } from "@/lib/i18n";
+import { cn } from "@/lib/cn";
+import { SETUP_BODY, SETUP_TITLE, SetupPage } from "./onboarding/setup-look";
 import type { LocaleKey } from "@/locales";
 import type { HomeView, HomeBridge } from "../../electron/home-window.mjs";
 import { cloudWorkText, useNow } from "@/lib/cloud-work";
@@ -116,14 +118,14 @@ export function HomeScreen({ bridge, manage }: { bridge: HomeBridge; manage?: ()
   const button = text.action && text.action !== "sign-in" && text.action !== "manage" ? text.action : null;
   const removable = (view?.screen === "ended" || view?.screen === "payment") && view.removable === true && typeof bridge.remove === "function";
   return (
-    <main data-home-screen={view?.screen ?? "opening"} className="flex min-h-screen items-center justify-center bg-app px-6 text-ink" style={{ WebkitAppRegion: "drag" } as React.CSSProperties}>
-      <div className="flex w-full max-w-[420px] flex-col items-start gap-3" style={{ WebkitAppRegion: "no-drag" } as React.CSSProperties}>
-        <p role="status" className="flex items-center gap-2 text-[20px] font-semibold">
+    <SetupPage data-home-screen={view?.screen ?? "opening"} dragsWindow>
+      <div className="flex w-full flex-col items-center gap-3">
+        <p role="status" className={cn(SETUP_TITLE, "flex items-center gap-2")}>
           {text.busy && <span aria-hidden="true" className="size-3.5 shrink-0 animate-spin rounded-full border-2 border-hairline border-t-accent" />}
           {text.title}
         </p>
-        {text.body && <p className="text-[14px] leading-relaxed text-ink-secondary">{text.body}</p>}
-        {view?.screen === "setup" && <CloudSetupSteps step={view.step ?? "reserving"} />}
+        {text.body && <p className={SETUP_BODY}>{text.body}</p>}
+        {view?.screen === "setup" && <div className="w-full text-left"><CloudSetupSteps step={view.step ?? "reserving"} /></div>}
         {text.reason && <p data-home-reason className="text-[13px] leading-relaxed text-ink-secondary">{text.reason}</p>}
         {text.action === "sign-in" && <button type="button" className="ui-button ui-button-primary mt-2" onClick={() => act(() => bridge.signIn())}>{t("homeScreen.signInButton")}</button>}
         {text.action === "manage" && manage && <button type="button" className="ui-button mt-2" onClick={() => act(manage)}>{t("cloudAccount.manageInBrowser")}</button>}
@@ -132,7 +134,7 @@ export function HomeScreen({ bridge, manage }: { bridge: HomeBridge; manage?: ()
         {removable && <RemoveFromList name={view.name ?? t("cloudSetup.myCloud")} remove={() => bridge.remove!()} />}
         {failed && <p role="alert" className="text-[13px] text-danger">{t("cloudAccount.actionFailed")}</p>}
       </div>
-    </main>
+    </SetupPage>
   );
 }
 
@@ -143,8 +145,8 @@ export function SignedOutAtHome({ bridge, fallback }: { bridge: Pick<HomeBridge,
   useEffect(() => { void bridge.repair().catch(() => setRefused(true)); }, [bridge]);
   if (refused) return <>{fallback}</>;
   return (
-    <main data-home-screen="opening" className="flex min-h-screen items-center justify-center bg-app px-6 text-ink">
-      <p role="status" className="w-full max-w-[420px] text-[20px] font-semibold">{t("homeScreen.opening")}</p>
-    </main>
+    <SetupPage data-home-screen="opening">
+      <p role="status" className={SETUP_TITLE}>{t("homeScreen.opening")}</p>
+    </SetupPage>
   );
 }

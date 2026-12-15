@@ -1,5 +1,4 @@
 import { groupDisplayName } from "@/lib/group-name";
-import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useViewerEmail } from "@/lib/default-bot";
 import { rememberRoomThread } from "@/lib/last-room-thread";
@@ -12,6 +11,11 @@ import { t } from "@/lib/i18n";
 import { ChatView } from "./ChatView";
 import { GroupView } from "./GroupView";
 import { ThreadPanelHeading } from "./room-feed/ThreadPanelHeading";
+import { BesidePaneHeader } from "./beside-pane/BesidePaneHeader";
+import { PeerTalkBody } from "./bot-talk-pane/PeerTalkPane";
+import { usePanePeerTalk } from "./bot-talk-pane/use-pane-peer-talk";
+import { OpenPeerTalkContext } from "./PeerExchange";
+import { visibleMessages } from "@/state/snapshot-navigation";
 import { useRoomFeedHere } from "./room-feed/use-room-feed";
 import { useThreadTurnStart } from "./room-feed/thread-turn-start";
 import { useRoomWorkStatuses } from "./room-feed/use-room-work";
@@ -70,6 +74,7 @@ export function ForkPanel({ full = false }: { full?: boolean }) {
   }, [viewer, feedRoomId, threadId]);
   const turnStartedAt = useThreadTurnStart(group, group?.tasks?.find((candidate) => candidate.threadId === panel?.threadId));
   const work = useRoomWorkStatuses(group?.dm ? null : group?.id, workBots).get(panel?.threadId ?? "") ?? null;
+  const peerTalk = usePanePeerTalk(panel?.threadId);
   if (!panel) return null;
   const botTask = bot?.tasks?.find((candidate) => candidate.threadId === panel.threadId);
   const groupTask = group?.tasks?.find((candidate) => candidate.threadId === panel.threadId);
@@ -86,6 +91,7 @@ export function ForkPanel({ full = false }: { full?: boolean }) {
   };
   const roomThread = beside && !fork && Boolean(group);
   const inPlace = full && roomThread;
+  const talk = openedBot ? peerTalk.talk : null;
 
   return (
     <aside ref={asideRef} tabIndex={panel.focusComposer ? -1 : undefined} aria-label={label} data-thread-panel={panel.threadId}
@@ -110,26 +116,20 @@ export function ForkPanel({ full = false }: { full?: boolean }) {
         onPointerCancel={resize.onResizeEnd}
         className="absolute inset-y-0 start-0 z-30 w-1.5 cursor-col-resize hover:bg-accent/40 focus-visible:bg-accent/60"
       />}
-      {beside ? (
-        <header className="flex shrink-0 items-center gap-2 py-2.5 ps-4 pe-3">
-          {inPlace && group && <button type="button" aria-label={t("room.thread.backToFeed", { name: groupDisplayName(group) })} title={t("room.thread.backToFeed", { name: groupDisplayName(group) })}
-            data-thread-back="" className="ui-icon-button shrink-0" onClick={close}><ArrowLeft size={16} aria-hidden="true" /></button>}
-          {!fork && group && groupTask ? <ThreadPanelHeading group={group} task={groupTask} messages={panel.messages} working={Boolean(openedGroup?.working || openedGroup?.busyBotId)} work={work} onClose={close}
-            roomShown={!inPlace && roomShown} /> : <div className="min-w-0 flex-1">
-            <h2 dir="auto" title={task?.title} className="truncate text-[15px] font-semibold leading-5 text-ink">{fork ? task?.title ?? label : label}</h2>
-            <p dir="auto" className="truncate text-[12px] leading-4 text-ink-secondary">{group ? groupDisplayName(group) : bot?.name}</p>
-          </div>}
-          {!inPlace && <button type="button" aria-label={fork ? t("chat.closeForkPanel") : t("room.thread.close")} title={fork ? t("chat.closeForkPanel") : t("room.thread.close")}
-            className="ui-icon-button shrink-0" onClick={close}><X size={16} aria-hidden="true" /></button>}
-        </header>
+      {talk && openedBot ? (
+        <PeerTalkBody talk={talk} messages={visibleMessages(openedBot)} onBack={peerTalk.back}
+          backLabel={t("botPanel.backTo", { page: fork ? task?.title ?? label : label })} onClose={close} />
+      ) : beside ? (
+        <BesidePaneHeader
+          onBack={inPlace && group ? close : undefined} backLabel={group ? t("room.thread.backToFeed", { name: groupDisplayName(group) }) : undefined}
+          heading={!fork && group && groupTask ? <ThreadPanelHeading group={group} task={groupTask} messages={panel.messages} working={Boolean(openedGroup?.working || openedGroup?.busyBotId)} work={work} onClose={close}
+            roomShown={!inPlace && roomShown} /> : undefined}
+          title={fork ? task?.title ?? label : label} subtitle={group ? groupDisplayName(group) : bot?.name}
+          onClose={inPlace ? undefined : close} closeLabel={fork ? t("chat.closeForkPanel") : t("room.thread.close")} />
       ) : (
-        <div className="flex items-center justify-between border-b border-hairline px-4 py-2 text-sm font-medium text-ink">
-          <span className="truncate">{task?.title ?? t("chat.forkPanel")}</span>
-          <button type="button" aria-label={t("chat.closeForkPanel")} className="rounded p-1 text-ink-secondary hover:bg-raised hover:text-ink"
-            onClick={close}><X size={16} /></button>
-        </div>
+        <BesidePaneHeader title={task?.title ?? t("chat.forkPanel")} onClose={close} closeLabel={t("chat.closeForkPanel")} />
       )}
-      <div className="min-h-0 flex-1">
+      <div className={cn("min-h-0 flex-1", talk && "hidden")}>
         {panel.loading ? <p className="p-4 text-sm text-ink-secondary">{t("chat.loadingFork")}</p>
           : panel.loadFailed ? <div className="flex items-center gap-3 p-4 text-sm text-ink-secondary">
             <span>{t("chat.forkUnavailable")}</span>
@@ -138,7 +138,7 @@ export function ForkPanel({ full = false }: { full?: boolean }) {
               {t("chat.retry")}
             </button>
           </div>
-          : openedBot ? <ChatView key={panel.threadId} bot={openedBot} inForkPanel />
+          : openedBot ? <OpenPeerTalkContext value={peerTalk.show}><ChatView key={panel.threadId} bot={openedBot} inForkPanel /></OpenPeerTalkContext>
             : openedGroup ? <GroupView key={panel.threadId} group={openedGroup} inForkPanel bare={beside} />
               : <p className="p-4 text-sm text-ink-secondary">{t("chat.forkUnavailable")}</p>}
       </div>

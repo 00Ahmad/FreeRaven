@@ -7,14 +7,14 @@
 // or Cancel while it comes (MoveTo.tsx): main moves only a bot this computer keeps a line for.
 import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
-import { ExternalLink, MoreHorizontal, X } from "lucide-react";
+import { ExternalLink, MoreHorizontal } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { closePlaceBot, isPlaceId, noteChosen, openPlacedBotThere, placedWords } from "@/lib/place-chat";
 import { isPlacedBot, type PlacedBot } from "@/lib/place-rows";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
-import { useAdvancedMode } from "@/lib/interface-mode";
 import { sidePanelCls } from "./bot-panel/side-panel";
+import { CardFace } from "./bot-panel/CardFace";
 import type { Bot } from "@/state/store";
 import { MENU_ITEM, MENU_SHEET } from "./menu-recipe";
 import { livesOnKey } from "@/lib/place-move";
@@ -107,17 +107,14 @@ export function PlaceChatKeeper() {
 /** The side panel of a My Cloud bot open in place: its settings, files, computer and everything else not in its
  * conversation are on My Cloud's own page, which this opens at that bot. Said once, plainly, where its panel would be. */
 export function PlacedBotPanel({ bot, overlay = false }: { bot: Bot; overlay?: boolean }) {
-  const dispatch = useStoreDispatch(), simple = !useAdvancedMode();
+  const dispatch = useStoreDispatch();
   const close = () => { dispatch({ type: "toggleSettings", open: false }); dispatch({ type: "toggleComputer", open: false }); };
-  return <aside role="dialog" aria-labelledby="placed-bot-title" data-placed-panel="" className={sidePanelCls(overlay, simple ? "bot" : "advanced")}>
-    <div className="flex shrink-0 items-center justify-between px-4 py-3">
-      <span id="placed-bot-title" className="truncate text-[15px] font-semibold text-ink">{bot.name}</span>
-      <button type="button" onClick={close} aria-label={t("botSettings.simple.close")} className="rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"><X size={18} className="pointer-events-none" /></button>
-    </div>
-    <div className="flex flex-col gap-3 px-4 pb-4 text-[13px] leading-[18px] text-ink-secondary">
+  return <aside role="dialog" aria-labelledby="placed-bot-title" data-placed-panel="" className={sidePanelCls(overlay, "bot")}>
+    <CardFace bot={bot} titleId="placed-bot-title" onClose={close} />
+    <div className="flex flex-col items-center gap-3 px-6 pb-4 pt-4 text-center text-[13px] leading-[18px] text-ink-secondary">
       <p>{placedWords(bot.id, "panel", bot.name)}</p>
       <button type="button" onClick={() => { close(); openPlacedBotThere(bot.id); }}
-        className="flex h-9 items-center justify-center gap-2 self-start rounded-full bg-raised px-3.5 text-[13px] font-medium text-ink hover:bg-raised-hover">
+        className="flex h-9 items-center justify-center gap-2 rounded-full bg-raised px-3.5 text-[13px] font-medium text-ink hover:bg-raised-hover">
         <ExternalLink size={14} aria-hidden="true" />{placedWords(bot.id, "openThere")}
       </button>
     </div>

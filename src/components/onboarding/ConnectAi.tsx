@@ -15,6 +15,7 @@ import { api, type InstanceInfo } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { freeFallback } from "../../../shared/ai-ranking";
 import { OrganisationRow } from "./beats/OrganisationRow";
+import { AI_CARD, AI_LIST } from "./connect-ai-look";
 import type { WelcomeAiNow } from "./welcome-ai";
 
 /** A local-model setup and a step finished in Terminal keep their own words; every other sign-in says the same plain line
@@ -133,7 +134,7 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
           {leading.length ? (
             <div className="flex w-full flex-col gap-3">
               {leading.map((instance) => (
-                <div key={instance.instanceId} data-ai-recommended={instance.instanceId} className="animate-rise w-full rounded-2xl bg-card p-4 text-left"
+                <div key={instance.instanceId} data-ai-recommended={instance.instanceId} className={cn("animate-rise", AI_CARD)}
                   onClickCapture={() => { step("chosen", { driverKind: instance.driverKind }); onChoose?.(instance.instanceId); }}>
                   <EngineSetup instance={instance} {...setupFor(instance)} className="border-0 bg-transparent p-0" />
                 </div>
@@ -147,7 +148,7 @@ export function ConnectAi({ hosted = false, tested, onChoose }: { hosted?: boole
       {failed && <p role="alert" className="mt-2 text-[13px] text-danger">{t("onboarding.engines.error")}</p>}
 
       {(organisation || otherRows.length > 0 || showModelgo) && (
-        <div className="mt-3 w-full divide-y divide-hairline/40 overflow-hidden rounded-2xl bg-card text-left">
+        <div className={cn("mt-3", AI_LIST)}>
           {organisation && (
             <OrganisationRow
               bridge={organisation}

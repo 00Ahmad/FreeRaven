@@ -15,7 +15,7 @@ vi.mock("@/state/store", async (importOriginal) => ({
 vi.mock("@/lib/cloud-files", () => ({ useCloudFilesReady: () => false }));
 vi.mock("../SidebarFooterNav", () => ({ useAutomationsNeedYou: () => false }));
 vi.mock("../CloudRoomCard", () => ({ CloudRoomCard: () => null }));
-vi.mock("../CloudUsageMeter", () => ({ CloudUsageCard: () => null }));
+vi.mock("../CloudUsageMeter", () => ({ useCloudUsageCard: () => ({ card: null, dialog: null }) }));
 vi.mock("../UpdateIndicator", () => ({ UpdateIndicator: () => null }));
 vi.mock("../SidebarPopoverMenu", () => ({ SidebarPopoverMenu: ({ items }: { items: Array<{ key: string }> }) => { fixture.items = items; return null; } }));
 

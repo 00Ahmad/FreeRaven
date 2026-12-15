@@ -212,7 +212,7 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
         </div>
       ) : (
       <ol aria-label={t("skillBurger.layers")} className="burger-layers flex max-h-60 min-h-0 flex-col gap-[3px] overflow-y-auto">
-        {layers.map((layer) => {
+        {layers.map((layer, index) => {
           const line = layerLine(layer);
           return (
             <li
@@ -224,6 +224,7 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
                 layer.status === "failed" && "text-danger",
               )}
             >
+              <span aria-hidden="true" className="w-3.5 shrink-0 text-end text-[11px] tabular-nums text-ink-tertiary">{index + 1}</span>
               <LayerIcon kind={layer.kind} app={layer.app} />
               {layer.status === "running" ? <Cooking text={line} /> : (
                 <span className={cn("min-w-0 flex-1 truncate", layer.kind === "ai" && "text-ink-secondary")} title={line}>{line}</span>
@@ -236,6 +237,13 @@ export function SkillBurger({ run, layers, draft, summary: initialSummary, canSa
       </ol>
       )}
 
+      {!saved && !cooking && (
+        <div className="burger-bun burger-bun-bottom flex min-h-10 items-center justify-end rounded-b-[18px] rounded-t-[8px] bg-raised px-2 shadow-sm">
+          <button type="button" data-burger-card-add onClick={() => void save()} disabled={!canSave || saving.state === "saving"} className="ui-button ui-button-sm ui-button-primary">
+            {t("skillBurger.add")}
+          </button>
+        </div>
+      )}
       {saved && (
         <div className="burger-bun burger-bun-bottom flex min-h-10 items-center rounded-b-[18px] rounded-t-[8px] bg-raised shadow-sm">
           <div className="flex w-full items-center gap-2 px-3 text-[13px]">

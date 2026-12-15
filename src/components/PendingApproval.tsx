@@ -8,6 +8,7 @@ import type { LocaleKey } from "@/locales";
 import { SkillRequestPreview } from "@/components/SkillRequestPreview";
 import { SkillBatchPreview } from "@/components/SkillBatchPreview";
 import { titledCard, titledCardAction, toolLabel } from "./ApprovalCard";
+import { AskMoreMenu } from "./AskMoreMenu";
 import { ASK_DARK_PRIMARY, ASK_QUIET_ANSWER, ASK_QUIET_BUTTON, ASK_SECONDARY_BUTTON, AskDetail, AskHeader, AskKickerRow, askPrimary, type Asker } from "./AskCard";
 import { approvalDetailText, outboundSummary } from "@/lib/approval-summary";
 import { reviewedSkillSha256 } from "../../shared/skill-request";
@@ -158,7 +159,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   botName,
   asker,
   actions,
-  more,
   threadId,
 }: {
   pending: Pending;
@@ -168,7 +168,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
   /** The bot that asks, whose face leads the card. */
   asker?: Asker;
   actions?: ReactNode;
-  more?: ReactNode;
   locale?: string;
   threadId?: string;
 }) {
@@ -211,7 +210,7 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
             {t("approval.position", { index: index + 1, count })}
           </span>
         )}
-        {(hidden || skill || batch || more) && (
+        {(hidden || skill || batch) && (
           <button
             type="button"
             aria-expanded={open}
@@ -249,7 +248,6 @@ export const PendingApprovalPanel = memo(function PendingApprovalPanel({
         )}
         {skill && <SkillRequestPreview request={skill} />}
         {batch && <SkillBatchPreview batch={batch} threadId={threadId} interactive />}
-        {more}
       </div>
     </div>
   );
@@ -260,14 +258,13 @@ export function PendingApprovalActions({
   threadId,
   bot,
   onCancelTurn,
-  part,
   tag,
 }: {
   pending: Pending;
   threadId: string;
   bot?: Bot;
-  onCancelTurn: () => void;
-  part?: "primary" | "more";
+  /** Offers Cancel turn, under More with the other rare answers; absent where the turn isn't this surface's to cancel. */
+  onCancelTurn?: () => void;
   /** Marks each answer for the surface that shows it, as data-<tag>-action. */
   tag?: string;
 }) {
@@ -306,11 +303,8 @@ export function PendingApprovalActions({
 
   const allow = askPrimary(bot?.color);
   const marked = (action: string) => (tag ? { [`data-${tag}-action`]: action } : {});
-  const showPrimary = part !== "more";
-  const showMore = part !== "primary";
   const turnOn = computerAskWords(pending.message.card, bot?.name ?? t("approval.someone"));
   if (turnOn) {
-    if (!showPrimary) return null;
     return (
       <>
         {turnOn.getApp && (
@@ -334,24 +328,11 @@ export function PendingApprovalActions({
           // Nothing is saved for this one: it lasts while the AI's session does, and the button says so.
           ? { label: t("approval.action.allowSession"), name: t("approval.action.allowSession"), hint: t("approval.action.alwaysAllowSessionHint"), run: () => decide("allow", true) }
           : null;
-  const more = showMore && !durableRequest ? [
-    <button key="cancel" type="button" onClick={onCancelTurn} className={ASK_QUIET_ANSWER}>
-      {t("approval.action.cancelTurn")}
-    </button>,
-  ] : [];
-  const primary = showPrimary ? [
-    always && (
-      <button
-        key="always"
-        type="button"
-        onClick={always.run}
-        aria-label={always.name}
-        title={always.hint}
-        className={ASK_QUIET_ANSWER}
-      >
-        {always.label}
-      </button>
-    ),
+  const folded = [
+    ...(always ? [{ key: "always", label: always.label, ariaLabel: always.name, title: always.hint, onSelect: always.run }] : []),
+    ...(onCancelTurn && !durableRequest ? [{ key: "cancel", label: t("approval.action.cancelTurn"), onSelect: onCancelTurn }] : []),
+  ];
+  const primary = [
     <button
       key="deny"
       {...marked("deny")}
@@ -362,6 +343,7 @@ export function PendingApprovalActions({
     >
       {pending.message.card?.lendingLift ? pending.message.card.options[1] : isRoutineRequest || isProfileRequest || titled ? t("approval.action.cancel") : t("approval.action.deny")}
     </button>,
+    <AskMoreMenu key="more" items={folded} />,
     <button
       key="allow"
       {...marked("allow")}
@@ -379,13 +361,6 @@ export function PendingApprovalActions({
           ? t("approval.action.confirm")
           : t("approval.action.allowOnce")}
     </button>,
-  ].filter(Boolean) : [];
-  if (part === "primary") return <>{primary}</>;
-  if (part === "more") return more.length ? <div className="flex flex-wrap items-center gap-2">{more}</div> : null;
-  return (
-    <div className="flex flex-wrap items-center justify-end gap-2">
-      {more}
-      {primary}
-    </div>
-  );
+  ];
+  return <>{primary}</>;
 }

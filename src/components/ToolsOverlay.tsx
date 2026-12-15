@@ -7,6 +7,7 @@ import { AuthenticatorPanel } from "./AuthenticatorPanel";
 import { McpServersPanel } from "./McpServersPanel";
 import { VaultSettings } from "./VaultSettings";
 import { BotBuilderPanel } from "./BotBuilderPanel";
+import { BotLibraryPanel } from "./bot-library/BotLibraryPanel";
 import { VsCodePanel } from "./VsCodePanel";
 
 /** The left rail's Library, VS Code and Keychain icons open one of these full-size panels. */
@@ -19,7 +20,7 @@ export function ToolsOverlayHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
   if (!open) return null;
-  const title = t(open === "library" ? "tools.library" : open === "vscode" ? "tools.vscode" : open === "builder" ? "tools.builder" : "tools.keychain");
+  const title = t(open === "library" ? "tools.library" : open === "vscode" ? "tools.vscode" : open === "builder" ? "tools.builder" : open === "botLibrary" ? "builder.shelfTitle" : "tools.keychain");
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-[2px]" role="dialog" aria-label={title}
       onMouseDown={(event) => { if (event.target === event.currentTarget) showToolsOverlay(null); }}>
@@ -32,6 +33,7 @@ export function ToolsOverlayHost() {
           {open === "library" && <McpServersPanel embedded />}
           {open === "vscode" && <VsCodePanel />}
           {open === "builder" && <BotBuilderPanel />}
+          {open === "botLibrary" && <BotLibraryPanel />}
           {open === "keychain" && <div className="flex flex-col gap-6"><VaultSettings /><AuthenticatorPanel /></div>}
         </div>
       </div>

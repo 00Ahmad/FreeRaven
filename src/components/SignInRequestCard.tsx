@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Hand, KeyRound, Loader2, LockKeyhole, LogIn, RefreshCw, X } from "lucide-react";
+import { Check, Hand, Loader2, LockKeyhole, LogIn, RefreshCw, X } from "lucide-react";
 
 import type { ComputerHelpRef } from "../../shared/wire";
 import { browserMatesOf } from "../../shared/browser-mates";
@@ -11,6 +11,7 @@ import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import type { Bot, Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_CHIP, ASK_CHIP_IDLE, askPrimary, ASK_QUIET_BUTTON, AskCard, AskSettledLine, returnFocusToComposer } from "./AskCard";
+import { AskMoreMenu } from "./AskMoreMenu";
 import { HandoffCard } from "./HandoffCard";
 import { LoginForm } from "./LoginForm";
 import { VaultChoices } from "./VaultChoices";
@@ -140,20 +141,14 @@ export function SiteSignInCard({ botId, botName, color, threadId, message, stays
       icon={<LogIn size={15} />}
       title={t("signIn.title")}
       footer={saving ? undefined : <>
-        <button type="button" onClick={() => void answer("cancel")} disabled={pending !== null} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
-          {pending === "cancel" ? <Loader2 size={14} className="animate-spin" /> : <X size={14} />}
-          {t("signIn.cancel")}
-        </button>
+        {pending === null ? <AskMoreMenu items={[
+          ...(canSave ? [{ key: "save-login", label: t("signIn.saveLogin"), onSelect: startSaving }] : []),
+          { key: "cancel", label: t("signIn.cancel"), onSelect: () => void answer("cancel") },
+        ]} /> : pending === "cancel" && <Loader2 size={14} className="animate-spin text-ink-secondary" aria-label={t("signIn.cancel")} />}
         <button type="button" onClick={open} disabled={pending !== null} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
           <LogIn size={14} />
           {t("signIn.open")}
         </button>
-        {canSave && (
-          <button type="button" onClick={startSaving} disabled={pending !== null} className={cn(ASK_CHIP, ASK_CHIP_IDLE)}>
-            <KeyRound size={14} />
-            {t("signIn.saveLogin")}
-          </button>
-        )}
         <button type="button" onClick={() => void answer("done")} disabled={pending !== null} {...askPrimary(color)}>
           {pending === "done" ? <Loader2 size={14} className="animate-spin" /> : <Check size={14} />}
           {t("signIn.done")}

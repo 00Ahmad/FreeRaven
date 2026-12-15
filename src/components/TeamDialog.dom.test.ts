@@ -4,8 +4,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AppState, Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), state: null as unknown, ask: null as ((department: string | undefined) => Promise<unknown>) | null,
+const fixture = vi.hoisted(() => ({ dispatch: vi.fn(), botForms: [] as unknown[], state: null as unknown, ask: null as ((department: string | undefined) => Promise<unknown>) | null,
   calls: [] as Array<[string, unknown]> }));
+vi.mock("./lazy-screens", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./lazy-screens")>(),
+  NewBotDialog: ({ quick }: { quick?: unknown }) => { fixture.botForms.push(quick); return null; },
+}));
 vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, api: async (path: string, init?: RequestInit) => { fixture.calls.push([path, init?.body ? JSON.parse(String(init.body)) : null]); return { sections: ["Marketing", "Engineering"], bots: [] }; },
@@ -20,6 +24,8 @@ vi.mock("@/lib/new-bot", async (importOriginal) => ({
 const { initialState } = await import("@/state/store");
 const { TeamDialog } = await import("./TeamDialog");
 const { NewBotNameHost } = await import("./NewBotName");
+const { NewBotSheetHost } = await import("./NewBotSheet");
+const { closeNewBotSheet } = await import("@/lib/new-bot-sheet");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -38,12 +44,14 @@ const text = () => document.body.textContent ?? "";
 beforeEach(() => {
   fixture.state = acme();
   fixture.dispatch.mockReset();
+  fixture.botForms.length = 0;
   fixture.calls.length = 0;
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
 });
 afterEach(() => {
+  act(() => closeNewBotSheet());
   act(() => root.unmount());
   host.remove();
   document.body.innerHTML = "";
@@ -64,25 +72,31 @@ describe("a department's dialogs", () => {
     expect(text()).not.toContain("changes who they can work with");
   });
 
-  it("New bot closes the department's dialog and makes the bot in that department, with no dialog left behind", () => {
+  const withSheet = (dialog: ReturnType<typeof createElement>) => createElement("div", null, dialog, createElement(NewBotSheetHost));
+  const setItUpYourself = () => document.querySelector<HTMLButtonElement>('[data-new-bot-sheet] [data-new-bot-choice="blank"]');
+
+  it("New bot closes the department's dialog and makes the bot in that department through the New bot sheet, with no dialog left behind", () => {
     const onClose = vi.fn();
-    draw(createElement(TeamDialog, { section: "Marketing", onClose }));
+    draw(withSheet(createElement(TeamDialog, { section: "Marketing", onClose })));
     const newBot = [...document.querySelectorAll("button")].find((button) => button.textContent === "New bot")!;
     act(() => newBot.click());
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "newBot", section: "Marketing" });
     expect(fixture.calls, "nothing to save first").toEqual([]);
+    act(() => setItUpYourself()!.click());
+    expect(document.querySelector("[data-new-bot-sheet]"), "the sheet closes").toBeNull();
+    expect(fixture.botForms).toEqual([{ section: "Marketing" }]);
   });
 
   it("saves the ticks already made before New bot closes the dialog, so none are lost", async () => {
     const onClose = vi.fn();
-    draw(createElement(TeamDialog, { section: "Marketing", onClose }));
+    draw(withSheet(createElement(TeamDialog, { section: "Marketing", onClose })));
     act(() => document.querySelector<HTMLElement>('[role="checkbox"][aria-label="Seedling"]')!.click());
     const newBot = [...document.querySelectorAll("button")].find((button) => button.textContent === "New bot")!;
     await act(async () => { newBot.click(); });
     expect(fixture.calls).toEqual([["/api/sidebar-sections?section=Marketing", { addBotIds: ["seedling"], removeBotIds: [] }]]);
     expect(onClose).toHaveBeenCalledTimes(1);
-    expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "newBot", section: "Marketing" });
+    act(() => setItUpYourself()!.click());
+    expect(fixture.botForms).toEqual([{ section: "Marketing" }]);
   });
 });
 

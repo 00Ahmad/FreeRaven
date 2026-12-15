@@ -8,7 +8,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 
 import { AccountMoveStatus, useAccountMoveLine } from "./AccountMove";
 import { CloudRoomCard } from "./CloudRoomCard";
-import { CloudUsageCard } from "./CloudUsageMeter";
+import { CloudUsageNotice } from "./CloudUsageNotice";
 import { endCloudHowTo, useWorkspacePlace, type WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { SidebarConnectApps } from "./SidebarConnectApps";
 import { SidebarBottomButtons, SidebarFooterNav, useAutomationsNeedYou } from "./SidebarFooterNav";
@@ -60,7 +60,7 @@ function SimpleSidebarFooter({ owner, archived }: { owner: string | null; archiv
   return (
     <div ref={footer} data-sidebar-footer="simple" className="px-4 pb-4 pt-2">
       <CloudRoomCard />
-      <CloudUsageCard />
+      <CloudUsageNotice />
       <SidebarPlaceStatus place={place} className="mb-2 px-1" />
       <StorageNotice className="mb-2 px-1" />
       <AccountMoveStatus kind={move.kind} place={move.place} retry={move.retry} onOpen={openAccount} className="ps-1" />
@@ -107,27 +107,26 @@ export function SidebarFooter({ density, simple = false, owner = null, archived,
   const automationsNeedYou = useAutomationsNeedYou();
   if (simple) return <SimpleSidebarFooter owner={owner} archived={archived} />;
   const icons = density === "icons";
-  const toolsOpen = !icons || !toolsCollapsed;
   return (
     <div className={cn("pb-3 pt-2", icons ? "flex flex-col items-center gap-1 px-2" : "px-3")}>
       {icons && <ToolsFoldButton collapsed={toolsCollapsed} alert={toolsCollapsed && automationsNeedYou} onToggle={onToggleTools} />}
-      {toolsOpen && <SidebarFooterNav density={density} collapsed={toolsCollapsed} onToggleCollapsed={onToggleTools} />}
+      {icons && !toolsCollapsed && <SidebarFooterNav density={density} />}
       {icons ? (
         <>
           <SidebarPhoneButton density={density} onOpen={() => dispatch(phoneSettingsAction())} />
           <div className="flex flex-col items-center justify-center gap-1">
             <UpdateIndicator />
-            <SidebarProfileMenu iconOnly />
+            <SidebarProfileMenu iconOnly archived={archived} />
           </div>
         </>
       ) : (
         <>
           <CloudRoomCard />
-          <CloudUsageCard />
+          <CloudUsageNotice />
           <StorageNotice className="px-2" />
           <div className="flex items-center gap-1 not-first:mt-3">
             <div className="min-w-0 flex-1">
-              <SidebarProfileMenu />
+              <SidebarProfileMenu archived={archived} />
             </div>
             <SidebarBottomButtons />
           </div>

@@ -369,6 +369,16 @@ export class RuntimeCoordinator implements Coordinator {
     return { scopes, rows: [...rows.values()].sort((a, b) => a.createdAt - b.createdAt) };
   }
 
+  office(since: number): Assignment[] {
+    this.ready();
+    const open = this.store.all({ openSince: since });
+    const rows = new Map(open.map((a) => [a.id, a]));
+    for (const a of open) {
+      if (!a.parentId && !isTerminal(a)) for (const row of this.store.all({ rootId: a.id })) rows.set(row.id, row);
+    }
+    return [...rows.values()].sort((a, b) => a.createdAt - b.createdAt);
+  }
+
   private subtree(start: Assignment): Assignment[] {
     const out = [start];
     const seen = new Set([start.id]);

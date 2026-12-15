@@ -38,12 +38,14 @@ const NARROW_ONLY = "hidden @max-[30rem]/chathead:flex";
 const WIDE_ONLY = "flex @max-[30rem]/chathead:hidden";
 
 /** At the top right of a team bot's chat header: who it is shared with, then Share. Each mark opens the Share dialog.
- * On a narrow header the faces fold into one count and that mark stands in for Share, so the bot's name keeps its room. */
-export function HeaderShare({ bot }: { bot: Bot }) {
+ * On a narrow header the faces fold into one count and that mark stands in for Share, so the bot's name keeps its room.
+ * With `inTitleMenu`, Share itself is a title menu row and only the marks stay here. */
+export function HeaderShare({ bot, inTitleMenu = false }: { bot: Bot; inTitleMenu?: boolean }) {
   const teamName = useTeamName();
   const team = useTeamPeople();
   if (!teamName || bot.defaultBot?.person) return null;
   const shared = sharedWith(bot);
+  if (inTitleMenu && !shared) return null;
   const marker = (label: string, tone: string, open: () => void) => (
     <button type="button" aria-haspopup="dialog" data-shared-with-marker={shared?.kind} title={label} aria-label={label} onClick={open}
       className={cn("inline-flex shrink-0 items-center justify-center rounded-full", tone, FOCUS)} style={{ width: FACE, height: FACE }}>
@@ -52,7 +54,7 @@ export function HeaderShare({ bot }: { bot: Bot }) {
   );
   return (
     <span data-header-share={shared?.kind ?? "private"} className="flex shrink-0 items-center gap-1.5">
-      <ShareBotButton bot={bot} headerMenu={<ExportMore key={bot.threadId} bot={bot} />} className={cn("size-9 items-center justify-center rounded-full text-ink-secondary hover:text-ink", ELEVATED_FLOAT, ELEVATED_HOVER, shared ? WIDE_ONLY : "flex")}
+      <ShareBotButton bot={bot} button={!inTitleMenu} headerMenu={<ExportMore key={bot.threadId} bot={bot} />} className={cn("size-9 items-center justify-center rounded-full text-ink-secondary hover:text-ink", ELEVATED_FLOAT, ELEVATED_HOVER, shared ? WIDE_ONLY : "flex")}
         leading={(open) => shared?.kind === "everyone" ? marker(t("teamSettings.everyone", { team: teamName }), "bg-accent/15 text-accent", open)
           : shared?.kind === "department" ? marker(t("botAccess.department", { department: shared.name }), "bg-accent/15 text-accent", open)
           : shared?.kind === "added" ? marker(t("botAccess.onlyAdded"), "bg-ink/[0.08] text-ink-secondary", open)

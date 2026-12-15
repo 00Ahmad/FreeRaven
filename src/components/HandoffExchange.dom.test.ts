@@ -103,7 +103,7 @@ async function openLoaded(messages: Message[] = [ask, answer]) {
 }
 
 describe("a teammate's hand-off line", () => {
-  it("is a chip with the helper's face and name that opens the exchange in place of the chat, with no pop-up", () => {
+  it("is a chip with the helper's face and name that opens the exchange beside the chat, with no pop-up", () => {
     fixture.load.mockReturnValue(new Promise(() => {}));
     render(sent());
     expect(chip().textContent).toBe("Ferramenteiro");
@@ -112,8 +112,9 @@ describe("a teammate's hand-off line", () => {
     flushSync(() => chip().click());
     expect(fixture.dispatch).not.toHaveBeenCalled();
     expect(fixture.load).toHaveBeenCalledWith("help-1");
-    expect(chatShown()).toBe(false);
+    expect(chatShown()).toBe(true);
     expect(exchange()!.parentElement).toBe(host);
+    expect(host.querySelector("[data-chat]")!.compareDocumentPosition(exchange()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(document.querySelector("[role=dialog]")).toBeNull();
     const pill = exchange()!.querySelector("[role=group]")!;
     expect(pill.getAttribute("aria-label")).toBe("Bot exchange between Maestro and Ferramenteiro");

@@ -71,26 +71,29 @@ describe("the header's right side", () => {
     fixture.menus = [];
     fixture.model = null;
     const markup = renderToStaticMarkup(createElement(ChatView, { bot: of }));
-    return { markup, controls: markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("role=\"log\"")) };
+    return { markup, controls: markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf("data-chathead-model")) };
   };
 
-  it("keeps the model picker and the bot's computer in view in Simple mode, with ⋯ left to the bot panel", () => {
+  it("keeps the model picker under the name and Info in view in Simple mode, with ⋯ in the title menu beside the name", () => {
     fixture.advanced = false;
     try {
       const { markup, controls } = header();
-      expect(controls).toContain("data-test-model-control");
+      expect(controls).not.toContain("data-test-model-control");
+      expect(markup.slice(markup.indexOf("data-chathead-model"), markup.indexOf('role="log"'))).toContain("data-test-model-control");
       expect(fixture.model).toMatchObject({ threadId: "selected" });
-      const computer = controls.match(/<button[^>]*data-tour="computer"[^>]*>/)?.[0] ?? "";
-      expect(computer.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "size-9", "shadow-(--shadow-float)"]));
-      expect(markup).not.toContain('data-testid="chat-more"');
-      expect(fixture.menus.find((menu) => menu.ariaLabel === "More")).toBeUndefined();
+      const info = controls.match(/<button[^>]*data-chathead-info[^>]*>/)?.[0] ?? "";
+      expect(info.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "size-9", "shadow-(--shadow-float)"]));
+      const identity = markup.slice(markup.indexOf("data-chathead-identity"), markup.indexOf("data-chathead-controls"));
+      expect(identity).toContain('data-testid="chat-more"');
+      expect(controls).not.toContain('data-testid="chat-more"');
+      expect(fixture.menus.find((menu) => menu.ariaLabel === "More")).toBeDefined();
       expect(markup).toContain("data-chathead-pill");
     } finally {
       fixture.advanced = true;
     }
   });
 
-  it("keeps the model, the computer and ⋯ in a remote client's Simple header, whose settings panel has no room for them", () => {
+  it("keeps the model, Info and ⋯ in a remote client's Simple header, whose settings panel has no room for them", () => {
     fixture.advanced = false;
     window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
     try {
@@ -98,10 +101,11 @@ describe("the header's right side", () => {
       // The host checks the model against its own catalog, so a paired desktop can change it like the phone can.
       expect(markup).toContain("data-test-model-control");
       expect(fixture.model).toMatchObject({ bot: { id: "bot" }, threadId: "selected" });
-      expect(markup).toContain('data-tour="computer"');
+      expect(markup).toContain("data-chathead-info");
       expect(markup).toContain('data-testid="chat-more"');
       const more = fixture.menus.find((menu) => menu.ariaLabel === "More")!;
-      expect(more.items.map((item) => item.key)).toEqual(["find", "new-thread", "start-fresh", "publish", "copy", "download"]);
+      expect(more.items.map((item) => item.key)).toEqual(["share", "find", "new-thread", "start-fresh", "copy", "download"]);
+      expect(more.items.find((item) => item.key === "share")!.submenu!.some((item) => item.key.startsWith("publish"))).toBe(true);
     } finally {
       delete window.ogb;
       fixture.advanced = true;
@@ -129,14 +133,19 @@ describe("the header's right side", () => {
     expect(controls).toContain('title="Stop this turn"');
   });
 
-  it("leaves Advanced mode's model, computer and ⋯ exactly as they were, the inspector unlocked", () => {
+  it("moves Advanced mode's ⋯ into the title menu beside the name, with Chat activity and Code studio ahead of every old row, the inspector unlocked", () => {
     fixture.advanced = true;
-    const { markup } = header();
+    const { markup, controls } = header();
     expect(markup).toContain("data-test-model-control");
-    expect(markup).toContain('data-tour="computer"');
-    expect(markup).toContain('data-testid="chat-more"');
+    expect(markup).toContain("data-chathead-info");
+    const identity = markup.slice(markup.indexOf("data-chathead-identity"), markup.indexOf("data-chathead-controls"));
+    expect(identity).toContain('data-testid="chat-more"');
+    expect(controls).not.toContain('data-testid="chat-more"');
+    expect(controls).not.toContain(`aria-label="${en["studio.toggle"]}"`);
     const more = fixture.menus.find((menu) => menu.ariaLabel === "More")!;
-    expect(more.items.map((item) => item.key)).toEqual(["find", "start-fresh", "publish", "copy", "download", "activity", "inspector"]);
+    expect(more.items.map((item) => item.key)).toEqual(["share", "chat-activity", "code-studio", "find", "start-fresh", "copy", "download", "activity", "inspector"]);
+    expect(more.items.find((item) => item.key === "share")!.submenu!.some((item) => item.key.startsWith("publish"))).toBe(true);
+    expect(more.items.find((item) => item.key === "chat-activity")!.submenu!.map((item) => item.key)).toEqual(["activity-routines", "activity-tools", "activity-logs"]);
     const inspector = more.items.find((item) => item.key === "inspector")!;
     expect(inspector.disabled).toBeFalsy();
     expect(inspector.heading).toBeUndefined();
@@ -162,9 +171,10 @@ describe("the Simple header", () => {
       const switcher = fixture.menus.find((menu) => menu.ariaLabel === "Pepper threads")!;
       expect(switcher.items.map((item) => item.key)).toEqual(busyElsewhere.tasks!.map((task) => `thread:${task.threadId}`).concat("archive-thread", "new-thread"));
       expect(identity.replace(pill[0], "")).not.toMatch(/<(button|a)[\s>]/);
-      for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back", 'data-testid="chat-more"']) {
+      for (const gone of ["data-chathead-role", "data-background-activity", "data-chathead-back"]) {
         expect(simple, gone).not.toContain(gone);
       }
+      expect(identity).toContain('data-testid="chat-more"');
       window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
       try {
         const remote = renderToStaticMarkup(createElement(ChatView, { bot: busyElsewhere }));
@@ -261,16 +271,16 @@ describe("header name", () => {
     fixture.advanced = true;
   });
 
-  it("marks the computer button live while a turn works in the browser, so a closed panel still shows it", () => {
+  it("shows the computer button, marked live, while a turn works in the browser, so a closed panel still shows it", () => {
     const working = (computer: Bot["computer"], busy: boolean) => renderToStaticMarkup(createElement(ChatView, {
       bot: { ...bot, computer, busy, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy })) },
     }));
     const button = (markup: string) => markup.match(/<button[^>]*data-tour="computer"[^>]*>[\s\S]*?<\/button>/)?.[0] ?? "";
     expect(button(working("browser", true))).toContain('data-testid="computer-button-live"');
     expect(button(working("browser", true))).toContain('aria-label="Bot&#x27;s screen, In use now"');
-    expect(button(working("browser", false))).toContain('aria-label="Bot&#x27;s screen"');
-    expect(button(working("browser", false))).not.toContain("computer-button-live");
-    expect(button(working("local", true))).not.toContain("computer-button-live");
+    expect(button(working("browser", false))).toBe("");
+    expect(button(working("local", true))).toBe("");
+    for (const markup of [working("browser", false), working("local", true)]) expect(markup).toContain("data-chathead-info");
     const pinned = renderToStaticMarkup(createElement(ChatView, {
       bot: { ...bot, computer: undefined, busy: true, tasks: (bot.tasks ?? []).map((task) => ({ ...task, busy: true, surface: "browser" as const })) },
     }));
@@ -297,8 +307,9 @@ describe("header name", () => {
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     const row = markup.match(/data-chathead-row="true" class="([^"]*)"/)?.[1] ?? "";
     expect(row.split(" ")).toEqual(expect.arrayContaining(["grid", "grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)]", "gap-x-6"]));
-    expect(markup).toMatch(/data-chathead-identity="true" class="[^"]*min-w-0[^"]*col-start-2 justify-center-safe/);
-    expect(markup).toMatch(/data-chathead-controls="true" class="[^"]*shrink-0[^"]*col-start-3 justify-self-end/);
+    expect(markup).toMatch(/data-chathead-identity="true" class="[^"]*min-w-0[^"]*col-start-2[^"]*justify-center-safe/);
+    expect(markup).toMatch(/data-chathead-controls="true" class="[^"]*shrink-0[^"]*col-start-3 row-span-2 justify-self-end/);
+    expect(markup).toMatch(/data-chathead-model="true" class="[^"]*col-start-2 row-start-2/);
   });
 });
 
@@ -352,11 +363,11 @@ const levelRows = () => fixture.menus.findLast((menu) => menu.ariaLabel === "Add
 const pickLevel = (mode: string) => levelRows().find((row) => row.key === `approval:${mode}`)!.onSelect!();
 
 describe("thread control placement", () => {
-  it.each([true, false])("leaves All threads out of the header in both modes (advanced: %s)", (advanced) => {
+  it.each([true, false])("leaves All threads out of the header in both modes, beside the title menu (advanced: %s)", (advanced) => {
     fixture.advanced = advanced;
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup).not.toContain('aria-label="All threads"');
-    expect(markup.includes('data-testid="chat-more"')).toBe(advanced);
+    expect(markup.includes('data-testid="chat-more"')).toBe(true);
     fixture.advanced = true;
   });
 
@@ -661,12 +672,12 @@ describe("thread control placement", () => {
     expect(badge[2].split(" ")).toContain("@max-4xl/chathead:sr-only");
   });
 
-  it("shows the selected thread's model and its level under the composer's field in Advanced", () => {
+  it("shows the selected thread's model under the name and its level in the composer in Advanced", () => {
     fixture.menus = [];
     const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
     expect(markup.match(/data-test-model-control/g)).toHaveLength(1);
-    expect(markup.indexOf("data-test-model-control")).toBeGreaterThan(markup.indexOf("<textarea"));
-    expect(markup.slice(markup.indexOf("data-chathead-controls"), markup.indexOf('role="log"'))).not.toContain("data-test-model-control");
+    expect(markup.indexOf("data-test-model-control")).toBeGreaterThan(markup.indexOf("data-chathead-model"));
+    expect(markup.indexOf("data-test-model-control")).toBeLessThan(markup.indexOf('role="log"'));
     expect(markup).not.toContain('aria-label="Thread settings"');
     expect(fixture.model).toMatchObject({ threadId: "selected", quiet: true, bot: { busy: false, modelSelection: { model: "thread-model" } } });
     expect(levelRows().find((row) => row.key === "approval:ask")?.active).toBe(true);
@@ -674,13 +685,14 @@ describe("thread control placement", () => {
     expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "updateTask", botId: "bot", threadId: "selected", patch: { approvalMode: "auto" } });
   });
 
-  it("keeps the model in Simple mode's header", () => {
+  it("keeps the model in Simple mode's header, under the name", () => {
     fixture.advanced = false;
     try {
       const markup = renderToStaticMarkup(createElement(ChatView, { bot }));
       expect(markup.match(/data-test-model-control/g)).toHaveLength(1);
+      expect(markup.indexOf("data-test-model-control")).toBeGreaterThan(markup.indexOf("data-chathead-model"));
       expect(markup.indexOf("data-test-model-control")).toBeLessThan(markup.indexOf('role="log"'));
-      expect(fixture.model?.quiet).toBeUndefined();
+      expect(fixture.model?.quiet).toBe(true);
     } finally {
       fixture.advanced = true;
     }

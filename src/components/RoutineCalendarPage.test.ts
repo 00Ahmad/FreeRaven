@@ -69,12 +69,21 @@ describe("failures on the Automations page", () => {
     ] };
     const markup = markupOf();
     expect(markup).not.toContain("Needs you");
-    expect(markup).not.toMatch(/Open problem run logs|Mark all as read|Run logs/);
+    const viewSwitch = /<button[^>]*data-automations-view="logs"[^>]*>Run logs<\/button>/;
+    expect(markup).toMatch(viewSwitch);
+    expect(markup.replace(viewSwitch, "")).not.toMatch(/Open problem run logs|Mark all as read|Run logs/);
   });
 
-  it("lands a 'problems' link from a chat or notice on the list, needs-you first, instead of a separate log", () => {
-    fixture.state = { ...initialState, bots: [bot], routines: [routine("broken", "Broken report")], routineRuns: [failed, { ...failed, id: "f0", scheduledFor: 50, createdAt: 50 }],
+  it("lands a 'problems' link from a chat or notice on Run logs with both failures, and the List shows it as Needs you first", () => {
+    const runs = [failed, { ...failed, id: "f0", scheduledFor: 50, createdAt: 50 }];
+    fixture.state = { ...initialState, bots: [bot], routines: [routine("broken", "Broken report")], routineRuns: runs,
       routinesFocus: { section: "logs", runStatus: "problems", nonce: 1 } };
+    const logs = markupOf();
+    expect(logs).toContain('aria-pressed="true" data-automations-view="logs"');
+    expect(logs).toContain("data-automations-logs");
+    expect([...logs.matchAll(/>✗</g)]).toHaveLength(2);
+    expect(logs).not.toContain('data-automation-status="needs-you"');
+    fixture.state = { ...fixture.state, routinesFocus: { view: "list", nonce: 2 } };
     expect(markupOf()).toContain("Needs you: It didn&#x27;t finish the last 2 times.");
   });
 });

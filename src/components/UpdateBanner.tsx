@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Loader2, PackageOpen, RefreshCw, Sparkles, X } from "lucide-react";
-import { updaterMessage, useUpdaterState } from "@/lib/updater";
+import { updaterMessage, useUpdaterState, type UpdaterState } from "@/lib/updater";
+import { updateNoticePlace } from "@/lib/update-notice-place";
 import { productName } from "../lib/brand";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { useInboxSupport } from "@/state/inbox";
+import { setNoticeWaiting, useNoticeSlot } from "@/state/inbox-notices";
 import { NoticeToast } from "./NoticeCard";
+
+const INBOX_SOURCE = "update";
 
 const primaryAction =
   "flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-accent py-1.5 text-[13px] font-medium text-white transition-colors disabled:cursor-default disabled:bg-control disabled:text-ink-secondary";
@@ -43,18 +50,30 @@ function UpdatedLine({ version, onSeen }: { version: string; onSeen: () => void 
 
 export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
   const s = useUpdaterState();
+  const inbox = useInboxSupport() === "yes";
+  const slot = useNoticeSlot();
   const [dismissed, setDismissed] = useState<string | null>(null);
-  const [pending, setPending] = useState<"install" | "check" | null>(null);
   const status = s?.status;
-  useEffect(() => setPending(null), [status]);
+  const updatedLine = Boolean(s?.updated && (status === "idle" || status === "checking" || status === "downloading" || status === "preparing"));
+  const place = updatedLine ? null : updateNoticePlace(status, { inbox, sidebarIndicator });
+  const key = `${status ?? ""}:${s?.version ?? ""}`;
+  const waiting = place === "inbox" && dismissed !== key;
+  useEffect(() => { setNoticeWaiting(waiting, INBOX_SOURCE); }, [waiting]);
+  useEffect(() => () => setNoticeWaiting(false, INBOX_SOURCE), []);
 
-  if (s?.updated && ["idle", "checking", "downloading", "preparing"].includes(s.status)) {
+  if (s?.updated && updatedLine) {
     return <UpdatedLine version={s.updated} onSeen={() => void window.ogb?.updater?.seen?.().catch(() => {})} />;
   }
-  if (!s || s.status === "idle" || s.status === "checking" || s.status === "downloading" || s.status === "preparing") return null;
-  if (sidebarIndicator && (s.status === "downloaded" || s.status === "installing")) return null;
-  const key = `${s.status}:${s.version ?? ""}`;
-  if (dismissed === key) return null;
+  if (!s || !place || dismissed === key) return null;
+  const card = <UpdateNoticeCard s={s} inline={place === "inbox"} onDismiss={() => setDismissed(key)} />;
+  if (place === "corner") return card;
+  return slot ? createPortal(card, slot) : null;
+}
+
+function UpdateNoticeCard({ s, inline, onDismiss }: { s: UpdaterState; inline: boolean; onDismiss: () => void }) {
+  const [pending, setPending] = useState<"install" | "check" | null>(null);
+  const status = s.status;
+  useEffect(() => setPending(null), [status]);
   const updater = window.ogb!.updater!;
 
   const installing = s.status === "installing";
@@ -89,7 +108,8 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
             : friendlyError(updaterMessage(s));
 
   return (
-    <div className="animate-panel-in fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-50 w-[300px] rounded-xl border border-hairline/40 bg-panel p-3.5 shadow-2xl shadow-black/50">
+    <div data-update-notice={inline ? "inbox" : "corner"} className={cn("rounded-xl border border-hairline/40 bg-panel p-3.5",
+      !inline && "animate-panel-in fixed bottom-4 left-[calc(var(--rail-beside,0px)_+_1rem)] z-50 w-[300px] shadow-2xl shadow-black/50")}>
       <div className="flex items-start gap-2.5">
         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
           <Sparkles size={14} />
@@ -102,7 +122,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
         </div>
         {!installing && (
           <button
-            onClick={() => setDismissed(key)}
+            onClick={onDismiss}
             className="shrink-0 rounded-md p-1 text-ink-secondary hover:bg-control hover:text-ink"
             title={t("update.banner.dismiss")}
           >
@@ -173,7 +193,7 @@ export function UpdateBanner({ sidebarIndicator = false }: UpdateBannerProps) {
             </button>
           )}
           <button
-            onClick={() => setDismissed(key)}
+            onClick={onDismiss}
             disabled={pending !== null}
             className="rounded-lg px-3 py-1.5 text-[13px] text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-50 disabled:hover:bg-transparent"
           >

@@ -39,8 +39,8 @@ export interface TourStep {
 
 export const TOUR_STEPS: TourStep[] = [
   { id: "tour.composer", anchor: "composer", placement: "above" },
-  { id: "tour.model", anchor: "model", placement: "above" },
-  { id: "tour.computer", anchor: "computer", placement: "below", onExit: "openComputer" },
+  { id: "tour.model", anchor: "model", placement: "below" },
+  { id: "tour.computer", anchor: "bot-info", skipIfMissing: true, placement: "below", onExit: "openComputer", copy: "onboarding.tour.computer-simple" },
   { id: "tour.computer-browser", anchor: "computer-browser", fallbackAnchor: "computer-tabs", skipIfMissing: true, placement: "below", onEnter: "openComputer", onExit: "closeComputer" },
   { id: "tour.tools", anchor: "tools", skipIfMissing: true, placement: "right", onExit: "openTools" },
   { id: "tour.apps", anchor: "nav-apps", skipIfMissing: true, placement: "right", onEnter: "openTools", onExit: "openApps" },
@@ -50,11 +50,10 @@ export const TOUR_STEPS: TourStep[] = [
   { id: "tour.done", anchor: "composer", placement: "above" },
 ];
 
-// Simple mode's chat header holds only the bot: the model chip and the Computer button moved into the bot panel its
-// pill opens. Those steps point at the pill there, and give up rather than wait if even that is missing (a group chat).
+// Simple mode's chat header has no model chip: that step points at the bot pill, and gives up rather than wait if
+// even that is missing (a group chat).
 const SIMPLE_STEPS: Partial<Record<TourStepId, Partial<TourStep>>> = {
   "tour.model": { anchor: "bot-pill", skipIfMissing: true, placement: "below", copy: "onboarding.tour.panel-simple" },
-  "tour.computer": { anchor: "bot-pill", skipIfMissing: true, copy: "onboarding.tour.computer-simple" },
   "tour.computer-browser": { anchor: "computer-title", fallbackAnchor: undefined, copy: "onboarding.tour.computer-browser-simple" },
 };
 

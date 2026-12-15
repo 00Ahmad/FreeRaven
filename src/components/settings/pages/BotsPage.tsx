@@ -1,7 +1,7 @@
 import { productName } from "@/lib/brand";
 import { skillsLibraryEnabled } from "@/lib/feature-flags";
 import { t } from "@/lib/i18n";
-import { useStoreSelector } from "@/state/store-select";
+import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { AdminOnly } from "../../AdminOnly";
 import { ExperimentalFeaturesRow, NewBotEffortRow } from "../../AppSettingsRows";
 import { AwayEmailsSetting } from "../../AwayEmailsSetting";
@@ -13,7 +13,7 @@ import { DefaultBotSettings } from "../../NewBotDialog";
 import { ProfileFields } from "../../ProfileSettings";
 import { RemoteTeammatesSettings } from "../../RemoteTeammatesSettings";
 import { RoomTurnTimeoutSettings } from "../../RoomTurnTimeoutSettings";
-import { Card, SettingRow, SettingsGroup, SettingsRows } from "../../SettingsPrimitives";
+import { Card, SettingRow, SettingsGroup, SettingsLinkRow, SettingsRows } from "../../SettingsPrimitives";
 import { SkillsSection } from "../../SkillsSection";
 import { TeammateSkillsSettings } from "../../TeammateSkillsSettings";
 import { ThreadConcurrencySettings } from "../../ThreadConcurrencySettings";
@@ -23,6 +23,7 @@ import { useSettingsShell } from "../settings-shell";
 export function BotsPage() {
   const { ctx } = useSettingsShell();
   const config = useStoreSelector((state) => state.config);
+  const dispatch = useStoreDispatch();
   const paused = (config?.pausedBots?.length ?? 0) > 0;
   return <>
     {paused && <AdvancedPagePart anchor="awake"><SettingsGroup block="awake"><SettingsRows><SettingRow title={t("settings.bots.awakeTitle")} subtitle={t("settings.bots.awakeLine")}><PausedBotsButton /></SettingRow></SettingsRows></SettingsGroup></AdvancedPagePart>}
@@ -46,7 +47,7 @@ export function BotsPage() {
         <TeammateSkillsSettings />
       </SettingsRows>
     </SettingsGroup></AdvancedSection>}
-    {skillsLibraryEnabled(config) && <AdvancedPagePart anchor="skills"><div data-settings-block="skills"><SkillsSection /></div></AdvancedPagePart>}
+    {skillsLibraryEnabled(config) && <AdvancedPagePart anchor="skills"><div data-settings-block="skills" className="flex flex-col gap-4"><SettingsRows><SettingsLinkRow title={t("settings.section.skills")} data={{ "data-settings-open-skills": "" }} onClick={() => { dispatch({ type: "toggleAppSettings", open: false }); dispatch({ type: "showSkills" }); }} /></SettingsRows><SkillsSection /></div></AdvancedPagePart>}
     <AdvancedSection anchor="early"><div data-settings-block="early"><ExperimentalFeaturesRow /></div></AdvancedSection>
   </>;
 }

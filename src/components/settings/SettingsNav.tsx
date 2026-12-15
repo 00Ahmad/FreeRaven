@@ -16,11 +16,12 @@ import { accountLine, useAccountSummary, useYou } from "./account-summary";
 import { devicesDot, devicesPlaceKey, useDevicesSignal, type NavDot } from "./devices-signal";
 import { usePhonePlaceState } from "./phone-status";
 import type { SettingsPlace } from "./settings-context";
-import { OWNERS, pageById, type SearchHit, type SettingsContext, type SettingsOwner, type SettingsPage, type SettingsPageId } from "./settings-index";
+import { IDENTITY_PAGES, settingsNavGroups } from "./settings-nav-groups";
+import { pageById, type SearchHit, type SettingsContext, type SettingsOwner, type SettingsPage, type SettingsPageId } from "./settings-index";
 import { useUpdaterState } from "@/lib/updater";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
 import { keySection, type KeyEntry } from "../keys/key-catalog";
-import { HELP_CENTER_URL, desktopAppVersion } from "@/lib/app-links";
+import { HELP_CENTER_URL } from "@/lib/app-links";
 import { preloadSettingsPage } from "./pages/SettingsPageBody";
 
 export const NAV_ITEM = "relative flex h-8 w-full shrink-0 cursor-pointer items-center gap-2 rounded-lg px-[9px] py-[7px] text-left text-[13px] leading-5 text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus";
@@ -70,21 +71,15 @@ export function usePlaceSubLine(place: SettingsPlace): string {
   return place.kind === "server" ? t("settings.place.running") : t("settings.place.alwaysOn");
 }
 
-export function useAppSubLine(desktop: boolean): string {
-  const update = useUpdaterState();
-  if (!desktop) return t("settings.scope.browser");
-  if (update?.status === "downloaded") return t("settings.app.updateReadyLine", { version: desktopAppVersion() });
-  return t("settings.app.upToDateLine", { version: desktopAppVersion() });
-}
-
 export function ownerLabel(owner: SettingsOwner, place: SettingsPlace, desktop: boolean): string {
   if (owner === "place") return place.name;
   if (owner === "account") return t("settings.page.account");
   return desktop ? t("settings.page.app") : t("settings.page.browser");
 }
 
-export function pageLabel(page: SettingsPage, place: SettingsPlace, desktop: boolean): string {
+export function pageLabel(page: SettingsPage, place: SettingsPlace, desktop: boolean, advanced = false): string {
   if (page.id === "overview") return place.name;
+  if (page.id === "app" && advanced) return t("settings.section.general");
   if (page.id === "account" || page.id === "app") return ownerLabel(page.owner, place, desktop);
   return t(page.labelKey);
 }
@@ -120,6 +115,11 @@ function useDevicesDot(place: SettingsPlace, enabled: boolean): Dot | null {
   }
   if (phone.kind === "paired" && phone.connected) return { tone: "success", label: t("settings.nav.phoneConnected") };
   return phone.kind === "attention" ? { tone: "warning", label: t("settings.nav.phoneNeedsYou") } : null;
+}
+
+function useAppDot(desktop: boolean): Dot | null {
+  const update = useUpdaterState();
+  return desktop && update?.status === "downloaded" ? { tone: "success", label: t("sidebar.update.readyShort") } : null;
 }
 
 function PageDot({ dot }: { dot: Dot }) {
@@ -207,16 +207,15 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
   // Until main shares the account with a Cloud's page, its email is the one the place knows you by.
   const account = { ...summary, email: summary.email ?? (summary.plan ? profile?.email ?? null : null) };
   const placeLine = usePlaceSubLine(place);
-  const appLine = useAppSubLine(ctx.desktop);
   const devicesMark = useDevicesDot(place, !ctx.client);
   const listRef = useRef<HTMLDivElement>(null);
   const openSource = ctx.desktop && !window.ogb?.cloudAccount && !window.ogb?.cloudPlan;
-  const lines: Record<SettingsOwner, { badge: ReactNode; name: string; line: string; page: SettingsPageId }> = {
+  const lines: Record<"place" | "account", { badge: ReactNode; name: string; line: string; page: SettingsPageId }> = {
     place: { badge: <PlaceBadge place={place} size={24} />, name: place.name, line: placeLine, page: "overview" },
     account: { badge: <YouAvatar size={24} />, name: t("settings.page.account"), line: accountLine(account, { browser: !ctx.desktop, place: place.name, openSource }), page: "account" },
-    app: { badge: <AppIcon size={24} />, name: ctx.desktop ? t("settings.page.app") : t("settings.page.browser"), line: appLine, page: "app" },
   };
-  const dot = (page: SettingsPageId) => (page === "devices" ? devicesMark : null);
+  const appMark = useAppDot(ctx.desktop);
+  const dot = (page: SettingsPageId) => (page === "devices" ? devicesMark : page === "app" ? appMark : null);
   const searching = query.trim() !== "";
   return (
     <nav aria-label={t("settings.title")} className={cn("flex min-h-0 flex-col", narrow ? "flex-1" : "w-[220px] shrink-0 shadow-[inset_-0.5px_0_0_var(--settings-edge)]")}>
@@ -225,35 +224,40 @@ export function SettingsNav({ ctx, place, pages, current, query, hits, keyHits, 
           onFirst={() => listRef.current?.querySelector<HTMLElement>("button[data-settings-hit], button[data-settings-page]")?.focus()} />
       </div>
       <div ref={listRef} onKeyDown={moveFocus} className={cn("settings-scroll flex min-h-0 flex-1 flex-col overflow-y-auto", narrow ? "px-2 pb-4 pt-1" : "px-3 pb-3 pt-3")}>
-        {searching ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : OWNERS.map((owner, index) => {
-          const group = pages.filter((page) => page.owner === owner && page.id !== lines[owner].page);
-          const identity = lines[owner];
-          return (
-            <div key={owner} role="group" aria-label={identity.name} data-settings-group={owner} className={cn("flex flex-col gap-0.5", index > 0 && "mt-4")}>
-              {owner === "place" && !ctx.client ? (
-                <div className="flex min-w-0 items-center gap-1">
-                  <div className="min-w-0 flex-1">
-                    <IdentityRow page={identity.page} current={current === identity.page} badge={identity.badge} name={identity.name} line={identity.line} narrow={narrow} onOpen={() => onOpen(identity.page)} />
-                  </div>
+        {searching ? <SearchResults ctx={ctx} place={place} hits={hits} keyHits={keyHits} onKey={onKey} query={query} onHit={onHit} /> : <>
+          <div role="group" aria-label={t("settings.title")} data-settings-group="identity" className="flex flex-col gap-0.5">
+            {IDENTITY_PAGES.map((id) => {
+              const identity = lines[id === "account" ? "account" : "place"];
+              const row = <IdentityRow page={identity.page} current={current === identity.page} badge={identity.badge} name={identity.name} line={identity.line} narrow={narrow} onOpen={() => onOpen(identity.page)} />;
+              return id === "overview" && !ctx.client ? (
+                <div key={id} className="flex min-w-0 items-center gap-1">
+                  <div className="min-w-0 flex-1">{row}</div>
                   <PlaceSwitch page={current} />
                 </div>
-              ) : <IdentityRow page={identity.page} current={current === identity.page} badge={identity.badge} name={identity.name} line={identity.line} narrow={narrow} onOpen={() => onOpen(identity.page)} />}
-              <div className="mt-0.5 flex flex-col gap-0.5">
-                {group.map((page) => narrow ? (
-                  <button key={page.id} type="button" data-settings-page={page.id} data-settings-section={page.id} onClick={() => onOpen(page.id)}
+              ) : <div key={id}>{row}</div>;
+            })}
+          </div>
+          {settingsNavGroups(new Set(pages.map((page) => page.id))).map((group) => (
+            <div key={group.id} role="group" aria-label={group.heading ? t(group.heading) : undefined} data-settings-group={group.id} className="mt-4 flex flex-col gap-0.5">
+              {group.heading && <span className="px-2 pb-1 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-tertiary">{t(group.heading)}</span>}
+              {group.pages.map((id) => {
+                const page = pageById(id);
+                const label = pageLabel(page, place, ctx.desktop, ctx.advanced);
+                return narrow ? (
+                  <button key={id} type="button" data-settings-page={id} data-settings-section={id} onClick={() => onOpen(id)}
                     className="flex h-11 w-full cursor-pointer items-center gap-2 rounded-lg px-2 text-left text-[14px] leading-5 text-ink hover:bg-menu-hover">
                     <span className="flex w-6 shrink-0 justify-center">{page.icon && <page.icon size={16} aria-hidden="true" className="text-ink-secondary" />}</span>
-                    <span className="min-w-0 flex-1 truncate">{t(page.labelKey)}</span>
-                    {dot(page.id) && <PageDot dot={dot(page.id)!} />}
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {dot(id) && <PageDot dot={dot(id)!} />}
                     <ChevronRight size={14} aria-hidden="true" className="text-ink-tertiary rtl:-scale-x-100" />
                   </button>
                 ) : (
-                  <PageItem key={page.id} page={page} label={t(page.labelKey)} current={current === page.id} dot={dot(page.id)} onOpen={() => onOpen(page.id)} />
-                ))}
-              </div>
+                  <PageItem key={id} page={page} label={label} current={current === id} dot={dot(id)} onOpen={() => onOpen(id)} />
+                );
+              })}
             </div>
-          );
-        })}
+          ))}
+        </>}
       </div>
       {!SIMPLE_ONLY && <AdvancedModeFooter narrow={narrow} onChange={onAdvanced} />}
     </nav>

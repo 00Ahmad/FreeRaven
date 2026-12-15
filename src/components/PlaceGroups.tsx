@@ -19,6 +19,7 @@ import { PlaceGroupHeader } from "./PlaceGroupHeader";
 import type { BotRowProps } from "./Sidebar";
 import { SidebarSectionHeader } from "./SidebarSectionHeader";
 import { SidebarRailSeparator } from "./SidebarSimpleRail";
+import { openNewBotSheet } from "@/lib/new-bot-sheet";
 
 interface ListedPlace {
   own: OwnPlace;
@@ -98,7 +99,7 @@ function header(list: PlaceList, place: ListedPlace, simple: boolean, dispatch: 
   const makes = own.here || (own.newBot && (own.state === "ready" || (own.kind === "my-cloud" && own.state !== "signed-out" && own.state !== "offline")));
   return <PlaceGroupHeader place={own.key} name={place.name} health={place.health} count={place.count} simple={simple} first={first}
     collapsed={list.collapsed(id)} onToggle={list.toggle && !list.searching ? () => list.toggle!(id) : undefined} onAct={act(place, dispatch)}
-    onNewBot={!makes || list.searching ? undefined : own.here ? () => dispatch({ type: "newBot" }) : own.kind === "my-cloud" ? newBotInOtherPlace : () => makeOn(place, dispatch)} />;
+    onNewBot={!makes || list.searching ? undefined : own.here ? () => openNewBotSheet() : own.kind === "my-cloud" ? newBotInOtherPlace : () => makeOn(place, dispatch)} />;
 }
 
 /** Above this page's own list: the pill, then this computer's header while places have headers. `children`: this

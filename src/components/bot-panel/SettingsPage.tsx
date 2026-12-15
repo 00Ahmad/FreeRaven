@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { AppWindow, Archive, AudioLines, Bell, CircleCheck, ExternalLink, FileText, LockKeyhole, Monitor, Plug, ShieldCheck, Slack, Sparkles, Trash2 } from "lucide-react";
 
 import { cn } from "@/lib/cn";
@@ -42,8 +42,9 @@ import { ModelRows, useShownThread } from "./DetailsTab";
 import { HeavyBotRow } from "./HeavyBotRow";
 import { BotKeeps } from "./Keeps";
 import { PAGES, type SettingPopupId, type SimplePageId } from "./page-registry";
-import { buttonCls, Card, NavRow, PageIntro, RowIcon, rowCls, RowText, Segmented, SettingsGroup, SwitchRow, TrashButton, type SegmentOption } from "./rows";
+import { buttonCls, Card, NavRow, PageHeader, PageIntro, RowIcon, rowCls, RowText, Segmented, SettingsGroup, SwitchRow, TrashButton, type SegmentOption } from "./rows";
 import { PopupSection, SettingPopup } from "./SettingPopup";
+import { LiveCallSettingsFields } from "../LiveCallSettingsFields";
 import { SoulChanges } from "./SoulChanges";
 import { sameFields, useStoreActions, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
@@ -51,9 +52,13 @@ type Derived = ReturnType<typeof useBotSettingsDerived>;
 type BotActions = ReturnType<typeof useBotActions>;
 type PagePopup = Extract<SettingPopupId, SimplePageId>;
 
-export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }: {
+export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup, beforeManage = null, inPlace = false }: {
   bot: Bot;
   derived: Derived;
+  /** a setting opens in the card's place, with a way back, instead of over it */
+  inPlace?: boolean;
+  /** what the card shows between Permissions and the bot's own Manage rows */
+  beforeManage?: ReactNode;
   renderPage?: (page: SimplePageId) => ReactNode;
   popup?: SettingPopupId | null;
   onPopup?: (popup: SettingPopupId | null) => void;
@@ -194,6 +199,11 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
             <PopupSection title={t("call.mode.menu")}>
               <Segmented attr="data-call-mode" label={t("call.mode.menu")} value={callMode} onChange={setCallMode} options={callOptions} />
             </PopupSection>
+            {callMode === "live" && (
+              <PopupSection data-popup-section="call-settings" title={t("call.live.settings")}>
+                <Card><div className="flex flex-col gap-3 p-3 text-[13px] text-ink"><LiveCallSettingsFields bot={bot} /></div></Card>
+              </PopupSection>
+            )}
             <PopupSection title={t("botSettings.replyStyle.title")}>
               <Segmented attr="data-reply-style" label={t("botSettings.replyStyle.title")} value={replyStyle} onChange={(style) => patch({ replyStyle: style })} options={replyOptions} />
             </PopupSection>
@@ -272,6 +282,17 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
     }
   };
   const shown = popup ? popupOf(popup) : null;
+  const closeShown = popup === "instructions" ? finishInstructions : () => open(null);
+
+  if (inPlace && popup && shown) {
+    return (
+      <InPlaceSetting id={popup} back={name} title={shown.title} onClose={closeShown}>
+        {shown.body}
+        {actions.confirm && <ManageConfirm bot={bot} kind={actions.confirm} actions={actions} />}
+        <Layer>{approval.dialogs}</Layer>
+      </InPlaceSetting>
+    );
+  }
 
   return (
     <div data-panel-settings className="flex flex-col gap-3">
@@ -283,6 +304,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
           data-panel-edit="soul"
           icon={FileText}
           title={t("botSettings.simple.instructions")}
+          value={bot.title.trim() || undefined}
           hint={bot.soulDrift ? <span data-panel-soul-drift className="text-warning">{t("botIdentity.soul.externalEdit")}</span> : undefined}
           onClick={() => open("instructions")}
         />
@@ -315,6 +337,7 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
         <AdvancedSettingsRow />
       </SettingsGroup>
 
+      {beforeManage}
       <SettingsGroup label={t("botPanel.group.manage")} anchor="manage">
         <NavRow data-panel-row="connect" icon={Plug} title={t("botPanel.connect.title")} onClick={() => open("connect")} />
         <DefaultBotHideNavRow bot={bot} />
@@ -325,12 +348,31 @@ export function SettingsPage({ bot, derived, renderPage, popup = null, onPopup }
       </SettingsGroup>
 
       {popup && shown && (
-        <SettingPopup data-setting-popup={popup} title={shown.title} onClose={popup === "instructions" ? finishInstructions : () => open(null)}>
+        <SettingPopup data-setting-popup={popup} title={shown.title} onClose={closeShown}>
           {shown.body}
         </SettingPopup>
       )}
       {actions.confirm && <ManageConfirm bot={bot} kind={actions.confirm} actions={actions} />}
       <Layer>{approval.dialogs}</Layer>
+    </div>
+  );
+}
+
+function InPlaceSetting({ id, back, title, onClose, children }: { id: SettingPopupId; back: string; title: string; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { ref.current?.querySelector<HTMLElement>("[data-panel-back]")?.focus(); }, [id]);
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    const inDialog = (event.target as Partial<Element> | null)?.closest?.('[role="dialog"], [role="alertdialog"]');
+    if (inDialog && ref.current && !inDialog.contains(ref.current)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    onClose();
+  };
+  return (
+    <div ref={ref} data-setting-popup={id} data-setting-in-place="" onKeyDown={onKeyDown} className="flex flex-col gap-3 [&_[data-card-spacer]]:hidden">
+      <PageHeader back={back} title={title} onBack={onClose} />
+      {children}
     </div>
   );
 }

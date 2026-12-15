@@ -850,7 +850,7 @@ function Call({ bot }: { bot: Bot }) {
     phase === "listening"
       ? muted
         ? t("call.turns.muted")
-        : pushToTalk
+        : pushToTalk.active
           ? t("call.turns.pushToTalk")
           : t("call.turns.listening")
       : phase === "sending"
@@ -858,7 +858,7 @@ function Call({ bot }: { bot: Bot }) {
         : phase === "speaking"
           ? t("call.turns.speaking")
           : t("chat.activity.working");
-  const prompt = muted ? "" : pushToTalk ? t("call.turns.releaseToSend", { keys: pushToTalkKeys() }) : t("call.turns.saySomething");
+  const prompt = muted ? "" : pushToTalk.active ? t("call.turns.releaseToSend", { keys: pushToTalkKeys() }) : t("call.turns.saySomething");
   const words = phase === "listening" ? heard || prompt : speech.caption ?? "";
 
   return (
@@ -878,6 +878,7 @@ function Call({ bot }: { bot: Bot }) {
       note={note}
       noteFix={noteFix?.note === note ? noteFix.key : null}
       error={speech.error}
+      pushToTalk={pushToTalk}
       onMute={toggleMute}
       onEnd={() => endCall(bot.id)}
       onStopReading={stopReading}

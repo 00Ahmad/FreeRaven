@@ -49,13 +49,7 @@ export function DraftBlockCard({ botId, threadId, message, viewOnly }: { botId: 
             aria-label={block.title || t("chat.draftBlock.title")} disabled={saving} onChange={(event) => setText(event.target.value)}
             className="w-full resize-y rounded-lg bg-inset px-2 py-1.5 text-[14px] leading-relaxed text-ink outline-none" />
         : <p dir="auto" className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words text-[14px] leading-relaxed text-ink">{block.text}</p>}
-      <div className="flex flex-wrap gap-2">
-        {live && changed && (
-          <>
-            <button type="button" disabled={saving || !text.trim()} onClick={() => void save()} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
-            <button type="button" disabled={saving} onClick={() => { setText(block.text); setError(null); }} className={button}>{t("common.cancel")}</button>
-          </>
-        )}
+      <div className="flex flex-wrap justify-end gap-2">
         <button type="button" onClick={copy} className={button}>
           {t(copied === "copied" ? "chat.draftBlock.copied" : copied === "failed" ? "chat.draftBlock.copyFailed" : "chat.draftBlock.copy")}
         </button>
@@ -64,6 +58,12 @@ export function DraftBlockCard({ botId, threadId, message, viewOnly }: { botId: 
             appendComposerDraft(`bot:${botId}:${threadId}`, text);
             returnFocusToComposer();
           }}>{t("chat.draftBlock.useInMessage")}</button>
+        )}
+        {live && changed && (
+          <>
+            <button type="button" disabled={saving} onClick={() => { setText(block.text); setError(null); }} className={button}>{t("common.cancel")}</button>
+            <button type="button" disabled={saving || !text.trim()} onClick={() => void save()} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
+          </>
         )}
       </div>
       {error && <p role="alert" dir="auto" className="text-[13px] text-danger">{error}</p>}

@@ -606,6 +606,7 @@ export function ModelPicker({
     title: `${summary}${followLine}${attentionLine}${busyLine}`,
   };
 
+  const foldsInHeader = !contained && !quiet && Boolean(active);
   const trigger = advanced ? (
     <button
       {...triggerProps}
@@ -614,16 +615,16 @@ export function ModelPicker({
         contained || quiet
           ? "hover:bg-ink/[0.06] aria-expanded:bg-ink/[0.08] disabled:opacity-50 disabled:hover:bg-transparent"
           : cn(ELEVATED_FLOAT, ELEVATED_HOVER, "disabled:text-ink-tertiary disabled:hover:bg-composer"),
-        !contained && active && !showActiveAccount && cn(COMPACT_SQUARE, USAGE_WARN_WIDENS),
+        foldsInHeader && !showActiveAccount && cn(COMPACT_SQUARE, USAGE_WARN_WIDENS),
       )}
     >
       {active && (contained
         ? <InstanceProviderMark instance={active} size={14} subtle />
         : <span className="flex shrink-0 group-disabled:opacity-50"><InstanceProviderMark instance={active} size={14} subtle /></span>)}
-      {!contained && active && showActiveAccount && (
+      {foldsInHeader && active && showActiveAccount && (
         <span data-model-account-compact className="hidden max-w-20 truncate @max-4xl/chathead:inline">{engineDisplayName(active)}</span>
       )}
-      <span className={cn("flex min-w-0 items-center gap-1", !contained && active && "@max-4xl/chathead:hidden")}>
+      <span className={cn("flex min-w-0 items-center gap-1", foldsInHeader && "@max-4xl/chathead:hidden")}>
         <span className="max-w-[160px] truncate">
           {active && showActiveAccount && (
             <span data-model-account className="text-ink-secondary">{engineDisplayName(active)} · </span>
@@ -641,13 +642,13 @@ export function ModelPicker({
           </span>
         )}
       </span>
-      <UsageBars engine={selection.instanceId} compact={!contained} />
+      <UsageBars engine={selection.instanceId} compact={foldsInHeader} />
       <ChevronDown
         size={12}
         className={cn(
           "text-ink-tertiary transition-transform",
           open && "rotate-180",
-          !contained && active && "@max-4xl/chathead:hidden",
+          foldsInHeader && "@max-4xl/chathead:hidden",
         )}
       />
     </button>

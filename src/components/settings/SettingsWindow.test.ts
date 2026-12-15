@@ -55,13 +55,13 @@ const render = (section: AppSettingsSection = fixture.section) => { fixture.sect
 const navPages = (html: string) => [...html.matchAll(/data-settings-page="([a-z]+)"/g)].map((match) => match[1]);
 
 describe("the Settings window", () => {
-  it("opens with the place, Your account and This app, each headed by an identity row", () => {
+  it("opens with Your account and the place, each headed by an identity row, then one grouped list of pages", () => {
     fixture.advanced = true;
     const html = render();
-    expect(navPages(html)).toEqual(["overview", "devices", "ai", "bots", "desktops", "vault", "usage", "transfer", "data", "features", "account", "app", "general", "appearance", "privacy"]);
+    expect(navPages(html)).toEqual(["account", "overview", "app", "appearance", "privacy", "ai", "bots", "devices", "desktops", "vault", "usage", "transfer", "data", "features"]);
     expect(html).toContain("This computer");
     expect(html).toContain("Your account");
-    expect(html).toContain("This app");
+    expect(appRowLabel(html), "This app is listed as General in Advanced").toBe("General");
     expect(html).toContain('aria-current="page"');
   });
 
@@ -80,7 +80,8 @@ describe("the Settings window", () => {
     expect(render("appearance")).toContain("FreeRaven on this device");
   });
 
-  const SIMPLE_NAV = ["overview", "devices", "ai", "vault", "usage", "transfer", "features", "account", "plan", "app", "appearance", "privacy"];
+  const SIMPLE_NAV = ["account", "overview", "app", "appearance", "privacy", "ai", "devices", "vault", "plan", "usage", "transfer", "features"];
+  const appRowLabel = (html: string) => /data-settings-page="app"[^>]*>(?:(?!<\/button>)[\s\S])*?title="([^"]+)"/.exec(html)?.[1];
   const SIMPLE_PEOPLE: Array<[string, () => void]> = [
     ["a person with only this computer", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} } }))],
     ["This computer's rail, with My Cloud", () => vi.stubGlobal("window", desktopHere({ cloudAccount: { state: () => new Promise(() => {}), onState: () => () => {} }, workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) } }))],
@@ -90,10 +91,15 @@ describe("the Settings window", () => {
   it.each(SIMPLE_PEOPLE)("shows Simple's eleven entries for %s", (_who, set) => {
     set();
     fixture.advanced = false;
-    expect(navPages(render("overview"))).toEqual(SIMPLE_NAV);
+    const simple = render("overview");
+    expect(navPages(simple)).toEqual(SIMPLE_NAV);
+    expect(["This app", "This browser"]).toContain(appRowLabel(simple));
     fixture.advanced = true;
-    const advanced = navPages(render("overview"));
-    for (const page of ["bots", "desktops", "data", "general"]) expect(advanced).toContain(page);
+    const advancedHtml = render("overview");
+    const advanced = navPages(advancedHtml);
+    for (const page of ["bots", "desktops", "data"]) expect(advanced).toContain(page);
+    expect(advanced).not.toContain("general");
+    expect(appRowLabel(advancedHtml), "Advanced's General is the app row").toBe("General");
   });
 
   it("keeps the rows a Simple person needs: language and notifications on This app", () => {
@@ -101,8 +107,14 @@ describe("the Settings window", () => {
     const app = render("app");
     expect(app).toContain('data-settings-block="typing"');
     expect(app).toContain("Updates, language, notifications and help.");
+    const typingGroup = (html: string) => html.slice(html.indexOf('data-settings-block="typing"')).split(/data-settings-block="(?!typing")/)[0];
+    expect(typingGroup(app)).toContain("Language and notifications");
+    expect(app).not.toContain('data-settings-block="notifications"');
     fixture.advanced = true;
-    expect(render("app")).not.toContain('data-settings-block="typing"');
+    const advanced = render("app");
+    expect(typingGroup(advanced), "Advanced's page holds General's fuller rows instead").not.toContain("Language and notifications");
+    expect(typingGroup(advanced)).toContain("Language and typing");
+    expect(advanced).toContain('data-settings-block="notifications"');
   });
 
   it("lands a link to a page Simple doesn't list there, marked as an Advanced setting, and stays in Simple", () => {
@@ -217,20 +229,30 @@ describe("the Settings window", () => {
     const cloudPage = (home: boolean) => vi.stubGlobal("window", { ogb: { platform: "darwin", workspaces: { state: () => new Promise(() => {}), places: () => new Promise(() => {}) },
       rail: { openComputer: () => Promise.resolve() },
       ...(home ? { home: {}, openAtLogin: { state: () => new Promise(() => {}), set: () => new Promise(() => {}) }, exportDiagnostics: () => Promise.resolve() } : {}) } });
+    const generalRows = () => {
+      const html = render("general");
+      const [start, end] = [html.indexOf('data-settings-block="typing"'), html.indexOf('data-settings-block="your-computers"')];
+      expect(start).toBeGreaterThan(-1);
+      expect(end).toBeGreaterThan(start);
+      return html.slice(start, end);
+    };
     cloudPage(false);
-    expect(render("general")).toContain('data-settings-inert=""');
+    expect(generalRows()).toContain('data-settings-inert=""');
     expect(render("app")).toMatch(/Logs and diagnostics[\s\S]*data-settings-reason/);
     cloudPage(true);
-    expect(render("general")).not.toContain('data-settings-inert=""');
+    expect(generalRows()).toContain('data-settings-block="startup"');
+    expect(generalRows()).not.toContain('data-settings-inert=""');
     expect(render("account")).not.toContain("On This computer");
   });
 
-  it("in a browser: This browser, saved in this browser, with no startup or window rows", () => {
+  it("in a browser: This browser (General in Advanced), saved in this browser, with no startup or window rows", () => {
     vi.stubGlobal("window", {});
-    fixture.advanced = true;
     fixture.config = { cloudHome: true };
+    fixture.advanced = false;
+    expect(render("app")).toMatch(/<h2[^>]*>This browser<\/h2>/);
+    fixture.advanced = true;
     const general = render("general");
-    expect(general).toContain("This browser");
+    expect(general).toMatch(/<h2[^>]*>General<\/h2>/);
     expect(general).toContain("Saved in this browser");
     expect(general).not.toContain("Open at login");
     expect(render("appearance")).not.toContain("Window frame");
@@ -292,7 +314,7 @@ describe("Settings → Features", () => {
     fixture.config = { features: { skillBurger: true, threadTabs: false, roomFeed: true } };
     const html = render("features");
     expect(navPages(html)).toContain("features");
-    expect(html).toContain("Skill Burger");
+    expect(html).toContain("Skill maker");
     expect(html).toContain("Save a bot&#x27;s run as steps you can run again");
     expect(html).not.toContain("Saved in");
     expect(featureSwitches()).toEqual({ skillBurger: true, threadTabs: false });

@@ -10,6 +10,7 @@ import { answerSignIn, signInHostIsHere } from "@/lib/sign-in";
 import type { Bot, Message } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { ASK_DARK_PRIMARY, ASK_QUIET_BUTTON, ASK_SECONDARY_BUTTON, AskCard, AskError, returnFocusToComposer } from "./AskCard";
+import { AskMoreMenu } from "./AskMoreMenu";
 import { ELEVATED_CARD } from "./elevated";
 import { CookieImportDialog } from "./browser/cookie-import";
 import { HandoffPreview } from "./HandoffPreview";
@@ -110,9 +111,7 @@ export function HandoffCard({ botId, botName, color: _color, threadId, message, 
             label={t("handoff.previewLabel", { name: botName, place: placeLabel })} />
         ) : undefined}
         footer={<>
-          {!noting && (
-            <button type="button" onClick={() => setNoting(true)} className={cn(ASK_QUIET_BUTTON, "me-auto -ms-2")}>{t("handoff.addNote")}</button>
-          )}
+          {pending === null && <AskMoreMenu items={noting ? [] : [{ key: "note", label: t("handoff.addNote"), onSelect: () => setNoting(true) }]} />}
           <button type="button" onClick={() => void answer("cancel")} disabled={pending !== null} aria-busy={pending === "cancel" || undefined}
             title={t("handoff.skipHint", { name: botName })} className={ASK_SECONDARY_BUTTON}>
             {pending === "cancel" && <Loader2 size={14} className="motion-safe:animate-spin" />}

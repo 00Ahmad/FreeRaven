@@ -6,6 +6,7 @@ import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-se
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { setNotificationTrayPinned } from "@/lib/notification-preferences";
+import { closeInbox, openInbox, useInboxPanel, useInboxReady } from "@/state/inbox";
 import { useShowThreads } from "@/lib/thread-preferences";
 import type { LocaleKey } from "@/locales";
 import { BotAvatar, type BotAvatarProps } from "./Avatar";
@@ -72,20 +73,19 @@ export function filterNotifications<T extends { botId: string }>(entries: T[], b
 /** `bar` is the top bar's button class, which also selects the top-bar layout. */
 export function NotificationBell({ bar }: { bar?: string }) {
   const state = useStoreSelector((s) => ({
-    notificationsOpen: s.notificationsOpen,
     unread: s.notifications.reduce((count, n) => count + (n.read ? 0 : 1), 0),
   }), sameFields);
-  const dispatch = useStoreDispatch();
+  const { shown, toggle } = useNotificationsPlace();
   const unread = state.unread;
   return (
     <button
       type="button"
       data-notification-bell
-      onClick={() => dispatch({ type: "toggleNotifications" })}
+      onClick={toggle}
       aria-label={unread > 0 ? t("notifications.railUnread", { count: unread }) : t("notifications.title")}
       title={t("notifications.title")}
-      aria-pressed={state.notificationsOpen}
-      className={cn("relative", bar ?? "flex size-8 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink", bar && state.notificationsOpen && "text-accent hover:text-accent")}
+      aria-pressed={shown}
+      className={cn("relative", bar ?? "flex size-8 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink", bar && shown && "text-accent hover:text-accent")}
     >
       <Bell size={bar ? 15 : 17} aria-hidden="true" />
       {unread > 0 && (
@@ -97,10 +97,20 @@ export function NotificationBell({ bar }: { bar?: string }) {
   );
 }
 
+function useNotificationsPlace() {
+  const dispatch = useStoreDispatch();
+  const pinned = useStoreSelector((s) => s.notificationsPinned);
+  const trayOpen = useStoreSelector((s) => s.notificationsOpen);
+  const inbox = useInboxPanel();
+  const inboxReady = useInboxReady();
+  if (pinned || !inboxReady || trayOpen) return { shown: trayOpen, toggle: () => dispatch({ type: "toggleNotifications" }) };
+  const shown = inbox.open && inbox.section === "notifications";
+  return { shown, toggle: () => (shown ? closeInbox() : openInbox({ section: "notifications" })) };
+}
+
 /** The bell on the window's right edge, for windows without the top bar (a browser, or the frame turned off). */
 export function NotificationRail() {
-  const notificationsOpen = useStoreSelector((s) => s.notificationsOpen);
-  if (notificationsOpen) return null;
+  if (useNotificationsPlace().shown) return null;
   return (
     <aside aria-label={t("notifications.title")} className="absolute right-0 top-1/2 z-20 -translate-y-1/2 rounded-l-lg border border-r-0 border-hairline/40 bg-panel p-1 shadow-sm">
       <NotificationBell />
@@ -124,7 +134,8 @@ export async function postNotificationRead(path: string, dispatch: (action: Acti
   }
 }
 
-export function NotificationsPanel() {
+/** The notifications themselves, with their actions: inside the Inbox, or in the tray beside the chat. */
+export function NotificationsList({ inInbox = false }: { inInbox?: boolean }) {
   const state = useStoreSelector((s) => ({
     notifications: s.notifications,
     notificationsPinned: s.notificationsPinned,
@@ -169,13 +180,18 @@ export function NotificationsPanel() {
       void postNotificationRead(`/api/notifications/${entry.id}/read`, dispatch);
     }
     openThread(dispatch, { botId: entry.botId, threadId: entry.threadId }, store.state(), showThreads);
-    if (!state.notificationsPinned) dispatch({ type: "toggleNotifications", open: false });
+    if (state.notificationsPinned) return;
+    if (inInbox) closeInbox();
+    else dispatch({ type: "toggleNotifications", open: false });
   };
 
   const togglePinned = () => {
     const pinned = !state.notificationsPinned;
     dispatch({ type: "toggleNotificationsPinned", pinned });
     setNotificationTrayPinned(pinned);
+    if (!inInbox) return;
+    dispatch({ type: "toggleNotifications", open: true });
+    closeInbox();
   };
 
   const markAllRead = () => {
@@ -200,10 +216,7 @@ export function NotificationsPanel() {
   };
 
   return (
-    <aside
-      aria-label={t("notifications.title")}
-      className="animate-panel-in flex h-full w-[300px] max-w-full shrink-0 flex-col border-l border-hairline/40 bg-panel max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30"
-    >
+    <>
       <div className="flex items-center gap-1.5 border-b border-hairline/40 px-3.5 py-2.5">
         <span className="flex-1 text-[13px] font-medium text-ink">
           {t("notifications.title")}
@@ -234,7 +247,7 @@ export function NotificationsPanel() {
         >
           <Pin size={14} />
         </button>
-        <button
+        {!inInbox && <button
           type="button"
           onClick={() => dispatch({ type: "toggleNotifications", open: false })}
           aria-label={t("notifications.close")}
@@ -242,7 +255,7 @@ export function NotificationsPanel() {
           className="flex size-[26px] shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-raised hover:text-ink"
         >
           <X size={14} />
-        </button>
+        </button>}
       </div>
       <div className="border-b border-hairline/40 px-3.5 py-2">
         <Select size="sm" className="w-full"
@@ -268,6 +281,17 @@ export function NotificationsPanel() {
         {t("notifications.retention")}
       </div>
       <UndoToast toast={toast} onDone={() => setToast(null)} />
+    </>
+  );
+}
+
+export function NotificationsPanel() {
+  return (
+    <aside
+      aria-label={t("notifications.title")}
+      className="animate-panel-in flex h-full w-[300px] max-w-full shrink-0 flex-col border-l border-hairline/40 bg-panel max-md:absolute max-md:inset-y-0 max-md:right-0 max-md:z-30"
+    >
+      <NotificationsList />
     </aside>
   );
 }

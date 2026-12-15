@@ -1,4 +1,4 @@
-import { ClipboardPaste, Copy, CopyPlus, FilePlus2, FolderOpen, FolderPlus, Link2, Pencil, Scissors, Trash2, Upload } from "lucide-react";
+import { ClipboardPaste, Copy, CopyPlus, FilePlus2, FolderOpen, FolderPlus, Link2, Pencil, Scissors, SquareSlash, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 
@@ -20,6 +20,7 @@ export function FinderContextMenu({
   canReveal,
   onClose,
   onNewSkill,
+  onWriteCommand,
   onPasteLink,
   onImportFolder,
   onImportFiles,
@@ -40,6 +41,7 @@ export function FinderContextMenu({
   canReveal: boolean;
   onClose: () => void;
   onNewSkill: () => void;
+  onWriteCommand?: () => void;
   onPasteLink: () => void;
   onImportFolder?: () => void;
   onImportFiles: () => void;
@@ -103,6 +105,7 @@ export function FinderContextMenu({
       {menu.kind === "empty" && (
         <>
           {row(t("skillsFinder.action.newSkill"), <FilePlus2 size={14} aria-hidden="true" />, onNewSkill, { shortcut: "⌘N" })}
+          {onWriteCommand && row(t("skills.write.title"), <SquareSlash size={14} aria-hidden="true" />, onWriteCommand)}
           {canPaste && row(t("skillsFinder.action.paste"), <ClipboardPaste size={14} aria-hidden="true" />, () => onPasteHere(), { shortcut: "⌘V" })}
           <div className={MENU_SEPARATOR} />
           {row(t("skillsFinder.action.pasteLink"), <Link2 size={14} aria-hidden="true" />, onPasteLink)}

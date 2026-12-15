@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type ToolsOverlay = "library" | "vscode" | "keychain" | "builder";
+export type ToolsOverlay = "library" | "vscode" | "keychain" | "builder" | "botLibrary";
 
 let current: ToolsOverlay | null = null;
 const listeners = new Set<() => void>();

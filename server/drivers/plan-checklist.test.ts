@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { planChanges, planChecklist, todoChecklist } from "./plan-checklist.ts";
+import { checklistSteps, planChanges, planChecklist, todoChecklist } from "./plan-checklist.ts";
 
 describe("an engine's own plan as a checklist", () => {
   it("marks each entry done, in hand or still to do, in every engine's status words", () => {
@@ -31,5 +31,25 @@ describe("an engine's own plan as a checklist", () => {
     expect(changed(first)).toBeNull();
     expect(changed([])).toBeNull();
     expect(changed([{ step: "Read", status: "completed" }])).toBe("- [x] Read");
+  });
+
+  it("reads a checklist back into the steps it was written from", () => {
+    const written = planChecklist([
+      { content: "Read the brief", status: "completed" },
+      { content: "Write the tests", status: "in_progress" },
+      { content: "Ship it", status: "pending" },
+    ])!;
+    expect(checklistSteps(written)).toEqual([
+      { text: "Read the brief", state: "done" },
+      { text: "Write the tests", state: "doing" },
+      { text: "Ship it", state: "todo" },
+    ]);
+    expect(checklistSteps("- [x] One\r\n\r\n- [ ] Two")).toEqual([{ text: "One", state: "done" }, { text: "Two", state: "todo" }]);
+  });
+
+  it("reads nothing from text that is not wholly a checklist", () => {
+    expect(checklistSteps("")).toBeNull();
+    expect(checklistSteps("- [x] One\nAnd a remark")).toBeNull();
+    expect(checklistSteps('{"todos":[]}')).toBeNull();
   });
 });

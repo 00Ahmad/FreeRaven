@@ -82,7 +82,7 @@ export function SettingsWindow() {
   useEffect(markOpened, []);
 
   const hits = useMemo(() => searchSettings(query, ctx, (entry) => hitLabel({ entry, elsewhere: false, score: 0 }, place, ctx.desktop),
-    (candidate) => pageLabel(candidate, place, ctx.desktop)), [query, ctx, place]);
+    (candidate) => pageLabel(candidate, place, ctx.desktop, ctx.advanced)), [query, ctx, place]);
 
   const keyHits = useMemo(() => (ctx.client || !query.trim() ? [] : KEY_CATALOG.filter((entry) => !keyHidden(entry.id, config) && keyMatches(entry, query.trim().toLowerCase(), config)).slice(0, 8)), [ctx.client, query, config]);
   const openKey = (entry: KeyEntry) => { setQuery(""); setNarrowPage(true); dispatch(entry.uses ? openKeySettings(entry.uses, entry.id) : openKeySettings(entry.id)); };
@@ -147,12 +147,12 @@ export function SettingsWindow() {
   }, [dispatch, isTop]);
 
   const shell: SettingsShell = { ctx, place, page: target.page, anchor, go, narrow, setSub, setHeaderAction };
-  const missing = target.missing ? pageLabel(pageById(target.missing), place, ctx.desktop) : undefined;
+  const missing = target.missing ? pageLabel(pageById(target.missing), place, ctx.desktop, ctx.advanced) : undefined;
   const showList = narrow && !narrowPage;
   // Narrow header: the back label and the centred page title share 48 px of height; when the pair can't fit (half the
   // width each side of the centre), the back button says only "Back", and keeps only its chevron when even that can't.
   const backFull = sub ? sub.back : t("settings.title");
-  const headTitle = sub ? sub.short ?? sub.title : pageLabel(page, place, ctx.desktop);
+  const headTitle = sub ? sub.short ?? sub.title : pageLabel(page, place, ctx.desktop, ctx.advanced);
   const backFits = (label: string) => typeof window === "undefined" || window.innerWidth / 2 - 16 - (30 + label.length * 7) >= (headTitle.length * 9) / 2;
   const backLabel = !narrow || backFits(backFull) ? backFull : backFits(t("rail.back")) ? t("rail.back") : null;
   const closeButton = (

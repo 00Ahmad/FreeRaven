@@ -288,7 +288,7 @@ describe("switch on: one list", () => {
       return { top: index * 50, bottom: index * 50 + 50, height: 50, left: 0, right: 200, width: 200, x: 0, y: index * 50, toJSON: () => ({}) } as DOMRect;
     });
     await render(own);
-    expect(q('[data-section="Finance"] [aria-haspopup="menu"]')).not.toBeNull();
+    expect(q('[data-section="Finance"] [aria-haspopup="dialog"]')).not.toBeNull();
     dragBelow("cloud:tech", "finn");
     expect(page.arrange).toHaveBeenCalled();
     const kept = page.arrange.mock.calls.at(-1)![0];
@@ -427,8 +427,9 @@ describe("switch on: one list", () => {
     });
     page.arrange.mockImplementation(async () => []);
     await render([...OWN, bot("finn", { section: "Finance" })]);
-    await act(async () => q('[data-section="My Cloud"] [aria-haspopup="menu"]')!.click());
-    const rename = [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")].find((item) => item.textContent === "Rename department")!;
+    await act(async () => q('[data-section="My Cloud"] [aria-haspopup="dialog"]')!.click());
+    const rename = document.body.querySelector<HTMLElement>('[data-department-info="My Cloud"] [data-team-rename]')!;
+    expect(rename.textContent).toBe("Rename department");
     await act(async () => rename.click());
     const field = q("[data-section-name-field]") as HTMLInputElement;
     await act(async () => {
@@ -455,10 +456,12 @@ describe("switch on: one list", () => {
     window.ogb = { placesTogether: page } as never;
     await render([...OWN, bot("finn", { section: "Finance" })]);
     const menuOf = async (name: string) => {
-      await act(async () => q(`[data-section="${name}"] [aria-haspopup="menu"]`)!.click());
-      const items = [...document.body.querySelectorAll<HTMLElement>("[role=menuitem]")];
+      await act(async () => q(`[data-section="${name}"] [aria-haspopup="dialog"]`)!.click());
+      const card = document.body.querySelector<HTMLElement>(`[data-department-info="${name}"]`)!;
+      const items = [...card.querySelectorAll<HTMLElement>("button")];
       const said = { share: items.some((item) => item.textContent === "Save as template…"), read: items.some((item) => item.hasAttribute("data-team-mark-read") || item.hasAttribute("data-team-pause")), rename: items.some((item) => item.textContent === "Rename department") };
-      await act(async () => { document.body.querySelector("[role=menu]")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+      await act(async () => card.querySelector<HTMLElement>('[aria-label="Close"]')!.click());
+      expect(document.body.querySelector("[data-department-info]")).toBeNull();
       return said;
     };
     expect((await menuOf("Finance")).share).toBe(true);

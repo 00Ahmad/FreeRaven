@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Hand, Loader2, Maximize2, Minimize2 } from "lucide-react";
+import { Loader2, Maximize2 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useModalDialog } from "@/hooks/use-modal-dialog";
 import { useCaptionChrome, useDesktopCapabilities } from "./DesktopCapabilities";
+import { ControlButton, ExitFullScreenButton, ScreenToolbar } from "./screen-viewer/ScreenToolbar";
 
 /**
  * Full screen under the bot's screen. Without control it only watches: the bot keeps working and the picture fills
@@ -89,7 +90,6 @@ function WatchFullScreen({ frame, name, takeDisabled, error, onClose, onTakeCont
     if (takeDisabled && (active === takeRef.current || active === document.body)) dialogRef.current?.focus();
   }, [takeDisabled]);
 
-  const iconButton = "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50";
   const label = t("computer.screenOf", { name });
   return (
     <div ref={dialogRef} tabIndex={-1} data-watch-full-screen role="dialog" aria-modal="true" aria-label={label} className="fixed inset-0 z-[65] flex flex-col bg-app outline-none">
@@ -98,22 +98,10 @@ function WatchFullScreen({ frame, name, takeDisabled, error, onClose, onTakeCont
         <span className="pointer-events-none rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
           {t("computer.watchingBotWorks")}
         </span>
-        <button ref={exitRef} type="button" style={noDragStyle} onClick={onClose} aria-label={t("desktopViewer.exitFullscreen")} className={cn(iconButton, "ml-auto bg-control text-ink hover:bg-raised-hover")}>
-          <Minimize2 size={14} aria-hidden="true" />
-          <span className="max-sm:hidden">{t("desktopViewer.exitFullscreen")}</span>
-        </button>
-        <button
-          ref={takeRef}
-          type="button"
-          style={noDragStyle}
-          onClick={() => { setTried(true); onTakeControl(); }}
-          disabled={takeDisabled}
-          className={cn(iconButton, "bg-accent font-medium text-accent-ink hover:brightness-110")}
-          title={t("computer.takeControlTitle")}
-        >
-          <Hand size={14} aria-hidden="true" />
-          {t("computer.takeControl")}
-        </button>
+        <ScreenToolbar className="ml-auto" style={noDragStyle}
+          control={<ControlButton ref={takeRef} label={t("computer.takeControl")} title={t("computer.takeControlTitle")} disabled={takeDisabled}
+            onClick={() => { setTried(true); onTakeControl(); }} />}
+          fullScreen={<ExitFullScreenButton ref={exitRef} label={t("desktopViewer.exitFullscreen")} onClick={onClose} />} />
       </header>
       {tried && error && (
         <div role="alert" className="shrink-0 border-b border-danger/30 bg-danger/10 px-3 py-2 text-[12px] text-danger">{error}</div>

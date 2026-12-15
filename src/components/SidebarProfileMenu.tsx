@@ -29,6 +29,7 @@ import {
   UserRound,
   UsersRound,
   Zap,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { accountMenuItems, AccountsSheet, useAccounts } from "./AccountMenu";
@@ -37,13 +38,16 @@ import { usePhonePlaceState, type PhonePlaceState } from "./settings/phone-statu
 import { useSettingsPlace } from "./settings/settings-place";
 import { AccountMoveStatus, useAccountMove, type AccountMoveKind } from "./AccountMove";
 import { InitialsAvatar } from "./Avatar";
-import { AboutDialog, SignOutConfirm } from "./lazy-views";
+import { AboutDialog } from "./lazy-views";
+import { SignOutDialog } from "./sign-out/SignOutDialog";
+import { signOutChoice } from "@/lib/sign-out-choice";
 import { CloudTile } from "./cloud-buy/parts";
 import { usageBridge } from "./CloudUsageMeter";
 import { useCloudPlanSnapshot } from "./CloudTrialNotice";
 import type { WorkspacePlace } from "./DesktopWorkspaceSwitcher";
 import { railShown, usePlaces } from "@/lib/places";
-import { useAdvancedMode } from "@/lib/interface-mode";
+import { setAdvancedMode, useAdvancedMode } from "@/lib/interface-mode";
+import { SIMPLE_ONLY } from "@/lib/simple-only";
 import { useAutomationsNeedYou } from "./SidebarFooterNav";
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
@@ -465,6 +469,8 @@ export function profileMenuItems({
   switchPlace = null,
   accounts = [],
   simple,
+  archived = null,
+  mode = null,
   onSettings,
   onShortcuts,
   onAbout,
@@ -492,6 +498,10 @@ export function profileMenuItems({
   /** who is signed in on this device, and Sign out: the last rows */
   accounts?: SidebarMenuItem[];
   simple?: { tools: SidebarMenuItem[] };
+  /** Advanced mode's Archived bots, after Settings; Simple's are among its own places */
+  archived?: SidebarMenuItem | null;
+  /** the Advanced mode switch, the same one as at the foot of Settings */
+  mode?: SidebarMenuItem | null;
   onSettings: () => void;
   onShortcuts: () => void;
   onAbout: () => void;
@@ -532,8 +542,8 @@ export function profileMenuItems({
       : accounts.filter((item) => item.key === "accounts-sign-out"))];
   // Plan & billing follows Settings (Simple's own places sit between them); both modes end with Help, then Sign out.
   const groups = simple
-    ? [move, present(raised), present(account, inviting), present(phone, connectPhone, settings), simple.tools, present(plan, switchPlace), present(news, support), out]
-    : [move, present(raised), present(account, inviting), present(phone, connectPhone, settings, plan), present(switchPlace, news, support), out];
+    ? [move, present(raised), present(account, inviting), present(phone, connectPhone, settings, mode), simple.tools, present(plan, switchPlace), present(news, support), out]
+    : [move, present(raised), present(account, inviting), present(phone, connectPhone, settings, mode, plan, archived), present(switchPlace, news, support), out];
   return groups.filter((group) => group.length > 0)
     .flatMap((group, at) => group.map((item, index) => (at > 0 && index === 0 ? { ...item, separatorBefore: true } : item)));
 }
@@ -634,8 +644,8 @@ export function railFootBeside(besideRail: boolean, circle: boolean): boolean {
 }
 
 /** `circle` is the phone's round avatar button at the top of the bot list. */
-export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = false, simple: account }: {
-  iconOnly?: boolean; rail?: boolean; circle?: boolean; simple?: SimpleAccount;
+export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = false, simple: account, archived: archivedBots }: {
+  iconOnly?: boolean; rail?: boolean; circle?: boolean; simple?: SimpleAccount; archived?: ArchivedBots;
 } = {}) {
   const { cloudHome, configProfile, teamName, activeView } = useStoreSelector((state) => ({ cloudHome: state.config?.cloudHome === true, configProfile: state.config?.profile, teamName: state.config?.team?.name ?? null, activeView: state.activeView }), sameFields);
   const hasTeam = teamName !== null;
@@ -670,6 +680,8 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
   const news = useAnnouncements();
   const openSource = desktop && !window.ogb?.cloudAccount && !window.ogb?.cloudPlan;
   const createTeam = createTeamAction({ team: hasTeam, account: news.account, canAddCloud: news.cloudBridge, branded: news.branded, organization: news.organization, promotions, remote });
+  const signOutWay = signOutChoice({ accountsActive: Boolean(accounts.view?.active), desktop, remote, browserSession: session?.kind === "session",
+    cloudAccount: Boolean(window.ogb?.cloudAccount), signedIn: summary.signedIn === true, here, canOpenComputer: Boolean(openComputer) });
 
   const items = profileMenuItems({
     phone: remote ? null : phoneDevicesItem(phoneState, place.name, () => openSettings("phone")),
@@ -711,15 +723,15 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         archived: account?.archived,
       }),
     } } : {}),
+    archived: !account && archivedBots?.count ? { key: "archived", label: t("sidebar.archived.title"), icon: <Archive size={16} />, value: String(archivedBots.count), onSelect: archivedBots.open } : null,
+    mode: SIMPLE_ONLY ? null : { key: "advanced-mode", label: t("settings.advancedMode.title"), title: t("settings.advancedMode.tooltip"),
+      icon: <SlidersHorizontal size={16} />, switchedOn: advancedMode, onSelect: () => setAdvancedMode(!advancedMode) },
     onSettings: () => openSettings("overview"),
     ...help.actions,
     announcements: { unread: news.unread, active: activeView === "announcements", onSelect: () => dispatch({ type: "showAnnouncements" }) },
     // Every Sign out asks first: "Sign out of FreeRaven?" and what keeps running.
-    signOut: accounts.view?.active ? null
-      : !desktop && session?.kind === "session" ? () => setSigningOut("browser")
-      : desktop && !remote && window.ogb?.cloudAccount && summary.signedIn ? () => setSigningOut("desktop")
-      : null,
-    signOutElsewhere: desktop && !remote && !here && !window.ogb?.cloudAccount && summary.signedIn && openComputer
+    signOut: signOutWay === "desktop" || signOutWay === "browser" ? () => setSigningOut(signOutWay) : null,
+    signOutElsewhere: signOutWay === "elsewhere" && openComputer
       ? { place: t("rail.thisComputer"), open: () => void openComputer("account").catch(() => {}) } : null,
     sidebarShortcuts,
   });
@@ -782,6 +794,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate text-[14px] font-medium leading-5 text-ink">{name}</span>
               <AccountMoveStatus kind={move.kind} place={move.place} />
+              {!move.kind && plan?.percent != null && plan.line && <span data-account-usage="" className="truncate text-[12px] leading-4 text-ink-tertiary">{plan.line}</span>}
             </span>
             {noteworthy && (
               <span
@@ -799,11 +812,7 @@ export function SidebarProfileMenu({ iconOnly = false, rail = false, circle = fa
         )}
       />
       {help.dialog}
-      {signingOut && <SignOutConfirm browser={signingOut === "browser"} here={signingOut === "browser" ? place.name : t("rail.thisComputer")}
-        cloud={signingOut === "desktop" && summary.plan ? t("cloudSetup.myCloud") : null} onClose={() => setSigningOut(null)}
-        onConfirm={() => signingOut === "browser"
-          ? api("/api/auth/logout", { method: "POST" }).finally(() => location.reload())
-          : window.ogb?.cloudAccount?.signOut()} />}
+      {signingOut && <SignOutDialog choice={signingOut} onClose={() => setSigningOut(null)} />}
       {accounts.sheet && <AccountsSheet adding={accounts.sheet.email} note={accounts.sheet.note} onClose={accounts.closeSheet} />}
     </>
   );

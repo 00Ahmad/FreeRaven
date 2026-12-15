@@ -12,6 +12,8 @@ import { chatLimitMoment, diskMoment, futureMarksPatch, rememberUpgradeCardHere,
 import { readUsageCardDismissed, upgradePath, usageCardView, type CloudOfferPlan } from "@/lib/usage-meter";
 import { api, type Bot, type Message } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { useNoticeWaitingFrom } from "@/state/inbox-notices";
+import { CLOUD_USAGE_NOTICE } from "./CloudUsageNotice";
 
 /** The plans on sale and what each includes, read once per page from main: null until it answers, where main says no prompt
  * to upgrade is shown here (an organization's desktop), and on an older app with no catalog, whose main also lets none of
@@ -96,6 +98,7 @@ export function UpgradeCardSlot({ bot, messages, show = true }: { bot: Pick<Bot,
   // An app from before the catalog can't send these cards' upgrades either (its main knows none of their sources).
   const on = switches?.upgradeCards === true && promotionsEnabled(config) && Boolean(bridge?.plans) && !trial && !elsewhere && Boolean(usage) && upgradePath(usage!) === "app";
   const plans = useCloudPlans(on ? bridge : undefined);
+  const usageWaiting = useNoticeWaitingFrom(CLOUD_USAGE_NOTICE);
   const [token] = useState<object>(() => ({}));
   const [, tick] = useState(0);
   const now = Date.now();
@@ -121,10 +124,11 @@ export function UpgradeCardSlot({ bot, messages, show = true }: { bot: Pick<Bot,
   const room = snapshot?.status === "paid" ? snapshot.room ?? null : null;
   const usageHidden = readUsageCardDismissed(), usageCard = usageCardView({ usage, teamHome, dismissed: usageHidden });
   const roomCard = roomCardView({ room, usage, busy: anyBusy, hidden: readRoomCardHidden(), teamHome, usageCardShown: Boolean(usageCard) });
+  const storageShown = sidebarShows(SIDEBAR_STORAGE) || (usageWaiting && usageCard?.meters.some((meter) => meter.kind === "storage") === true);
   const found = upgradeCardView({ on, ownCloud, usage, plans, room, moment, record, now, trial, showing: moment ? showing.get(moment.kind) ?? null : null,
     // The disk card stands down only for what the sidebar has on screen now (it is folded away in the icon rail and at phone
     // width), or what the person hid there this period.
-    sidebar: moment?.kind === "disk" ? { room: sidebarShows(SIDEBAR_DISK) ? "disk" : null, meters: sidebarShows(SIDEBAR_STORAGE) ? ["storage"] : [],
+    sidebar: moment?.kind === "disk" ? { room: sidebarShows(SIDEBAR_DISK) ? "disk" : null, meters: storageShown ? ["storage"] : [],
       usageHidden: Boolean(usage && usageHidden?.startsWith(`${usage.resetsAt}:`)) } : { room: roomCard?.kind ?? null, meters: usageCard?.meters.map((meter) => meter.kind) ?? [] } });
   const view = show && found && gone !== found.key ? found : null;
   // Once the plan has changed, this moment's card has done its work: Got it leaves nothing behind.
@@ -139,7 +143,7 @@ export function UpgradeCardSlot({ bot, messages, show = true }: { bot: Pick<Bot,
     if (!view) return;
     if (view.kind === "disk") {
       // The sidebar's card may have come on screen since this render read it.
-      if ((diskHolder !== null && diskHolder !== token) || sidebarShows(SIDEBAR_STORAGE) || sidebarShows(SIDEBAR_DISK)) { tick((count) => count + 1); return; }
+      if ((diskHolder !== null && diskHolder !== token) || storageShown || sidebarShows(SIDEBAR_DISK)) { tick((count) => count + 1); return; }
       diskHolder = token;
     }
     if (showing.get(view.kind) === view.key) return;

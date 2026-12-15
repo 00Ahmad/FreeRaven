@@ -2,7 +2,6 @@ import { useMemo, useRef, type ReactNode } from "react";
 
 import { ensureDefaultGroup } from "@/lib/department-api";
 import { DepartmentPeopleDialog } from "./DepartmentPeopleDialog";
-import { InterDepartmentDialog } from "./InterDepartmentDialog";
 import type { Bot, Group } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { useStoreDispatch } from "@/state/store-select";
@@ -62,8 +61,8 @@ export function departmentGroupBots(bots: readonly Bot[], section: string | null
   return section ? bots.filter((bot) => !bot.hidden && !bot.defaultBot && (bot.section?.trim() ?? "") === section).map((bot) => bot.id) : [];
 }
 
-export function SidebarDepartmentDialogs({ peopleDepartment, onClosePeople, interDeptOpen, onCloseInterDept }: { peopleDepartment: string | null; onClosePeople: () => void; interDeptOpen: boolean; onCloseInterDept: () => void }) {
-  return (<>{peopleDepartment && <DepartmentPeopleDialog section={peopleDepartment} onClose={onClosePeople} />}{interDeptOpen && <InterDepartmentDialog onClose={onCloseInterDept} />}</>);
+export function SidebarDepartmentDialogs({ peopleDepartment, onClosePeople }: { peopleDepartment: string | null; onClosePeople: () => void }) {
+  return peopleDepartment ? <DepartmentPeopleDialog section={peopleDepartment} onClose={onClosePeople} /> : null;
 }
 
 /** A department's own group that nobody has used yet stays out of the list: a row saying nothing under every folder is

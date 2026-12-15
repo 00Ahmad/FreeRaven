@@ -1,5 +1,5 @@
 import { AlertTriangle, Copy, FilePlus2, FolderOpen, Pencil, Save, Trash2, X } from "lucide-react";
-import { useEffect, useState, type PointerEvent } from "react";
+import { useEffect, useState, type PointerEvent, type ReactNode } from "react";
 
 import { t } from "@/lib/i18n";
 import type { WorkspaceSkillItem } from "../../../shared/workspace-skills";
@@ -37,6 +37,7 @@ export function FinderInspector({
   onRemove,
   onReveal,
   onClose,
+  availability,
 }: {
   skill: WorkspaceSkillItem;
   locationLabel: string;
@@ -54,6 +55,7 @@ export function FinderInspector({
   onRemove: (skill: WorkspaceSkillItem) => void;
   onReveal?: (path: string) => void;
   onClose: () => void;
+  availability?: ReactNode;
 }) {
   const [width, setWidth] = useState<number>(readSavedWidth);
   const [content, setContent] = useState("");
@@ -193,6 +195,8 @@ export function FinderInspector({
             </button>
           </div>
         )}
+
+        {availability}
 
         <section className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">

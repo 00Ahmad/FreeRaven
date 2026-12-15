@@ -88,11 +88,11 @@ const activeTab = () => document.querySelector<HTMLElement>('[data-testid="compu
 const tabByLabel = (label: string) =>
   [...document.querySelectorAll<HTMLElement>('[data-testid="computer-tabs"] [role="tab"]')].find((candidate) => candidate.textContent?.trim() === label)!;
 const panelClose = () => document.querySelector<HTMLElement>("[data-computer-panel-close]");
-const panelGear = () => document.querySelector<HTMLElement>(`[title=${JSON.stringify(t("computer.botSettings"))}]`)!;
+const panelInfo = () => document.querySelector<HTMLElement>("[data-computer-panel-info]")!;
 const chatButton = () => {
   const button = document.createElement("button");
-  button.dataset.tour = "computer";
-  button.textContent = "Computer";
+  button.dataset.chatheadInfo = "true";
+  button.textContent = "Info";
   document.body.append(button);
   return button;
 };
@@ -212,21 +212,22 @@ describe("Simple mode's computer panel", () => {
     fixture.advanced = false;
   });
 
-  it("hands the keyboard's open to the Back arrow, since it has no tab row", async () => {
+  it("hands the keyboard's open to the active tab of the same tab row as Advanced", async () => {
     rememberComputerPanelOpen({ botId: "scout", opener: chatButton(), tabs: true });
     await open(makeBot());
-    expect(document.querySelector('[role="tablist"]')).toBeNull();
+    expect(document.querySelector('[data-testid="computer-tabs"][role="tablist"]')).not.toBeNull();
     runFrames();
-    expect(document.activeElement).toBe(document.querySelector("[data-computer-panel-back]"));
+    expect(document.activeElement).toBe(activeTab());
+    expect(document.activeElement?.textContent?.trim()).toBe(t("computer.tab.computer"));
   });
 
   it("moves an open panel to the Browser when something asks for it, and keeps no request for a later open", async () => {
     await open(makeBot());
-    expect(document.querySelector('[data-computer-panel-back="panel"]')).not.toBeNull();
+    expect(activeTab()?.textContent?.trim()).toBe(t("computer.tab.computer"));
     flushSync(() => askComputerPanelView("scout", "browser"));
     await settle();
     expect(document.querySelector('[data-testid="browser-switch-row"]')).not.toBeNull();
-    expect(document.querySelector('[data-computer-panel-back="screen"]')).not.toBeNull();
+    expect(activeTab()?.textContent?.trim()).toBe(t("computer.tab.browser"));
     expect(takeComputerPanelBrowserView("scout")).toBe(false);
   });
 
@@ -253,20 +254,20 @@ describe("computer panel close hand-off", () => {
     expect(document.activeElement).toBe(opener);
   });
 
-  it("returns focus before handing over to bot settings from the gear", async () => {
+  it("returns focus before handing over to bot settings from Info", async () => {
     const opener = chatButton();
     opener.focus();
     rememberComputerPanelOpen({ botId: "scout", opener, tabs: true });
     await open(makeBot());
     runFrames();
-    const gear = panelGear();
-    gear.focus();
+    const info = panelInfo();
+    info.focus();
 
-    flushSync(() => gear.click());
+    flushSync(() => info.click());
     expect(document.activeElement).toBe(opener);
   });
 
-  it("falls back to the chat button when the opener was unmounted", async () => {
+  it("falls back to the chat header's Info when the opener was unmounted", async () => {
     const chat = chatButton();
     const opener = document.createElement("button");
     document.body.append(opener);

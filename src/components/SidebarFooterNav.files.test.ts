@@ -53,33 +53,34 @@ it("shows Files in Simple mode's icon column once My Cloud is Ready, and opens i
 it("hides Files without a Ready My Cloud, and shows it when main says My Cloud is Ready", async () => {
   mode.advanced = true;
   bridge("unavailable");
-  await render();
+  await render("icons");
   expect(row()).toBeNull();
   await act(async () => emit(files("syncing")));
   expect(row()).toBeTruthy();
   await act(async () => emit(files("unavailable")));
   expect(row()).toBeNull();
   delete window.ogb;
-  await render();
+  await render("icons");
   expect(row()).toBeNull();
 });
 
 it("keeps Files while signed out or offline, so the page can say what to do", async () => {
   mode.advanced = true;
   bridge("signed-out");
-  await render();
+  await render("icons");
   expect(row()).toBeTruthy();
   await act(async () => emit(files("offline")));
   expect(row()).toBeTruthy();
 });
 
-it("in Advanced mode, Files is a row under Tools after Team map, highlighted while open", async () => {
+it("in Advanced mode, leaves Files out of the footer at list density for the places under Inbox, and keeps it in the avatars-only column", async () => {
   mode.advanced = true;
   bridge("idle");
   await render("comfortable", { activeView: "files" });
-  const html = host.innerHTML;
-  expect(html.indexOf('data-sidebar-nav="team-map"')).toBeLessThan(html.indexOf('data-sidebar-nav="files"'));
+  expect(host.innerHTML).toBe("");
+  expect(row()).toBeNull();
+  await render("icons", { activeView: "files" });
   expect(row()!.getAttribute("aria-current")).toBe("page");
   act(() => root.unmount());
-  expect(off).toHaveBeenCalledOnce();
+  expect(off).toHaveBeenCalledTimes(2);
 });

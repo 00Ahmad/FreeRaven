@@ -186,21 +186,20 @@ export function CloudUsageCardView({ usage, meters, band, upgrade, onHide, onSee
   );
 }
 
-export function CloudUsageCard() {
+export function useCloudUsageCard(): { card: ReactNode | null; dialog: ReactNode } {
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
   const { usage, bridge, teamHome } = useCloudUsage();
   const [dismissed, setDismissed] = useState(readUsageCardDismissed);
   const upgrade = useUpgrade(bridge, usage, "app_usage");
   const view = usageCardView({ usage, teamHome, dismissed });
-  if (!view || !usage) return null;
+  if (!view || !usage) return { card: null, dialog: upgrade.dialog };
   const hide = () => { rememberUsageCardDismissed(view.dismissKey); setDismissed(view.dismissKey); };
-  return (
-    <CloudUsageCardView usage={usage} meters={view.meters} band={view.band} upgrade={{ busy: upgrade.busy, note: upgrade.note, onUpgrade: upgrade.start }}
-      onHide={hide} onSeeAll={() => dispatch({ type: "toggleAppSettings", open: true, section: advanced ? "general" : "usage" })}>
-      {upgrade.dialog}
-    </CloudUsageCardView>
-  );
+  return {
+    card: <CloudUsageCardView usage={usage} meters={view.meters} band={view.band} upgrade={{ busy: upgrade.busy, note: upgrade.note, onUpgrade: upgrade.start }}
+      onHide={hide} onSeeAll={() => dispatch({ type: "toggleAppSettings", open: true, section: advanced ? "general" : "usage" })} />,
+    dialog: upgrade.dialog,
+  };
 }
 
 function MeterList({ usage }: { usage: CloudUsage }) {

@@ -209,6 +209,9 @@ export interface Coordinator {
   status(id: string): StatusView | undefined;
   /** Every assignment this conversation was given that was open at `since` or began after, with all handed out under it; rows oldest first. */
   job(threadId: string, since: number, botId?: string): { scopes: string[]; rows: Assignment[] };
+  /** Every assignment open at `since` or finished after it, with the whole tree of each root still open; oldest first.
+   * One read, plus one per open root. */
+  office(since: number): Assignment[];
   /** Undelivered inbox items for a polling requester, marked delivered. */
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] };
   /** Non-terminal work the conversation in this thread is waiting on, rooms included. */

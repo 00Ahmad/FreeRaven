@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from "react";
-import { Check, ChevronDown, CircleAlert, FolderOpen, Plug } from "lucide-react";
+import { Check, CircleAlert, FolderOpen, Plug } from "lucide-react";
 import { cloudEngineChoices, useCloudEngineChoices } from "@/components/CloudEngineSignIn";
 import { useCloudPlanSnapshot } from "@/components/CloudTrialNotice";
 import { engineReady } from "@/components/EngineLibrary";
@@ -14,6 +14,7 @@ import { firstAis, signInFollows } from "@/lib/onboarding";
 import type { Bot, InstanceInfo } from "@/state/store";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { CARD, CARD_IDLE, CardIcon, Footer, PRIMARY, QUIET, SECONDARY, StepHeading } from "./parts";
+import { AI_CARD, OtherWaysToggle } from "../onboarding/connect-ai-look";
 
 /** Connecting an AI: an AI that already works when the step opens (one signed in here, or the plan's credit) is used as
  * it is and the step finishes itself; otherwise Claude's, ChatGPT's and OpenCode's own setups, every other way folded
@@ -49,18 +50,14 @@ export function WelcomeEngine({ name, headingRef, onFinish }: { name: string; he
     {first.map(({ kind, instance }, index) => {
       const name = kind === "chatgpt" ? t("cloudSignIn.codex") : instance.displayName;
       const check = engines.live.checks[instance.instanceId];
-      return <div key={kind} data-welcome-recommended={instance.instanceId} className={cn(index ? "mt-3" : "mt-6", "rounded-2xl border border-hairline/50 bg-card px-4 py-4")}
+      return <div key={kind} data-welcome-recommended={instance.instanceId} className={cn(index ? "mt-3" : "mt-6", AI_CARD)}
         onClickCapture={() => step("chosen", { driverKind: instance.driverKind })}>
         {engineReady(instance)
           ? check && <EngineCheckLine name={name} check={check} onRetry={() => void engines.live.run(instance.instanceId)} />
           : <EngineSetup instance={instance} unframed description={signInFollows(instance) ? t("onboarding.engines.signInHint", { name }) : undefined} />}
       </div>;
     })}
-    <button type="button" data-welcome-other-ways aria-expanded={more} onClick={() => setMore((value) => !value)}
-      className="mt-4 flex items-center gap-1.5 self-start rounded-md px-1.5 py-1 text-[13px] font-medium text-ink-secondary transition-colors hover:text-ink motion-reduce:transition-none">
-      {t("onboarding.engines.otherWays")}
-      <ChevronDown size={14} aria-hidden="true" className={cn("transition-transform duration-200 motion-reduce:transition-none", more && "rotate-180")} />
-    </button>
+    <OtherWaysToggle open={more} onToggle={() => setMore((value) => !value)} label={t("onboarding.engines.otherWays")} className="mt-4 self-start" marks={{ "data-welcome-other-ways": "" }} />
     {more && cloudEngineChoices(others, { columns: others.choices.length === 1 ? "grid-cols-1" : "grid-cols-1 @sm/step:grid-cols-2" })}
     <Footer className="mt-7">
       {own

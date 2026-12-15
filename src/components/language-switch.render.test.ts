@@ -95,7 +95,7 @@ beforeAll(async () => {
     const path = String(input).replace(/\?.*$/, "");
     if (path === "/api/bots") return json({ bots: Array.from({ length: 12 }, (_, i) => ({ ...announced(i), messages: [] })), groups: [] });
     if (path in answers) return json(answers[path]);
-    return /^\/api\/bots\/[^/]+\/overview$/.test(path) ? missing() : json({});
+    return /^\/api\/bots\/[^/]+\/(overview|memory)(\/|$)/.test(path) ? missing() : json({});
   });
   const container = document.createElement("div");
   document.body.append(container);

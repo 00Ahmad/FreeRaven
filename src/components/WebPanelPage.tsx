@@ -3,7 +3,7 @@
 // never loads) falls back to a button that opens it in the browser.
 // A pinned chat page (a bot's show_html page) is fetched from the server and
 // framed exactly as the chat frames it.
-import { AppWindow, ExternalLink, Globe, PinOff, RotateCw } from "lucide-react";
+import { AppWindow, Globe } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { openExternalLink } from "@/lib/app-links";
@@ -19,6 +19,7 @@ import type { AppDocument } from "../../shared/app";
 import { AppDocumentError, fetchAppDocument } from "./app/app-api";
 import { AppFrame, type AppFrameHandle } from "./app/AppFrame";
 import { AppPlaceholder } from "./app/AppChrome";
+import { AppViewerHeader } from "./app-viewer/AppViewerHeader";
 
 const LOAD_TIMEOUT_MS = 10_000;
 
@@ -59,23 +60,9 @@ export function WebPanelPage() {
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-app" aria-label={panel.name}>
-      <header className="flex items-center gap-2 border-b border-hairline/40 px-4 py-2.5">
-        <Globe size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink" title={panel.url}>{panel.name}</h1>
-        <button
-          type="button"
-          className="ui-icon-button shrink-0"
-          aria-label={t("webPanels.page.reload")}
-          title={t("webPanels.page.reload")}
-          onClick={() => setReloads((n) => n + 1)}
-        >
-          <RotateCw size={16} />
-        </button>
-        <button type="button" className="ui-button" onClick={openInBrowser}>
-          <ExternalLink size={14} />
-          {t("webPanels.page.openInBrowser")}
-        </button>
-      </header>
+      <AppViewerHeader size="page" title={panel.name} titleHint={panel.url}
+        leading={<Globe size={16} className="shrink-0 text-ink-secondary" />}
+        actions={{ reload: () => setReloads((n) => n + 1), openInBrowser }} />
       {refused || status === "failed" || isAppOrigin(panel.url, window.location.origin) ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
           <p className="text-[14px] font-medium text-ink">{t("webPanels.page.cantEmbed")}</p>
@@ -140,23 +127,9 @@ function PinnedChatPageView({ panel, page, panels }: { panel: WebPanel; page: Pi
 
   return (
     <main className="flex min-w-0 flex-1 flex-col bg-app" aria-label={panel.name} data-pinned-page={page.messageId}>
-      <header className="flex items-center gap-2 border-b border-hairline/40 px-4 py-2.5">
-        <AppWindow size={16} className="shrink-0 text-ink-secondary" />
-        <h1 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">{panel.name}</h1>
-        <button
-          type="button"
-          className="ui-icon-button shrink-0"
-          aria-label={t("webPanels.page.reload")}
-          title={t("webPanels.page.reload")}
-          onClick={() => setReloads((n) => n + 1)}
-        >
-          <RotateCw size={16} />
-        </button>
-        <button type="button" className="ui-button" onClick={unpin}>
-          <PinOff size={14} />
-          {t("chat.preview.unpin")}
-        </button>
-      </header>
+      <AppViewerHeader size="page" title={panel.name}
+        leading={<AppWindow size={16} className="shrink-0 text-ink-secondary" />}
+        actions={{ reload: () => setReloads((n) => n + 1), unpin }} />
       {load && "doc" in load ? (
         <div className="relative min-h-0 flex-1">
           <AppFrame

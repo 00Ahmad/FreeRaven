@@ -1,12 +1,10 @@
 export type ComputerPanelView = "computer" | "android" | "browser" | "routines" | "files" | "data";
 
-type PanelTabsContext = { advanced: boolean; androidConnected: boolean };
+type PanelTabsContext = { androidConnected: boolean };
 
-export function computerPanelTabs({ advanced, androidConnected }: PanelTabsContext): ComputerPanelView[] {
+export function computerPanelTabs({ androidConnected }: PanelTabsContext): ComputerPanelView[] {
   const android = androidConnected ? (["android"] as const) : [];
-  return advanced
-    ? ["computer", "routines", ...android, "browser", "data"]
-    : ["computer", ...android, "browser", "data", "files"];
+  return ["computer", "browser", "files", "data", "routines", ...android];
 }
 
 export function resolveComputerPanelView(view: ComputerPanelView, context: PanelTabsContext): ComputerPanelView {

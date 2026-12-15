@@ -111,7 +111,7 @@ afterEach(() => {
 });
 
 describe("the Simple composer in a bot chat", () => {
-  it("is one pill: a round + with three rows, the field, and one round button in the bot's tone", () => {
+  it("is one pill: a round + with the three rows, Before it acts and Call mode, the field, and one round button in the bot's tone", () => {
     render({ bot });
     expect(plus()?.getAttribute("aria-label")).toBe("Add");
     const pill = container.querySelector('[data-tour="composer"]')!.className.split(" ");
@@ -128,8 +128,8 @@ describe("the Simple composer in a bot chat", () => {
     const tone = userBubbleTone("purple");
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", fill: tone.background, ink: tone.ink });
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "approval", "call:turns", "call:live"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.textContent)).toEqual(["Attach files", "Work until done", "Teach a task", "Before Atlas acts", "Take turns", "Live"]);
     const row = menu()!.querySelector("[data-menu-key='attach']")!.className.split(" ");
     expect(row).toEqual(expect.arrayContaining(["h-8", "gap-2", "px-2", "rounded-md", "text-[14px]", "leading-5"]));
     expect(menu()!.className.split(" ")).toEqual(expect.arrayContaining(["popover-surface", "rounded-[12px]", "w-max", "min-w-[200px]", "max-w-[280px]"]));
@@ -142,7 +142,7 @@ describe("the Simple composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector('[data-testid="place-mark"]')).toBeNull();
     openPlus();
-    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach"]);
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(["attach", "goal", "teach", "approval", "call:turns", "call:live"]);
     expect(document.body.textContent).not.toContain("Works on");
 
     for (const [shown, marked] of [[chat("cloud"), true], [chat("vm"), false], [chat("cloud", true), false]] as const) {
@@ -318,11 +318,13 @@ describe("the Simple composer in a group chat", () => {
 });
 
 describe("the Simple composer beside Advanced", () => {
-  it("keeps Advanced's footer and its quiet + out of the pill, and the call button's own mode menu", () => {
+  it("keeps Advanced's footer and its quiet + out of the pill, with the call modes in the + instead of the call button's own menu", () => {
     render({ bot });
     expect(container.querySelector("[data-composer-tools]")).toBeNull();
     expect(container.querySelector(".mention-editor")!.className.split(" ")).not.toContain("basis-full");
-    expect(fixture.call?.modeMenu).toBe(true);
+    expect(fixture.call?.modeMenu).toBeFalsy();
+    openPlus();
+    expect([...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"))).toEqual(expect.arrayContaining(["call:turns", "call:live"]));
   });
 
   it("never stacks the field over its buttons, however long the message", () => {

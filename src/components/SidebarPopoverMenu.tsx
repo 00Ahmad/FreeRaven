@@ -17,6 +17,8 @@ export interface SidebarMenuItem {
   active?: boolean;
   /** one choice of several: announced as chosen or not; the row draws its own mark */
   checked?: boolean;
+  /** an on/off setting: announced as on or off, with a switch at the row's end */
+  switchedOn?: boolean;
   attention?: boolean;
   attentionTone?: "danger" | "accent";
   disabled?: boolean;
@@ -33,14 +35,14 @@ export interface SidebarMenuItem {
   wrap?: boolean;
   /** the row's tooltip, for what its one line leaves out */
   title?: string;
+  /** the row's name for assistive tech, when it says more than its label */
+  ariaLabel?: string;
   onSelect: () => void;
   tourId?: string;
   /** what the row does when pointed at or focused before it is picked, such as reading a conversation ahead */
   rowIntent?: Pick<ButtonHTMLAttributes<HTMLButtonElement>, "onPointerEnter" | "onPointerLeave" | "onFocus" | "onBlur">;
 }
 
-const OPEN_DELAY_MS = 80;
-const CLOSE_DELAY_MS = 250;
 export const MENU_MIN_WIDTH = 237;
 const MENU_MAX_WIDTH = 320;
 const EDGE_MARGIN = 8;
@@ -123,11 +125,12 @@ function MenuRows({
           {item.heading && <div className={MENU_HEADING}>{item.heading}</div>}
           <button
             type="button"
-            role={item.checked === undefined ? "menuitem" : "menuitemradio"}
-            aria-checked={item.checked}
+            role={item.switchedOn !== undefined ? "menuitemcheckbox" : item.checked === undefined ? "menuitem" : "menuitemradio"}
+            aria-checked={item.switchedOn ?? item.checked}
             data-tour={item.tourId}
             data-menu-key={item.key}
             title={item.title}
+            aria-label={item.ariaLabel}
             disabled={item.disabled}
             aria-haspopup={item.submenu ? "menu" : undefined}
             aria-expanded={item.submenu ? openSubmenu === item.key : undefined}
@@ -160,6 +163,7 @@ function MenuRows({
             )}
             {item.value && <span className="shrink-0 text-[13px] font-normal leading-[18px] tabular-nums text-ink-secondary">{item.value}</span>}
             {item.trailing}
+            {item.switchedOn !== undefined && <SwitchMark on={item.switchedOn} />}
             {item.attention && (
               <span
                 className={cn(
@@ -176,13 +180,21 @@ function MenuRows({
   );
 }
 
+/** A menu row's switch, drawn only: the row is the control, so a second button inside it would nest. */
+function SwitchMark({ on }: { on: boolean }) {
+  return (
+    <span aria-hidden="true" data-look="switch" className={cn("relative h-4 w-7 shrink-0 rounded-full", on ? "bg-accent" : "bg-control")}>
+      <span className={cn("absolute top-0.5 size-3 rounded-full bg-white", on ? "left-3.5" : "left-0.5")} />
+    </span>
+  );
+}
+
 const closesOnEscape = (event: ReactKeyboardEvent) =>
   popoverClosesOnKey({ key: event.key, defaultPrevented: event.defaultPrevented, isComposing: event.nativeEvent.isComposing });
 
 export function SidebarPopoverMenu({
   items,
   ariaLabel,
-  openOnHover = false,
   placement = "above",
   align = "start",
   triggerClassName = "w-full",
@@ -199,7 +211,6 @@ export function SidebarPopoverMenu({
   align?: "start" | "end";
   items: SidebarMenuItem[];
   ariaLabel: string;
-  openOnHover?: boolean;
   triggerClassName?: string;
   triggerTitle?: string;
   /** the trigger's own name, when it says more than the menu's */
@@ -232,15 +243,12 @@ export function SidebarPopoverMenu({
   });
   const intent = intentRef.current;
   const focusFirst = useRef(false);
-  const openTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuId = useId();
   const motion = useMenuMotion(open);
   const anchored = placement === "above";
   // The mouse opens the menu on the press; a tap, Enter and Space on the click (menu-press.ts).
   const press = useMenuPress((how) => {
-    clearTimers();
-    if (open && (pinned || !openOnHover)) close();
+    if (open) close();
     else {
       // A click from Enter or Space lands on the first item.
       focusFirst.current = anchored && how === "keyboard";
@@ -254,26 +262,9 @@ export function SidebarPopoverMenu({
   reportOpen.current = onOpenChange;
   useEffect(() => { reportOpen.current?.(open); }, [open]);
 
-  const clearTimers = () => {
-    if (openTimer.current) clearTimeout(openTimer.current);
-    if (closeTimer.current) clearTimeout(closeTimer.current);
-    openTimer.current = null;
-    closeTimer.current = null;
-  };
-  useEffect(() => () => { clearTimers(); intentRef.current?.reset(); }, []);
+  useEffect(() => () => { intentRef.current?.reset(); }, []);
 
-  const hoverOpen = () => {
-    if (!openOnHover || pinned) return;
-    clearTimers();
-    openTimer.current = setTimeout(() => setOpen(true), OPEN_DELAY_MS);
-  };
-  const hoverClose = () => {
-    if (!openOnHover || pinned) return;
-    clearTimers();
-    closeTimer.current = setTimeout(() => setOpen(false), CLOSE_DELAY_MS);
-  };
   const close = useCallback((refocus = false) => {
-    clearTimers();
     intentRef.current?.reset();
     setPinned(false);
     setOpen(false);
@@ -459,9 +450,6 @@ export function SidebarPopoverMenu({
     <div
       ref={rootRef}
       className="relative"
-      onPointerEnter={hoverOpen}
-      onPointerLeave={hoverClose}
-      onFocus={() => openOnHover && setOpen(true)}
       onBlur={(event) => {
         if (pinned) return;
         if (!event.relatedTarget || !insideRef.current.contains(event.relatedTarget)) setOpen(false);

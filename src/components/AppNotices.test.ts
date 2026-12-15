@@ -16,13 +16,16 @@ import { createUpdatesConsent, registerUpdatesConsent } from "../../electron/upd
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[], state: {} as any, updater: null as any, dispatch: null as any, brand: "default",
   viewerEmail: undefined as string | null | undefined }));
 vi.mock("./Layer", () => ({ Layer: ({ children }: { children: ReactNode }) => children, useIsTopLayer: () => () => true }));
-vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
+vi.mock("react", async original => { const actual = await original<typeof import("react")>(); return { ...actual,
   useId: () => "test-id",
   useState: (initial: unknown) => { const index = f.index++; if (!(index in f.values)) f.values[index] = typeof initial === "function" ? initial() : initial;
     return [f.values[index], (next: unknown) => { f.values[index] = typeof next === "function" ? (next as (value: unknown) => unknown)(f.values[index]) : next; }]; },
+  useRef: (initial: unknown) => { const index = f.index++; if (!(index in f.values)) f.values[index] = { current: initial }; return f.values[index]; },
+  // A component called as a plain function has no renderer to read a context from: it reads the context's default.
+  useContext: (context: { _currentValue: unknown }) => { try { return actual.useContext(context as never); } catch { return context._currentValue; } },
   useEffect: (effect: EffectCallback) => { f.effects.push(effect); },
   useSyncExternalStore: (_subscribe: unknown, snapshot: () => unknown) => snapshot(),
-}));
+}; });
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: f.state, dispatch: f.dispatch }), api: vi.fn().mockResolvedValue({}),
   CLOUD_LINK_SETTINGS: { type: "toggleAppSettings", open: true, section: "cloudAccount", cloudLink: true } }));
 vi.mock("@/lib/analytics", () => ({ emailGateDone: () => false, track: vi.fn() }));
@@ -50,6 +53,8 @@ import { forgetAnnouncementCards, seenKey } from "@/lib/announcements";
 import { CLOUD_WELCOME_DONE } from "../../shared/cloud-hints";
 import { createPlacesTogether, installPlacesTogether } from "../../electron/places-together.mjs";
 import { resetPlacesTogetherForTest } from "@/lib/places-together";
+import { setInboxSupport } from "@/state/inbox";
+import { setNoticeSlot, setNoticeWaiting, useNoticeWaiting } from "@/state/inbox-notices";
 
 const DAY = 86_400_000, NOW = new Date(2026, 9, 9, 12).getTime();
 const plans = [
@@ -134,6 +139,14 @@ const nodes = (value: ReactNode): Node[] => {
   return [node, ...Children.toArray(node.props.children).flatMap(nodes)];
 };
 const tree = () => { f.index = 0; f.effects = []; return nodes(AppNotices({ viewer, now: () => now })); };
+/** The open Inbox's "From FreeRaven" list, as the page hands it to the notices. */
+const INBOX_SLOT = { nodeType: 1 } as unknown as HTMLElement;
+/** Launch rounds with the Inbox open: the notice is a portal into its list, which a static render can't draw. */
+async function inInbox(): Promise<{ containerInfo: unknown; children: ReactElement }> {
+  for (let i = 0; i < 4; i++) { f.index = 0; f.effects = []; AppNotices({ viewer, now: () => now }); f.effects.forEach(effect => effect()); await flush(); }
+  f.index = 0; f.effects = [];
+  return AppNotices({ viewer, now: () => now }) as unknown as { containerInfo: unknown; children: ReactElement };
+}
 const press = (label: string) => {
   const button = tree().find(node => node.type === "button" && (renderToStaticMarkup(node).includes(`>${label}<`) || node.props["aria-label"] === label));
   expect(button, label).toBeTruthy(); button!.props.onClick();
@@ -174,8 +187,37 @@ beforeEach(() => {
   };
   showWindow(LOCAL_ORIGIN);
   vi.stubGlobal("document", { documentElement: { dataset: {} }, activeElement: null, body: null, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [] });
+  // A server with no Inbox: every notice shows where it always did. Tests that say "where there is an Inbox" set it.
+  setInboxSupport("no");
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLocale("en"); });
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); setLocale("en"); setInboxSupport("unknown"); setNoticeSlot(null); setNoticeWaiting(false); });
+
+describe("a corner card where there is an Inbox", () => {
+  it("waits in From FreeRaven with the Inbox's dot, and shows there with its buttons, counted seen, once the Inbox is open", async () => {
+    setInboxSupport("yes"); returning();
+    const shown = () => vi.mocked(track).mock.calls.filter(([event]) => event === "cloud_card_shown");
+    expect(await launch(), "never in the corner of the window").toBe("");
+    expect(useNoticeWaiting()).toBe(true);
+    expect(shown(), "not seen while the Inbox is closed").toEqual([]);
+
+    setNoticeSlot(INBOX_SLOT);
+    const card = await inInbox();
+    expect(card.containerInfo).toBe(INBOX_SLOT);
+    const html = renderToStaticMarkup(card.children);
+    for (const text of [INTRO, "Start free trial", "Show me how", "Not now"]) expect(html).toContain(text);
+    expect(html, "a card in the list, not one over the window").not.toContain("fixed bottom-4");
+    expect(shown()).toHaveLength(1);
+  });
+
+  it("while the Inbox's list can't be opened (not read yet, or its read failed), shows in the corner as before; once it is read, in the Inbox", async () => {
+    setInboxSupport("unknown"); returning();
+    expect(await launch(), "never waiting in an Inbox that can't open").toContain(INTRO);
+    expect(useNoticeWaiting()).toBe(false);
+    setInboxSupport("yes");
+    expect(await settle()).toBe("");
+    expect(useNoticeWaiting()).toBe(true);
+  });
+});
 
 describe("promotional messages", () => {
   it("skips the Cloud offer and shows a trial deadline when promotions are off", async () => {
@@ -520,6 +562,28 @@ describe("What's new after the update", () => {
     expect(f.dispatch).toHaveBeenCalledWith({ type: "openCloudAdd", source: "app_whats_new_pro" });
     expect(steps().at(-1)).toEqual(step("get_pro", "pro"));
     await keptForGood();
+  });
+
+  it("where there is an Inbox: a row with its title and Open waits there, and Open shows the same popup, which only then takes the launch", async () => {
+    setInboxSupport("yes"); returning();
+    expect(await launch(), "never over the window by itself").toBe("");
+    expect(useNoticeWaiting(), "the Inbox row wears its dot").toBe(true);
+    setNoticeSlot(INBOX_SLOT);
+    const row = await inInbox();
+    expect(row.containerInfo).toBe(INBOX_SLOT);
+    expect(renderToStaticMarkup(row.children)).toContain(">Open</button>");
+    expect((row.children as Node).props.title).toBe("What's new");
+    expect(launchNotice(), "a row in the Inbox is not the popup seen").toBeNull();
+    expect(steps()).toEqual([]);
+
+    (row.children as Node).props.onOpen();
+    const html = await settle();
+    expect(on(html)).toBe("server");
+    expect(slidesOf(html)).toEqual(["server", "pro", "team"]);
+    expect(html).toContain('aria-modal="true"');
+    expect(steps()).toEqual([step("seen", "server")]);
+    expect(launchNotice()).toBe(ID);
+    expect(useNoticeWaiting(), "open, it no longer waits").toBe(false);
   });
 
   it("Next walks your own server, the new Cloud and Team; Back goes back; each step counted", async () => {

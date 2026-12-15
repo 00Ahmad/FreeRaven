@@ -155,11 +155,11 @@ describe("Computer panel tab", () => {
 
   it("marks the selected trigger and only that one", async () => {
     await open(makeBot());
-    expect(tabs().map((candidate) => candidate.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false"]);
+    expect(tabs().map((candidate) => candidate.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "false", "false"]);
 
     flushSync(() => tab("Data").click());
     await settle();
-    expect(tabs().map((candidate) => candidate.getAttribute("aria-selected"))).toEqual(["false", "false", "false", "true"]);
+    expect(tabs().map((candidate) => candidate.getAttribute("aria-selected"))).toEqual(["false", "false", "false", "true", "false"]);
   });
 
   it("keeps one Tab stop and moves it with the arrow, Home and End keys", async () => {
@@ -168,11 +168,11 @@ describe("Computer panel tab", () => {
 
     press("Screen", "ArrowRight");
     await settle();
-    expect(selected()).toBe("Routines");
-    expect(tabStops()).toEqual(["Routines"]);
-    expect(document.activeElement).toBe(tab("Routines"));
+    expect(selected()).toBe("Browser");
+    expect(tabStops()).toEqual(["Browser"]);
+    expect(document.activeElement).toBe(tab("Browser"));
 
-    press("Routines", "ArrowLeft");
+    press("Browser", "ArrowLeft");
     await settle();
     expect(selected()).toBe("Screen");
     expect(document.activeElement).toBe(tab("Screen"));
@@ -180,16 +180,16 @@ describe("Computer panel tab", () => {
     // Wraps around the row's ends.
     press("Screen", "ArrowLeft");
     await settle();
-    expect(selected()).toBe("Data");
-    press("Data", "ArrowRight");
+    expect(selected()).toBe("Routines");
+    press("Routines", "ArrowRight");
     await settle();
     expect(selected()).toBe("Screen");
 
     press("Screen", "End");
     await settle();
-    expect(selected()).toBe("Data");
-    expect(document.activeElement).toBe(tab("Data"));
-    press("Data", "Home");
+    expect(selected()).toBe("Routines");
+    expect(document.activeElement).toBe(tab("Routines"));
+    press("Routines", "Home");
     await settle();
     expect(selected()).toBe("Screen");
     expect(document.activeElement).toBe(tab("Screen"));
@@ -208,7 +208,7 @@ describe("Computer panel tab", () => {
   it("moves over an Android tab that appeared", async () => {
     fixture.android = true;
     await open(makeBot());
-    expect(tabLabels()).toEqual(["Screen", "Routines", "Phone", "Browser", "Data"]);
+    expect(tabLabels()).toEqual(["Screen", "Browser", "Files", "Data", "Routines", "Phone"]);
     press("Routines", "ArrowRight");
     await settle();
     expect(selected()).toBe("Phone");
@@ -227,12 +227,18 @@ describe("Computer panel tab", () => {
     expect(selected()).toBe("Screen");
   });
 
-  it("has no tab row in Simple mode, and links the Screen to Browser and Files", async () => {
+  it("has the same tab row in Simple mode, which reaches Browser and Files from the Screen", async () => {
     fixture.advanced = false;
     await open(makeBot());
-    expect(tabs()).toEqual([]);
-    expect([...document.querySelectorAll<HTMLElement>("[data-computer-panel-link]")].map((link) => link.dataset.computerPanelLink))
-      .toEqual(["browser", "files"]);
+    expect(tabLabels()).toEqual(["Screen", "Browser", "Files", "Data", "Routines"]);
+    expect(selected()).toBe("Screen");
+    for (const label of ["Browser", "Files"]) {
+      flushSync(() => tab(label).click());
+      await settle();
+      expect(selected()).toBe(label);
+      flushSync(() => tab("Screen").click());
+      await settle();
+    }
   });
 
   it("points every selected trigger at its panel and the panel back", async () => {

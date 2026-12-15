@@ -1,9 +1,21 @@
 // An engine's own plan or task list (Claude's TodoWrite, Codex's turn/plan/updated, an ACP `plan` update), written as the
 // checklist a step's detail shows: `- [x]` done, `- [~]` in hand, `- [ ]` still to do.
 
-type Mark = "done" | "doing" | "todo";
+export type Mark = "done" | "doing" | "todo";
 
 const MARKS: Record<Mark, string> = { done: "- [x]", doing: "- [~]", todo: "- [ ]" };
+
+/** A checklist read back into its steps; null when any non-empty line is not one of the marks above. */
+export function checklistSteps(text: string): Array<{ text: string; state: Mark }> | null {
+  const steps: Array<{ text: string; state: Mark }> = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const state = (Object.keys(MARKS) as Mark[]).find((mark) => line.startsWith(`${MARKS[mark]} `));
+    if (!state) return null;
+    steps.push({ text: line.slice(MARKS[state].length + 1).trim(), state });
+  }
+  return steps.length ? steps : null;
+}
 
 /** Every engine's status words: Claude and ACP say in_progress, Codex inProgress. */
 function mark(status: unknown): Mark {

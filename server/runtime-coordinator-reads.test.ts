@@ -101,6 +101,18 @@ describe("the reads a finished turn makes", () => {
     } finally { db.close(); }
   });
 
+  it("reads the office's work since a time: what finished since then, and every open tree whole", () => {
+    const c = seeded();
+    const ids = (since: number) => c.office(since).map((row) => row.id);
+    const handed = c.all().find((node) => node.parentId)!.id;
+    expect(ids(0)).toEqual(c.all().map((node) => node.id));
+    expect(ids(1_160)).toEqual(["a-5", "b-5", "c-5", handed]);
+    const rows = c.office(1_160);
+    expect(rows.map((row) => row.createdAt)).toEqual(rows.map((row) => row.createdAt).sort((a, b) => a - b));
+    const { reads } = watching(() => c.office(1_160));
+    expect(reads.filter((read) => !/WHERE id = \?/.test(read.sql))).toHaveLength(1 + 3);
+  });
+
   it("no server code reads every assignment through the coordinator", () => {
     const root = new URL("./", import.meta.url);
     const offenders = (readdirSync(root, { recursive: true }) as string[])

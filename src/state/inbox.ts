@@ -151,16 +151,17 @@ export async function replyToInboxRow(view: Pick<InboxView, "botId" | "threadId"
   void refreshInbox();
 }
 
-export interface InboxPanelState { open: boolean; reading: string | null; wide?: boolean }
+export interface InboxPanelState { open: boolean; reading: string | null; wide?: boolean; section?: string }
 const panel = store<InboxPanelState>({ open: false, reading: null });
 export const useInboxPanel = (): InboxPanelState => useSyncExternalStore(panel.subscribe, panel.get, panel.get);
 export const currentInboxPanel = panel.get;
 
-/** Opens the inbox in the right panel: its list, or straight on one line. */
-export function openInbox(at: { reading?: string } = {}): void {
-  panel.set({ ...panel.get(), open: true, reading: at.reading ?? null });
+/** Opens the inbox in the right panel: its list, one of its sections, or straight on one line. */
+export function openInbox(at: { reading?: string; section?: string } = {}): void {
+  panel.set({ ...panel.get(), open: true, reading: at.reading ?? null, ...(at.section ? { section: at.section } : {}) });
   void refreshInbox();
 }
+export const showInboxSection = (section: string): void => panel.set({ ...panel.get(), section });
 export const closeInbox = (): void => panel.set({ ...panel.get(), open: false, reading: null });
 export const readInboxLine = (id: string | null): void => panel.set({ ...panel.get(), reading: id });
 /** The panel at its usual width or wider, for a long message. */

@@ -1,8 +1,9 @@
-import { createElement } from "react";
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { ApprovalCard, appliedDetails } from "./ApprovalCard";
+import { AskMoreMenu, type AskMoreItem } from "./AskMoreMenu";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel, spokenApprovalPrompt, type Pending } from "./PendingApproval";
 import { StoreProvider, type Bot, type Message } from "@/state/store";
 import { skillRequestBehavior } from "../../shared/skill-request";
@@ -844,14 +845,21 @@ describe("one approval, one card", () => {
     expect(line).not.toContain("<button");
 
     const [pending] = pendingApprovals([command()]);
-    const panel = renderToStaticMarkup(createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Dev", more: "Cancel turn" }));
+    let actions = null as ReactNode;
+    const Actions = () => (actions = PendingApprovalActions({ pending: pending!, threadId: "thread-1", onCancelTurn: () => undefined }));
+    const panel = renderToStaticMarkup(createElement(StoreProvider, null,
+      createElement(PendingApprovalPanel, { pending: pending!, count: 1, index: 0, botName: "Dev", actions: createElement(Actions) })));
     const row = visibleRow(panel);
     expect(row).toContain("Dev wants to run a command");
     expect(row).toMatch(/font-mono[^"]*"[^>]*>git status<\/div>/);
     expect(panel).toContain('aria-label="Pending approval"');
     expect(panel).not.toContain("Command approval requested");
     expect(row).not.toContain("<pre");
-    expect(row).toContain('aria-expanded="false"');
+    expect(row).toMatch(/aria-haspopup="menu" aria-expanded="false"[^>]*><span data-ask-more/);
+    expect(row).not.toContain("Cancel turn");
+    const more = Children.toArray((actions as ReactElement<{ children?: ReactNode }>).props.children)
+      .find((node) => isValidElement(node) && node.type === AskMoreMenu) as ReactElement<{ items: AskMoreItem[] }>;
+    expect(more.props.items.map((item) => item.label)).toContain("Cancel turn");
     expect(panel).toMatch(/id="approval-details-r-shell" hidden=""/);
   });
 

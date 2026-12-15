@@ -4,6 +4,7 @@ import { t } from "@/lib/i18n";
 import { closeInbox, openInbox, useInboxPanel, useInboxSupport, useInboxView } from "@/state/inbox";
 import { useStoreSelector } from "@/state/store-select";
 import { useTeamPeople } from "@/state/team-people";
+import { useNoticeWaiting } from "@/state/inbox-notices";
 import { activityUnread, forYouCount, inboxFixes } from "./inbox/inbox-view";
 import { inboxAttentionEntries, unreadConversations } from "./inbox/InboxActive";
 
@@ -19,8 +20,9 @@ function useInboxEntry(onOpened?: () => void): InboxEntry | null {
   const hasUnreadConversations = useStoreSelector((state) => (
     support !== "no" && count === 0 && !hasUnreadActivity && unreadConversations(inboxAttentionEntries(state, view), view) > 0
   ));
+  const noticeWaiting = useNoticeWaiting();
   if (support === "no") return null;
-  const activity = count === 0 && (hasUnreadActivity || hasUnreadConversations);
+  const activity = count === 0 && (hasUnreadActivity || hasUnreadConversations || noticeWaiting);
   const shown = count > 9 ? "9+" : String(count);
   const label = count > 0 ? t("inbox.row.count", { count }) : activity ? t("inbox.row.activity") : t("inbox.panel.title");
   const toggle = () => {

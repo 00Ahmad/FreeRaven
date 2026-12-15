@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { initialDesktopCapabilities } from "@/lib/desktop";
 import { setLocale } from "@/lib/i18n";
+import { TOOLS_LIST_OPENED_ID, TOOLS_SECTION_ID } from "@/lib/sidebar-layout";
+import { SIDEBAR_COLLAPSED_SECTIONS_KEY } from "@/lib/sidebar-preferences";
 import type { SidebarDensity } from "@/lib/sidebar-preferences";
 import type { UpdaterState } from "@/lib/updater";
 import { StoreProvider } from "@/state/store";
@@ -133,7 +135,7 @@ describe("sidebar top row", () => {
     expect(classesOf(row, "data-sidebar-top-slot")).toEqual(expect.arrayContaining(["@container/sidebar-top", "min-w-0", "flex-1"]));
     expect(row).toContain('<div data-sidebar-top-spacer="true" class="min-w-0 flex-1 @min-[96px]/sidebar-top:min-w-6"></div>');
     const switcherClasses = classesOf(row, "data-sidebar-top-switcher");
-    expect(switcherClasses).toEqual(expect.arrayContaining(["min-w-0", "max-w-[140px]"]));
+    expect(switcherClasses, "wide enough for the place's status words").toEqual(expect.arrayContaining(["min-w-0", "max-w-[200px]"]));
     expect(switcherClasses).not.toContain("flex-1");
     expect(classesOf(row, "data-sidebar-top-buttons")).toEqual(expect.arrayContaining(["shrink-0", "gap-0.5"]));
     expect(row).toMatch(/aria-label="Switch server: Servers"[^>]*title="Servers"[^>]*class="[^"]*\bh-7\b[^"]*\boverflow-hidden\b[^"]*\btext-\[13px\][^"]*" style="-webkit-app-region:no-drag"/);
@@ -206,7 +208,7 @@ describe("sidebar top row", () => {
     expect(classesOf(render(), "data-traffic-light-space"), "the column of avatars keeps a strip above for them").toEqual(["h-5", "w-full"]);
   });
 
-  it("steps Simple's round buttons down to the thread tabs band's 32px, on the same 30px centre line", () => {
+  it("steps Simple's round buttons down to the thread tabs band's 32px, on the same 30px centre line, with the place switcher in its top slot", () => {
     fixture.windowChrome = "mac-inset";
     fixture.windowFrame = false;
     fixture.rail = { available: true, hidden: false };
@@ -216,7 +218,12 @@ describe("sidebar top row", () => {
     const row = html.slice(html.indexOf("data-sidebar-top-row"), html.indexOf(">", html.indexOf('aria-label="New or share"')));
     expect(row).toMatch(/^data-sidebar-top-row="simple"/);
     expect(classesOf(row, "data-sidebar-top-row")).toEqual(expect.arrayContaining(["h-[60px]", "items-start", "pt-3"]));
-    const round = [...row.matchAll(/<button[^>]*class="([^"]*)"/g)].map((match) => match[1].split(" "));
+    const buttons = [...row.matchAll(/<button([^>]*)class="([^"]*)"/g)];
+    const isSwitcher = (match: RegExpMatchArray) => match[1].includes('data-tour="server-switcher"');
+    expect(buttons.filter(isSwitcher).length, "the place switcher").toBe(1);
+    expect(row.indexOf("data-sidebar-top-slot")).toBeLessThan(row.indexOf('data-workspace-switcher="inline"'));
+    expect(row.indexOf('data-workspace-switcher="inline"')).toBeLessThan(row.indexOf("data-sidebar-top-buttons"));
+    const round = buttons.filter((match) => !isSwitcher(match)).map((match) => match[2].split(" "));
     expect(round.length, "the rail's button, inbox, search and +").toBe(4);
     for (const classes of round) expect(classes).toContain("size-9");
     expect(row).toMatch(/data-rail-toggle/);
@@ -368,9 +375,11 @@ describe("the button that hides and shows the window's rail of places", () => {
 
 describe("sidebar head and foot", () => {
   it.each(["comfortable", "icons"] as const)(
-    "puts the top row and search in the head, the places in the foot, and the fading list between at %s density",
+    "puts the top row and search in the head and the fading list between, with the tools above Inbox in a list and in the foot of the avatars column, at %s density",
     (density) => {
       fixture.density = density;
+      // A Tools list saved as opened still draws nothing in the foot.
+      if (density === "comfortable") vi.stubGlobal("localStorage", { getItem: (key: string) => (key === SIDEBAR_COLLAPSED_SECTIONS_KEY ? JSON.stringify([TOOLS_LIST_OPENED_ID]) : null), setItem: () => {}, removeItem: () => {} });
       const html = render();
       const at = (marker: string) => {
         const index = html.indexOf(marker);
@@ -382,19 +391,38 @@ describe("sidebar head and foot", () => {
       const search = at('aria-label="Search bots and messages"');
       const list = at('data-scroll-fade-frame=""');
       const foot = at('data-glass-bar="bottom"');
-      const automations = at('data-sidebar-nav="automations"');
-      const places = at('data-sidebar-nav="team-map"');
       expect(head).toBeLessThan(topRow);
       expect(topRow).toBeLessThan(search);
       expect(search).toBeLessThan(list);
       expect(list).toBeLessThan(foot);
-      expect(foot).toBeLessThan(automations);
-      expect(automations).toBeLessThan(places);
-      expect(html.match(/data-sidebar-nav="automations"/g)).toHaveLength(1);
+      if (density === "icons") {
+        const automations = at('data-sidebar-nav="automations"');
+        const places = at('data-sidebar-nav="team-map"');
+        expect(foot).toBeLessThan(places);
+        expect(foot).toBeLessThan(automations);
+        expect(html.match(/data-sidebar-nav="automations"/g)).toHaveLength(1);
+      } else {
+        const tools = at('data-tour="tools"');
+        expect(search).toBeLessThan(tools);
+        expect(tools).toBeLessThan(at("data-sidebar-inbox"));
+        expect(html.match(/data-tour="tools"/g)).toHaveLength(1);
+        expect(html.slice(foot)).not.toContain("data-sidebar-nav");
+        for (const id of ["automations", "apps", "team-map", "skills"]) expect(html).not.toContain(`data-sidebar-nav="${id}"`);
+      }
       expect(html.match(/data-glass-frame=""/g)).toHaveLength(1);
       expect(at("data-glass-frame")).toBeLessThan(head);
     },
   );
+
+  it("folds the avatars column's tools behind its chevron, and draws no fold at list density", () => {
+    fixture.density = "icons";
+    vi.stubGlobal("localStorage", { getItem: (key: string) => (key === SIDEBAR_COLLAPSED_SECTIONS_KEY ? JSON.stringify([TOOLS_SECTION_ID]) : null), setItem: () => {}, removeItem: () => {} });
+    const folded = render();
+    expect(folded).toContain("data-sidebar-tools-fold");
+    for (const id of ["automations", "team-map", "published-apps", "skills"]) expect(folded).not.toContain(`data-sidebar-nav="${id}"`);
+    fixture.density = "comfortable";
+    expect(render()).not.toContain("data-sidebar-tools-fold");
+  });
 });
 
 describe("sidebar foot in Simple mode", () => {
@@ -434,12 +462,20 @@ describe("sidebar foot in Simple mode", () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
   });
 
-  it("keeps one Automations row in the foot and no Routines row in Advanced mode, and still one Apps", () => {
+  it("puts the Tools row once in Advanced mode, directly above Inbox and ahead of the bots, with Automations and Apps in its popup", () => {
     fixture.advanced = true;
     const html = render();
     expect(html).not.toContain('data-sidebar-nav="routines"');
-    expect(html.match(/data-sidebar-nav="automations"/g)).toHaveLength(1);
-    expect(html.indexOf('data-sidebar-nav="automations"')).toBeGreaterThan(html.indexOf('data-glass-bar="bottom"'));
-    expect(html.match(/data-sidebar-nav="apps"/g)).toHaveLength(1);
+    expect(html).not.toContain('data-sidebar-nav="automations"');
+    expect(html).not.toContain('data-sidebar-nav="apps"');
+    expect(html.match(/data-tour="tools"/g)).toHaveLength(1);
+    const tools = html.indexOf('data-tour="tools"');
+    const inbox = html.indexOf("data-sidebar-inbox");
+    expect(tools).toBeGreaterThan(html.indexOf('data-glass-bar="top"'));
+    expect(tools).toBeLessThan(inbox);
+    expect(html.slice(tools, inbox).match(/<button/g)).toHaveLength(1);
+    expect(html.slice(tools, inbox)).toContain(">Tools<");
+    expect(inbox).toBeLessThan(html.indexOf('data-scroll-fade-frame=""'));
+    expect(html.indexOf('data-scroll-fade-frame=""')).toBeLessThan(html.indexOf('data-glass-bar="bottom"'));
   });
 });

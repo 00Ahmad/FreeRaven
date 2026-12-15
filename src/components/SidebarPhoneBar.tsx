@@ -6,7 +6,7 @@ import { useFeature } from "@/lib/use-feature";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 
 import { CloudRoomCard } from "./CloudRoomCard";
-import { CloudUsageCard } from "./CloudUsageMeter";
+import { CloudUsageNotice } from "./CloudUsageNotice";
 import { useAutomationsNeedYou } from "./SidebarFooterNav";
 import { SidebarPopoverMenu, type SidebarMenuItem } from "./SidebarPopoverMenu";
 import { UpdateIndicator } from "./UpdateIndicator";
@@ -66,7 +66,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
   return (
     <div data-sidebar-phone-bar className="px-3 pb-3 pt-1">
       <CloudRoomCard />
-      <CloudUsageCard />
+      <CloudUsageNotice />
       <div className="flex items-center gap-2 not-first:mt-2">
         <SidebarPopoverMenu
           items={items}

@@ -17,6 +17,8 @@ import type { InstanceInfo } from "@/state/store";
 import { useStoreRef } from "@/state/store-ref";
 import { sameFields, useStoreActions, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { openKeySettings } from "./keys/key-focus";
+import { ConnectAiHeading } from "./onboarding/connect-ai-look";
+import { SETUP_MARK_SIZE } from "./onboarding/setup-look";
 
 type Choice = "claude" | "codex" | "opencode" | "grok" | "superGrok";
 type ChoiceKind = "claudeAgent" | "codex" | "opencodeGo" | "grokBuild" | "grokAgent";
@@ -205,9 +207,9 @@ export function CloudEngineSignIn() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(55%_100%_at_50%_0%,color-mix(in_oklab,var(--color-accent)_9%,transparent),transparent)]"
       />
-      <div className="stagger relative mx-auto flex w-full max-w-[540px] flex-col px-6 pb-12 pt-[clamp(48px,10vh,112px)]">
+      <div className="stagger relative mx-auto flex w-full max-w-[608px] flex-col px-6 pb-12 pt-[clamp(48px,10vh,112px)]">
         <div className="animate-rise flex flex-col items-center text-center" style={staggerIndex(0)}>
-          <RavenAvatar color="green" state={face} motion={motion.kind} motionKey={motion.key} size={64} label={productName()} />
+          <RavenAvatar color="green" state={face} motion={motion.kind} motionKey={motion.key} size={SETUP_MARK_SIZE} label={productName()} />
         </div>
         {pending && (
           <figure data-cloud-intent-pending className="mt-6 rounded-2xl bg-composer px-4 pb-3 pt-2.5 ring-1 ring-composer-ring" style={{ viewTransitionName: "cloud-intent" }}>
@@ -231,9 +233,9 @@ export function CloudEngineSignIn() {
             )}
           </figure>
         )}
-        <h1 className={cn("animate-rise text-center text-[22px] font-semibold tracking-[-0.01em] text-ink", pending ? "mt-7" : "mt-5")} style={staggerIndex(1)}>
-          {t(pending ? "cloudSignIn.titleForJob" : "cloudSignIn.title")}
-        </h1>
+        <div className={cn("animate-rise", pending ? "mt-7" : "mt-5")} style={staggerIndex(1)}>
+          <ConnectAiHeading title={t(pending ? "cloudSignIn.titleForJob" : "cloudSignIn.title")} />
+        </div>
         {credit && <p role="status" data-trial-credit={credit} className="animate-rise mx-auto mt-2 max-w-[440px] text-center text-[14px] font-medium leading-relaxed text-ink" style={staggerIndex(2)}>
           {t(credit === "used_up" ? "cloudSignIn.creditUsedUp" : "cloudSignIn.creditEnded")}
         </p>}

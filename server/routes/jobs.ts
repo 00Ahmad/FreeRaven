@@ -4,7 +4,7 @@ import type { SessionRegistry } from "../sessions.ts";
 import type { Viewer, VisibleSet } from "../bot-visibility.ts";
 import { queuedChannelSends } from "../channel-queue.ts";
 import type { Coordinator } from "../coordinator.ts";
-import { jobView, type ConversationState, type JobScope, type JobView } from "../job-view.ts";
+import { jobView, type ConversationState, type JobInput, type JobScope, type JobView } from "../job-view.ts";
 import { hasQueuedSteeredMessages } from "../steer-queue.ts";
 import type { Store } from "../store.ts";
 import { userError, userErrorFields } from "../user-errors.ts";
@@ -31,10 +31,24 @@ export interface JobRouteDeps {
 
 type JobReaderDeps = Pick<JobRouteDeps, "store" | "groupThreadIsWorking" | "now"> & { coordinator: Pick<Coordinator, "job"> };
 
+/** How a job names an assignment's bot, its conversation and what the bot is doing there. */
+export function jobRowLookups(store: Pick<Store, "bot" | "taskByThread" | "groupTaskByThread">): Pick<JobInput, "activityOf" | "nameOf" | "titleOf"> {
+  return {
+    activityOf: (row) => row.assignee.destination.groupId
+      ? store.bot(row.assignee.botId)?.activity
+      : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,
+    nameOf: (botId) => store.bot(botId)?.name,
+    titleOf: (row) => row.assignee.destination.groupId
+      ? store.groupTaskByThread(row.assignee.destination.groupId, row.assignee.destination.threadId)?.title
+      : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.title,
+  };
+}
+
 /** The job of one conversation, as `visible` may see it; null when there is no such conversation. */
 export function createJobReader(deps: JobReaderDeps) {
   const { store, coordinator } = deps;
   const now = deps.now ?? Date.now;
+  const lookups = jobRowLookups(store);
 
   const conversationOf = (threadId: string): ConversationState | null => {
     const bot = store.botByThread(threadId);
@@ -55,14 +69,7 @@ export function createJobReader(deps: JobReaderDeps) {
     const owner = store.botByThread(threadId);
     const { scopes, rows } = coordinator.job(threadId, since, owner?.id);
     return jobView({
-      threadId, scope, since, now: now(), scopes, rows, conversation, full,
-      activityOf: (row) => row.assignee.destination.groupId
-        ? store.bot(row.assignee.botId)?.activity
-        : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.activity,
-      nameOf: (botId) => store.bot(botId)?.name,
-      titleOf: (row) => row.assignee.destination.groupId
-        ? store.groupTaskByThread(row.assignee.destination.groupId, row.assignee.destination.threadId)?.title
-        : store.taskByThread(row.assignee.botId, row.assignee.destination.threadId)?.title,
+      threadId, scope, since, now: now(), scopes, rows, conversation, full, ...lookups,
       visible: (thread) => visible.thread(thread),
     });
   };

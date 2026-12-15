@@ -185,10 +185,13 @@ it("one place or none, an older app, or a browser: no rail, and the switcher sta
   expect(host.querySelector('[data-workspace-switcher="inline"]')).toBeTruthy();
 });
 
-it("beside the rail, the switcher at the top of the sidebar steps aside on a wide window", async () => {
+it("beside the rail, the switcher at the top of the sidebar stays shown at every width", async () => {
   await mount(createElement("div", null, createElement(PlacesRail), createElement(DesktopWorkspaceSwitcher, { inline: true })));
   expect(host.querySelector("[data-places-rail]")?.className).toContain("md:flex");
-  expect(host.querySelector("[data-switcher-beside-rail]")?.className).toContain("md:hidden");
+  expect(host.querySelector("[data-switcher-beside-rail]")).toBeNull();
+  const switcher = host.querySelector('[data-workspace-switcher="inline"]');
+  expect(switcher).toBeTruthy();
+  expect(switcher?.closest(".hidden, .md\\:hidden"), "nothing hides it").toBeNull();
 });
 
 it("past eight places, ⋯ opens every place, searchable; the place on screen stays among the circles", async () => {
@@ -367,13 +370,13 @@ it("Connect to another computer takes an address and a code typed apart: a code 
 
 const createButton = () => [...document.querySelectorAll<HTMLButtonElement>('[data-place-add="organization"] button[type="submit"]')][0];
 
-it("＋ for the account a Team plan's organizations are billed to: New organization first; a name and a color add it at once, no checkout, and the sheet closes", async () => {
+it("＋ for the account a Team plan's organizations are billed to: New organization after Buy a Cloud; a name and a color add it at once, no checkout, and the sheet closes", async () => {
   rail = { places: PLACES, add: { cloud: true, link: true, address: false, organization: true } };
   organizations = { canAdd: true, count: 3, max: 10 };
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
   const sheet = document.querySelector("[data-place-add-sheet]")!;
-  expect([...sheet.querySelectorAll("[data-place-add-choice]")].map((choice) => choice.getAttribute("data-place-add-choice"))).toEqual(["organization", "cloud", "server"]);
+  expect([...sheet.querySelectorAll("[data-place-add-choice]")].map((choice) => choice.getAttribute("data-place-add-choice"))).toEqual(["cloud", "organization", "server"]);
   await click(sheet.querySelector('[data-place-add-choice="organization"]'));
   await act(async () => { await Promise.resolve(); });
   const form = document.querySelector('[data-place-add="organization"]')!;
@@ -529,11 +532,14 @@ it("the window's own rail: drawn at every width, 36px wide with small rounded ti
   expect(expand.mock.calls.at(-1), "and gives it back once closed").toEqual([false]);
 });
 
-it("beside the window's own rail (main says so; the page never reads the list), the sidebar's switcher and Switch to… step aside at every width", async () => {
+it("beside the window's own rail (main says so; the page never reads the list), the sidebar's switcher stays shown and Switch to… steps aside", async () => {
   rail = { places: [], add: { cloud: false, link: false, address: false }, beside: true };
   await mount(createElement("div", null, createElement(PlacesRail), createElement(DesktopWorkspaceSwitcher, { inline: true })));
   expect(host.querySelector("[data-places-rail]"), "no rail drawn on the page itself").toBeNull();
-  expect(host.querySelector("[data-switcher-beside-rail]")?.className).toBe("hidden");
+  expect(host.querySelector("[data-switcher-beside-rail]")).toBeNull();
+  const switcher = host.querySelector('[data-workspace-switcher="inline"]');
+  expect(switcher).toBeTruthy();
+  expect(switcher?.closest(".hidden, .md\\:hidden"), "nothing hides it").toBeNull();
   const { placeMenuItems } = await import("./SidebarProfileMenu");
   const place = { bridge: workspaces, current: { local: false, name: "Office" }, cloudHome: false, onLine: "", openMenu: () => {}, switchable: true } as never;
   expect(placeMenuItems(place, { owner: null, onCloudSettings: () => {} }).map((item) => item.key)).toEqual(["place", "switch-place"]);

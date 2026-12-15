@@ -7,12 +7,15 @@ import { cloudTrialView } from "@/lib/cloud-plan";
 import { setLocale } from "@/lib/i18n";
 
 const f = vi.hoisted(() => ({ values: [] as unknown[], index: 0, effects: [] as EffectCallback[] }));
-vi.mock("react", async original => ({ ...await original<typeof import("react")>(),
+vi.mock("react", async original => { const actual = await original<typeof import("react")>(); return { ...actual,
   useState: (initial: unknown) => { const index = f.index++; if (!(index in f.values)) f.values[index] = typeof initial === "function" ? initial() : initial;
     return [f.values[index], (next: unknown) => { f.values[index] = next; }]; },
+  // A component called as a plain function has no renderer to read a context from: it reads the context's default.
+  useContext: (context: { _currentValue: unknown }) => { try { return actual.useContext(context as never); } catch { return context._currentValue; } },
   useEffect: (effect: EffectCallback) => { f.effects.push(effect); },
-}));
+}; });
 import { CLOUD_PLAN_REFRESH_MS, CloudTrialNoticeCard, useCloudPlanSnapshot } from "./CloudTrialNotice";
+import { NoticeInline } from "./NoticeCard";
 
 const ENDS = new Date(2026, 9, 15, 12).getTime(), DAY = 86_400_000;
 const trial = (state: CloudTrial["state"], extra: Partial<CloudTrial> = {}): CloudTrial =>
@@ -48,6 +51,15 @@ describe("the trial's notice card", () => {
     const event = { key: "Escape", preventDefault: vi.fn(), stopPropagation: vi.fn() };
     tree.find(node => node.type === "aside")!.props.onKeyDown(event);
     expect(onClose).toHaveBeenCalledTimes(3); expect(event.preventDefault).toHaveBeenCalled();
+  });
+  it("in the Inbox's list, the same card and buttons as a card in the list rather than one over the window", () => {
+    const view = cloudTrialView(trial("active"));
+    const props = { view, failed: false, onAction: vi.fn(), onClose: vi.fn() };
+    const inList = renderToStaticMarkup(createElement(NoticeInline.Provider, { value: true }, createElement(CloudTrialNoticeCard, props)));
+    const corner = renderToStaticMarkup(createElement(CloudTrialNoticeCard, props));
+    for (const text of ["Your free trial ends on Oct 15", "Manage subscription", "Not now", 'data-notice="cloud-trial-active"']) expect(inList).toContain(text);
+    expect(corner).toContain("fixed bottom-4");
+    expect(inList).not.toContain("fixed bottom-4");
   });
   it("with nothing to do, one OK; a browser that did not open says so", () => {
     const { html } = card(cloudTrialView(trial("processing")));

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// The Simple bot panel in a real DOM, where effects run and focus moves: named links, Escape and focus, and the chat
-// header's pill that opens it.
+// The bot card in a real DOM, where effects run and focus moves: named links, Escape and focus, and the chat header's
+// pill that opens it.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
@@ -28,7 +28,7 @@ vi.mock("../Avatar", () => ({ BotAvatar: () => null, RavenAvatar: () => null }))
 vi.mock("../AvatarImageGenerator", () => ({ AvatarImageGenerator: () => null }));
 vi.mock("@/lib/use-organization-branding", () => ({ useOrganizationBranding: () => null }));
 const stub = (name: string) => () => createElement("div", { [`data-stub-${name}`]: true });
-vi.mock("./DetailsTab", () => ({ DetailsTab: stub("details") }));
+vi.mock("./DetailsTab", async (importOriginal) => ({ ...await importOriginal<typeof import("./DetailsTab")>(), DetailsTab: stub("details") }));
 vi.mock("./LibraryTab", () => ({ LibraryTab: stub("library") }));
 vi.mock("./pages", () => ({
   PageBody: ({ page, popup }: { page: string; popup?: string | null }) =>
@@ -38,6 +38,7 @@ vi.mock("./pages", () => ({
 }));
 
 const { BotPanel } = await import("./PanelShell");
+const { useChatMoreItems } = await import("../ChatMoreMenu");
 const { openBotSettings } = await import("./panel-link");
 const { ChatHeadPill } = await import("../ChatHeadPill");
 
@@ -47,7 +48,7 @@ const bot: Bot = {
   modelSelection: { instanceId: "claude", model: "claude-opus-5-5" },
 };
 const onClose = vi.fn();
-const derived = { activeState: "idle", patch: vi.fn() } as never;
+const derived = { activeState: "idle", approvalMode: "ask", botRoutines: [], patch: vi.fn() } as never;
 
 let host: HTMLDivElement;
 let root: Root;
@@ -58,8 +59,10 @@ const render = (linkedSection: BotSettingsSection | null) =>
 const settle = async () => {
   for (let i = 0; i < 3; i++) await new Promise((resolve) => setTimeout(resolve, 0));
 };
-const tab = () => host.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute("data-panel-tab") ?? null;
 const page = () => host.querySelector("[data-panel-page-view]")?.getAttribute("data-panel-page-view") ?? null;
+const setting = () => host.querySelector("[data-setting-in-place]")?.getAttribute("data-setting-popup") ?? null;
+// A drill-in page, a setting open in place on the card, or the card itself.
+const at = () => page() ?? (setting() ? `card › ${setting()}` : host.querySelector("[data-panel-card-view]") ? "card" : null);
 const click = (element: Element | null) => {
   if (!element) throw new Error("nothing to click");
   flushSync(() => element.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 })));
@@ -71,10 +74,10 @@ const press = (element: Element | null, key: string) => {
   return event;
 };
 const menu = () => document.querySelector('[role="menu"]');
-const moreButton = () => host.querySelector("[data-panel-more]")?.closest("button") ?? null;
+const shareButton = () => host.querySelector<HTMLButtonElement>('[data-panel-quick="share"] button');
 const menuKeys = () => [...menu()!.querySelectorAll("[data-menu-key]")].map((row) => row.getAttribute("data-menu-key"));
-const gear = () => host.querySelector<HTMLButtonElement>("[data-panel-gear]");
-const openSettings = () => click(gear());
+const closeButton = () => host.querySelector<HTMLButtonElement>("[data-panel-close]");
+const instructionsRow = () => host.querySelector<HTMLButtonElement>('[data-panel-edit="soul"]');
 // What BotSettingsDialog's window listener would do with the key: close the whole panel.
 const dialogCloses = vi.fn();
 const onWindowKey = (event: KeyboardEvent) => {
@@ -123,205 +126,206 @@ describe("named links into the bot panel", () => {
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     await settle();
-    expect(page()).toBe("settings");
+    expect(at()).toBe("card › where");
   });
 
   it("follows the same link again after the panel has moved on", async () => {
     openBotSettings(fixture.dispatch, "access");
     render("access");
     await settle();
-    expect(page()).toBe("settings");
+    expect(at()).toBe("card › where");
 
     click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
+    expect(at()).toBe("card");
 
     flushSync(() => openBotSettings(fixture.dispatch, "access"));
     render("access");
     await settle();
-    expect(page()).toBe("settings");
+    expect(at()).toBe("card › where");
   });
 
-  it("opens Bot settings with the Instructions pop-up for a soul link, and closes it when the panel moves on", async () => {
+  it("opens the Instructions setting in place on the card for a soul link, and closes it when the panel moves on", async () => {
     openBotSettings(fixture.dispatch, "soul");
     render("soul");
     await settle();
-    expect(page()).toBe("settings");
-    expect(host.querySelector('[data-stub-page="settings"]')?.getAttribute("data-popup")).toBe("instructions");
+    expect(at()).toBe("card › instructions");
     click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
-    openSettings();
-    expect(page()).toBe("settings");
-    expect(host.querySelector('[data-stub-page="settings"]')?.getAttribute("data-popup")).toBeNull();
+    expect(at()).toBe("card");
+    click(instructionsRow());
+    expect(at()).toBe("card › instructions");
+    openBotSettings(fixture.dispatch, "overview");
+    render("overview");
+    await settle();
+    expect(at()).toBe("card");
   });
 
-  it("scrolls a permissions link to Before it acts on the Bot settings page", async () => {
-    const scrolled = vi.mocked(HTMLElement.prototype.scrollIntoView);
+  it("opens a permissions link on the Access setting in place, at Before it acts", async () => {
     openBotSettings(fixture.dispatch, "permissions");
     render("permissions");
     await settle();
-    expect(page()).toBe("settings");
-    expect(scrolled.mock.contexts).toContain(host.querySelector('[data-panel-card="approval"]'));
+    expect(at()).toBe("card › access");
+    expect(host.querySelector("[data-setting-in-place] [data-popup-section]")?.getAttribute("data-popup-section")).toBe("approval");
   });
 
-  it("lands usage, history and overview links on the Details tab, with no Advanced page", async () => {
+  it("lands usage, history and overview links on the card, with nothing open in place and no Advanced section", async () => {
     for (const section of ["usage", "history", "overview"] as const) {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
-      expect([tab(), page()], section).toEqual(["details", null]);
+      expect(at(), section).toBe("card");
+      expect(host.querySelector("[data-bot-settings-section]"), section).toBeNull();
     }
   });
 
-  it("opens voice, visibility and Slack links on Bot settings, in the pop-up that holds them", async () => {
+  it("opens voice, visibility and Slack links in place on the card, in the setting that holds them", async () => {
     for (const [section, popup] of [["voice", "voice"], ["visibility", "access"], ["slack", "connect"]] as const) {
       openBotSettings(fixture.dispatch, section);
       render(section);
       await settle();
-      expect(page(), section).toBe("settings");
-      expect(host.querySelector('[data-stub-page="settings"]')?.getAttribute("data-popup"), section).toBe(popup);
+      expect(at(), section).toBe(`card › ${popup}`);
     }
   });
 });
 
-describe("the panel's tabs", () => {
-  it("are Activity and Library, opening on Activity, each drawing its own tab", async () => {
+describe("the card's Activity and Library", () => {
+  it("are sections of the card, after Permissions and before Manage, each drawing what its tab drew", async () => {
     render(null);
     await settle();
-    expect([...host.querySelectorAll('[role="tab"]')].map((element) => [element.getAttribute("data-panel-tab"), element.textContent]))
-      .toEqual([["details", "Activity"], ["library", "Library"]]);
-    expect(tab()).toBe("details");
-    const strip = host.querySelector('[role="tablist"]')!.className.split(" ");
-    expect(strip).toEqual(expect.arrayContaining(["sticky", "top-0", "bg-app"]));
-    expect(host.querySelector('[role="tab"]')!.parentElement!.className.split(" ")).toEqual(expect.arrayContaining(["rounded-full", "bg-ink/[0.05]"]));
-    expect(host.querySelector('[role="tab"]')!.className.split(" ")).toEqual(expect.arrayContaining(["h-[26px]", "text-[13px]", "bg-ink/[0.1]", "font-medium"]));
-    for (const id of ["library", "details"]) {
-      click(host.querySelector(`[data-panel-tab="${id}"]`));
-      expect(tab()).toBe(id);
-      expect(host.querySelector(`[data-stub-${id}]`), id).not.toBeNull();
+    expect([...host.querySelectorAll("[data-panel-card-view] [data-panel-card]")].map((element) => element.getAttribute("data-panel-card")))
+      .toEqual(["model", "computer", "approval", "activity", "library", "manage"]);
+    for (const [id, label, stub] of [["activity", "Activity", "details"], ["library", "Library", "library"]] as const) {
+      const section = host.querySelector(`section[data-panel-card="${id}"]`)!;
+      expect(section.getAttribute("aria-label")).toBe(label);
+      expect(section.textContent).toContain(label);
+      expect(section.querySelector(`[data-stub-${stub}]`), id).not.toBeNull();
     }
   });
 });
 
 describe("the panel's top", () => {
-  it("has a round Bot settings gear, then one round ⋯ menu that finds, shares the bot as a template or copies or downloads the conversation, then a round × at the row's end that closes the panel", async () => {
+  it("has only a round × at the row's end that closes the panel, with Bot settings' groups on the card itself and no gear or ⋯", async () => {
     render(null);
     await settle();
-    const top = [...host.querySelectorAll("button")].slice(0, 3);
-    expect(top.map((button) => button.getAttribute("aria-label") ?? button.getAttribute("title"))).toEqual(["Bot settings", "More", "Close settings"]);
-    expect(top[0]).toBe(gear());
-    expect(top[0]!.getAttribute("title")).toBe("Bot settings");
-    expect(top[0]!.className).toContain("rounded-full");
-    expect(top[1]).toBe(moreButton());
-    expect(top[2]!.hasAttribute("data-panel-close")).toBe(true);
-    expect(top[2]!.getAttribute("title")).toBe("Close settings");
-    expect(top[2]!.className).toContain("rounded-full");
-    expect(top[2]!.className, "pushed to the row's end").toContain("ms-auto");
-    expect(top[2]!.querySelector("svg")!.getAttribute("class")).toContain("lucide-x");
-    expect(host.querySelector(".lucide-chevron-left"), "no back chevron on the first page").toBeNull();
-    for (const button of top) expect(button.querySelector("span, svg")).not.toBeNull();
-    click(moreButton());
-    const keys = menuKeys();
-    expect(keys[0]).toBe("find");
-    expect(keys).not.toContain("bot-settings");
-    expect(keys.slice(-3)).toEqual(["publish", "copy", "download"]);
-    press(moreButton(), "Escape");
-    click(top[2]!);
+    const close = closeButton()!;
+    expect(host.querySelector("button")).toBe(close);
+    expect([...close.parentElement!.querySelectorAll("button")]).toEqual([close]);
+    expect(close.getAttribute("aria-label")).toBe("Close settings");
+    expect(close.getAttribute("title")).toBe("Close settings");
+    expect(close.className).toContain("rounded-full");
+    expect(close.className, "pushed to the row's end").toContain("ms-auto");
+    expect(close.querySelector("svg")!.getAttribute("class")).toContain("lucide-x");
+    expect(host.querySelector(".lucide-chevron-left"), "no back chevron on the card").toBeNull();
+    expect(host.querySelector("[data-panel-gear], [data-panel-more]")).toBeNull();
+    expect(host.querySelector("[data-panel-card-view] [data-panel-settings]")).not.toBeNull();
+    click(close);
     expect(onClose).toHaveBeenCalledOnce();
   });
 
-  it("adds the round Share button that opens who has access after the ⋯ menu on a team, with × still last", async () => {
+  it("keeps what the old ⋯ held: Publish under the card's Share, and Find, Copy and Download in the chat's title menu", async () => {
+    render(null);
+    await settle();
+    click(shareButton());
+    await settle();
+    expect(menuKeys().some((key) => key?.startsWith("publish:"))).toBe(true);
+    expect(menuKeys(), "no bot sharing off a team").not.toContain("share-bot");
+    press(shareButton(), "Escape");
+    let keys: string[] = [];
+    function TitleMenu() {
+      keys = useChatMoreItems(bot).items.map((item) => item.key);
+      return null;
+    }
+    flushSync(() => root.render(createElement(TitleMenu)));
+    expect(keys).toEqual(expect.arrayContaining(["find", "copy", "download"]));
+  });
+
+  it("offers Share among the card's quick actions on a team, opening who has access from its menu, with × still alone on top", async () => {
     fixture.config = { team: { name: "Acme" } };
     render(null);
     await settle();
-    const top = [...host.querySelectorAll("button")].slice(0, 4);
-    expect(top.map((button) => button.getAttribute("aria-label") ?? button.getAttribute("title"))).toEqual(["Bot settings", "More", "Share", "Close settings"]);
-    expect(top[1]).toBe(moreButton());
-    expect(top[2]!.hasAttribute("data-share-bot-button")).toBe(true);
-    expect(top[3]!.hasAttribute("data-panel-close")).toBe(true);
-    expect(top[3]!.className).toContain("ms-auto");
+    expect([...host.querySelectorAll("[data-panel-quick]")].map((element) => element.getAttribute("data-panel-quick"))).toEqual(["message", "screen", "share"]);
+    expect([...closeButton()!.parentElement!.querySelectorAll("button")]).toEqual([closeButton()]);
+    click(shareButton());
+    await settle();
+    expect(menuKeys()).toContain("share-bot");
+    press(shareButton(), "Escape");
   });
 
-  it("opens Bot settings from the header's gear on any tab, hides the gear on that page, with Back to Activity", async () => {
+  it("opens a Bot settings row in place on the card, with Back to the bot, and Back brings the card back", async () => {
     render(null);
     await settle();
-    click(host.querySelector('[data-panel-tab="library"]'));
-    openSettings();
-    expect(page()).toBe("settings");
-    const header = [...host.querySelector("[data-panel-page-header]")!.children];
-    expect(header.map((part) => part.hasAttribute("data-panel-back") ? "back" : part.tagName === "H3" ? part.textContent : part.contains(moreButton()) ? "actions" : part.outerHTML))
-      .toEqual(["back", "Bot settings", "actions"]);
-    expect(gear()).toBeNull();
-    click(moreButton());
-    expect(menuKeys()).not.toContain("bot-settings");
-    press(moreButton(), "Escape");
-    expect(host.querySelector("[data-panel-back]")!.getAttribute("aria-label")).toBe("Back to Activity");
+    click(instructionsRow());
+    expect(at()).toBe("card › instructions");
+    const header = [...host.querySelector("[data-setting-in-place] [data-panel-page-header]")!.children];
+    expect(header.map((part) => part.hasAttribute("data-panel-back") ? "back" : part.tagName === "H3" ? part.textContent : part.outerHTML))
+      .toEqual(["back", "Instructions"]);
+    expect(host.querySelector("[data-panel-quick-actions]")).toBeNull();
+    expect(host.querySelector("[data-panel-back]")!.getAttribute("aria-label")).toBe("Back to Scout");
     click(host.querySelector("[data-panel-back]"));
-    expect([tab(), page()]).toEqual(["details", null]);
-    expect(gear()).not.toBeNull();
+    expect(at()).toBe("card");
+    expect(host.querySelector("[data-panel-quick-actions]")).not.toBeNull();
   });
 
-  it("shows the gear in an inner page's header, before ⋯ in the same square style, and opens Bot settings from there", async () => {
+  it("gives an inner page a header of Back to the bot, its title and its own action, and Back brings the card back", async () => {
     openBotSettings(fixture.dispatch, "overview", { page: "threads" });
     render("overview");
     await settle();
-    const actions = [...host.querySelectorAll("[data-panel-page-header] button")];
-    expect(actions.indexOf(gear()!)).toBeGreaterThan(-1);
-    expect(actions.indexOf(gear()!)).toBe(actions.indexOf(moreButton()!) - 1);
-    expect(gear()!.className).toContain("rounded-lg");
-    expect(gear()!.className).not.toContain("rounded-full");
-    click(gear());
-    expect(page()).toBe("settings");
-    expect(gear()).toBeNull();
-  });
-
-  it.each([
-    ["ltr", { left: 60, right: 94 }, 60],
-    ["rtl", { left: 900, right: 934 }, 934 - 288],
-  ] as const)("opens the ⋯ menu from its start edge into the panel in %s, under the button", async (dir, edges, left) => {
-    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(288);
-    host.dir = dir;
-    host.style.direction = dir;
-    render(null);
-    await settle();
-    vi.spyOn(moreButton()!, "getBoundingClientRect").mockReturnValue({ ...edges, top: 13, bottom: 47, width: 34, height: 34, x: edges.left, y: 13, toJSON: () => ({}) });
-    click(moreButton());
-    await settle();
-    const sheet = menu() as HTMLElement;
-    expect(sheet.getAttribute("data-sidebar-popover-menu")).toBe("anchored");
-    expect(sheet.style.left).toBe(`${left}px`);
-    expect(sheet.style.top).toBe("53px");
-    press(moreButton(), "Escape");
+    const header = [...host.querySelector("[data-panel-page-header]")!.children];
+    expect(header.map((part) => part.hasAttribute("data-panel-back") ? "back" : part.tagName === "H3" ? part.textContent : part.querySelector("[data-conversations-new]") ? "new thread" : part.outerHTML))
+      .toEqual(["back", "Threads", "new thread"]);
+    expect(host.querySelector("[data-panel-back]")!.getAttribute("aria-label")).toBe("Back to Scout");
+    expect(host.querySelector("[data-panel-gear], [data-panel-more]")).toBeNull();
+    click(host.querySelector("[data-panel-back]"));
+    expect(at()).toBe("card");
   });
 
   it.each([
     ["ltr", { left: 950, right: 984 }, 984 - 288],
     ["rtl", { left: 40, right: 74 }, 40],
-  ] as const)("opens an inner page's ⋯ menu from its end edge into the panel in %s, under the button", async (dir, edges, left) => {
+  ] as const)("opens the Share menu from its end edge into the panel in %s, under the button", async (dir, edges, left) => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(288);
     host.dir = dir;
     host.style.direction = dir;
-    openBotSettings(fixture.dispatch, "skills");
-    render("skills");
-    await settle();
-    vi.spyOn(moreButton()!, "getBoundingClientRect").mockReturnValue({ ...edges, top: 13, bottom: 47, width: 32, height: 32, x: edges.left, y: 13, toJSON: () => ({}) });
-    click(moreButton());
-    await settle();
-    expect((menu() as HTMLElement).style.left).toBe(`${left}px`);
-    expect((menu() as HTMLElement).style.top).toBe("53px");
-    press(moreButton(), "Escape");
-  });
-
-  it("draws the home ⋯ round and raised when open, and an inner page's ⋯ square with a quiet fill when open", async () => {
     render(null);
     await settle();
-    expect(moreButton()!.className).toContain("rounded-full");
-    openSettings();
-    const trigger = moreButton()!;
-    expect(trigger.className).toContain("rounded-lg");
-    expect(trigger.className).not.toContain("rounded-full");
+    vi.spyOn(shareButton()!, "getBoundingClientRect").mockReturnValue({ ...edges, top: 13, bottom: 47, width: 34, height: 34, x: edges.left, y: 13, toJSON: () => ({}) });
+    click(shareButton());
+    await settle();
+    const sheet = menu() as HTMLElement;
+    expect(sheet.getAttribute("data-sidebar-popover-menu")).toBe("anchored");
+    expect(sheet.style.left).toBe(`${left}px`);
+    expect(sheet.style.top).toBe("53px");
+    press(shareButton(), "Escape");
+  });
+
+  it.each([
+    ["ltr", { left: 950, right: 984 }, 984 - 288],
+    ["rtl", { left: 40, right: 74 }, 40],
+  ] as const)("opens the Share menu above the button in %s when the card has scrolled it to the window's foot", async (dir, edges, left) => {
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(288);
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(200);
+    host.dir = dir;
+    host.style.direction = dir;
+    render(null);
+    await settle();
+    const top = window.innerHeight - 60;
+    vi.spyOn(shareButton()!, "getBoundingClientRect").mockReturnValue({ ...edges, top, bottom: top + 34, width: 34, height: 34, x: edges.left, y: top, toJSON: () => ({}) });
+    click(shareButton());
+    await settle();
+    expect((menu() as HTMLElement).style.left).toBe(`${left}px`);
+    expect((menu() as HTMLElement).style.top).toBe(`${top - 6 - 200}px`);
+    press(shareButton(), "Escape");
+  });
+
+  it("draws the Share quick action as its neighbours are drawn, and says when its menu is open", async () => {
+    render(null);
+    await settle();
+    const trigger = shareButton()!;
+    expect(trigger.className).toBe(host.querySelector('[data-panel-quick="message"]')!.className);
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
     click(trigger);
-    expect(trigger.querySelector("[data-panel-more]")!.className).toContain("bg-ink/[0.08]");
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
     press(trigger, "Escape");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });
 
   it("names the icon-only New thread and New routine in the page header", async () => {
@@ -339,23 +343,23 @@ describe("the panel's top", () => {
     expect([routine.getAttribute("aria-label"), routine.getAttribute("title"), routine.textContent]).toEqual(["New routine", "New routine", ""]);
   });
 
-  it("opens the ⋯ menu from the keyboard on its first item, closes it on Tab, and gives focus back to ⋯", async () => {
+  it("opens the Share menu from the keyboard on its first item, closes it on Tab, and gives focus back to Share", async () => {
     render(null);
     await settle();
-    moreButton()!.focus();
-    press(moreButton(), "ArrowDown");
+    shareButton()!.focus();
+    press(shareButton(), "ArrowDown");
     await settle();
     expect(menu()).not.toBeNull();
-    expect(document.activeElement?.getAttribute("data-menu-key")).toBe("find");
+    expect(document.activeElement).toBe(menu()!.querySelector("[data-menu-key]"));
     press(document.activeElement, "Tab");
     expect(menu()).toBeNull();
-    expect(document.activeElement).toBe(moreButton());
+    expect(document.activeElement).toBe(shareButton());
   });
 
-  it("closes an open ⋯ menu when the panel moves to another thread", async () => {
+  it("closes an open Share menu when the panel moves to another thread", async () => {
     render(null);
     await settle();
-    click(moreButton());
+    click(shareButton());
     expect(menu()).not.toBeNull();
     flushSync(() => root.render(createElement("aside", { role: "dialog" }, createElement(BotPanel, { bot: { ...bot, threadId: "thread-other" }, derived, linkedSection: null, onClose }))));
     expect(menu()).toBeNull();
@@ -459,57 +463,53 @@ describe("Escape in the bot panel", () => {
     back?.focus();
     const event = press(back, "Escape");
     expect(event.defaultPrevented).toBe(true);
-    expect([tab(), page()]).toEqual(["details", null]);
+    expect(at()).toBe("card");
     expect(dialogCloses).not.toHaveBeenCalled();
-    // On a tab, Escape is the dialog's: it closes the panel.
-    press(host.querySelector('[data-panel-tab="details"]'), "Escape");
+    // On the card, Escape is the dialog's: it closes the panel.
+    press(instructionsRow(), "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
 
-  it("closes the ⋯ menu first, on a tab and on a page, and only the next Escape reaches the panel", async () => {
+  it("closes the Share menu first, and goes back from a setting in place, before an Escape reaches the panel", async () => {
     render(null);
     await settle();
-    moreButton()?.focus();
-    click(moreButton());
+    shareButton()?.focus();
+    click(shareButton());
     expect(menu()).not.toBeNull();
-    press(moreButton(), "Escape");
+    press(shareButton(), "Escape");
     expect(menu()).toBeNull();
     expect(dialogCloses).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(moreButton());
+    expect(document.activeElement).toBe(shareButton());
 
-    flushSync(() => root.unmount());
-    root = createRoot(host);
-    await onPage();
-    moreButton()?.focus();
-    click(moreButton());
-    expect(menu()).not.toBeNull();
-    press(moreButton(), "Escape");
-    expect(menu()).toBeNull();
-    expect(page()).toBe("skills");
-    press(moreButton(), "Escape");
-    expect([tab(), page()]).toEqual(["details", null]);
+    click(instructionsRow());
+    await settle();
+    expect(at()).toBe("card › instructions");
+    press(document.activeElement, "Escape");
+    expect(at()).toBe("card");
     expect(dialogCloses).not.toHaveBeenCalled();
+    press(shareButton(), "Escape");
+    expect(dialogCloses).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps focus in the panel after Bot settings opens from ⋯ and after Back, so Escape goes back, then closes", async () => {
+  it("keeps focus in the panel after a setting opens in place and after Back, so Escape goes back, then closes", async () => {
     render(null);
     await settle();
-    moreButton()!.focus();
-    openSettings();
+    instructionsRow()!.focus();
+    click(instructionsRow());
     await settle();
-    expect(page()).toBe("settings");
+    expect(at()).toBe("card › instructions");
     expect(document.activeElement?.hasAttribute("data-panel-back")).toBe(true);
     press(document.activeElement, "Escape");
     await settle();
-    expect(page()).toBeNull();
-    expect(document.activeElement?.hasAttribute("data-panel-close")).toBe(true);
+    expect(at()).toBe("card");
+    expect(host.contains(document.activeElement)).toBe(true);
     expect(dialogCloses).not.toHaveBeenCalled();
 
-    openSettings();
+    click(instructionsRow());
     await settle();
     click(document.activeElement);
     await settle();
-    expect(page()).toBeNull();
+    expect(at()).toBe("card");
     expect(host.contains(document.activeElement)).toBe(true);
     press(document.activeElement, "Escape");
     expect(dialogCloses).toHaveBeenCalledTimes(1);

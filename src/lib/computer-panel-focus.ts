@@ -83,10 +83,10 @@ function entryTab(root: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-/** The first thing a keyboard user should reach: the active tab, or the close or back
- * button when the panel has no tab row. */
+/** The first thing a keyboard user should reach: the active tab, or the close
+ * button when no tab row is showing. */
 export function focusComputerPanelEntry(root: HTMLElement | null): void {
-  (entryTab(root) ?? root?.querySelector<HTMLElement>("[data-computer-panel-close], [data-computer-panel-back]"))?.focus();
+  (entryTab(root) ?? root?.querySelector<HTMLElement>("[data-computer-panel-close]"))?.focus();
 }
 
 /** A panel's side of the hand-off: the one-shot intent is taken on the first
@@ -139,7 +139,7 @@ function sidebarBotRow(botId: string): HTMLElement | null {
 export function releaseComputerPanelFocus(root: HTMLElement | null, botId: string): void {
   if (!root || !root.contains(document.activeElement)) return;
   const target = opener?.botId === botId && opener.element?.isConnected ? opener.element
-    : document.querySelector<HTMLElement>('[data-tour="computer"]')
+    : document.querySelector<HTMLElement>("[data-chathead-info]")
       ?? sidebarBotRow(botId)
       ?? document.querySelector<HTMLElement>('[data-tour="composer"] textarea');
   target?.focus();

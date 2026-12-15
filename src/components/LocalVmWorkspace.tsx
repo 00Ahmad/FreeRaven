@@ -1,6 +1,5 @@
 import {
   AlertTriangle,
-  Hand,
   Loader2,
   Monitor,
   RefreshCw,
@@ -35,6 +34,7 @@ import {
 } from "@/lib/local-vm-workspace";
 import { z } from "zod";
 import { Select } from "./Select";
+import { ControlButton, ScreenToolbar } from "./screen-viewer/ScreenToolbar";
 import { productName } from "@/lib/brand";
 import { randomUuid } from "@/lib/random-uuid";
 import { useNativeViewObscured } from "@/lib/native-view-obscured";
@@ -365,28 +365,12 @@ function LocalVmPane({
             {active ? t("vm.workspace.youHaveControl") : heldElsewhere ? t("vm.workspace.controlElsewhere") : label}
           </div>
         </div>
-        {bot && active ? (
-          <button
-            type="button"
-            onClick={onRelease}
-            disabled={controlPending}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-accent px-2.5 py-2 text-[12px] font-medium text-white hover:brightness-110 disabled:opacity-50"
-          >
-            {controlPending ? <Loader2 size={13} className="animate-spin" /> : <Hand size={13} />}
-            {t("vm.workspace.handBack")}
-          </button>
-        ) : bot ? (
-          <button
-            type="button"
-            onClick={() => onTake(bot.id)}
-            disabled={!canDrive || controlPending || heldElsewhere}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-raised px-2.5 py-2 text-[12px] text-ink hover:bg-raised-hover disabled:opacity-45"
-            title={t("vm.workspace.takeControlTitle")}
-          >
-            {controlPending ? <Loader2 size={13} className="animate-spin" /> : <Hand size={13} />}
-            {heldElsewhere ? t("vm.workspace.heldElsewhere") : t("vm.workspace.takeControl")}
-          </button>
-        ) : null}
+        {bot && <ScreenToolbar control={active ? (
+          <ControlButton label={t("vm.workspace.handBack")} busy={controlPending} disabled={controlPending} onClick={onRelease} />
+        ) : (
+          <ControlButton label={heldElsewhere ? t("vm.workspace.heldElsewhere") : t("vm.workspace.takeControl")} title={t("vm.workspace.takeControlTitle")}
+            busy={controlPending} disabled={!canDrive || controlPending || heldElsewhere} onClick={() => onTake(bot.id)} />
+        )} />}
       </div>
 
       <div

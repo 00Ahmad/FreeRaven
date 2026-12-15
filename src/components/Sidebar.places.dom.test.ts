@@ -203,14 +203,22 @@ describe("all places", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "error", message: "Mac mini didn't open. Try again in a moment." });
   });
 
-  it("makes a new bot in the place whose ＋ was chosen", async () => {
+  it("makes a new bot in the place whose ＋ was chosen; this computer's ＋ opens the New bot sheet", async () => {
     await shows(said([computer, cloud(), mini()]));
     await click(q(`[data-place-header="${MINI}"] [data-place-new-bot]`));
     expect(page.newBot).toHaveBeenCalledWith(MINI);
     await click(q('[data-place-header="cloud"] [data-place-new-bot]'));
     expect(page.newBot).toHaveBeenLastCalledWith();
+    expect(document.querySelector("[data-new-bot-sheet]")).toBeNull();
     await click(q('[data-place-header="computer"] [data-place-new-bot]'));
-    expect(dispatch).toHaveBeenCalledWith({ type: "newBot" });
+    expect(page.newBot).toHaveBeenCalledTimes(2);
+    const sheet = document.querySelector<HTMLElement>("[data-new-bot-sheet]");
+    expect(sheet).not.toBeNull();
+    expect([...sheet!.querySelectorAll("[data-new-bot-choice]")].map((choice) => choice.getAttribute("data-new-bot-choice"))).toEqual(["ai", "studio", "blank"]);
+    await click(sheet!.querySelector<HTMLElement>('[data-new-bot-choice="blank"]'));
+    expect(document.querySelector("[data-new-bot-sheet]")).toBeNull();
+    await vi.waitFor(() => expect(document.querySelector('[role="dialog"]:not([data-new-bot-sheet])'), "Set it up yourself opens the New bot form").not.toBeNull(), { timeout: 10_000 });
+    expect(page.newBot).toHaveBeenCalledTimes(2);
   });
 
   it.each([false, true])("makes a new bot on a server through this computer's server with that server's own defaults, and opens it here (advanced: %s)", async (advanced) => {

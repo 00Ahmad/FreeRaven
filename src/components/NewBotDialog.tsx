@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Loader2, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Loader2, Plus, Trash2, X } from "lucide-react";
 import { api, BotEditorStore, useStore, type Bot, type InstanceInfo, type ModelSelection } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { BotCreationDraft, EMPTY_BOT_DEFAULTS } from "@/lib/bot-creation-draft";
@@ -13,9 +13,10 @@ import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 import { useOwnerOrAdmin } from "@/lib/use-owner-or-admin";
 import { useAdvancedMode } from "@/lib/interface-mode";
-import { announceNewBot, reportsToFor, startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
+import { announceNewBot, freeName, reportsToFor, startingTemplate, type BotDefaultsAnswer } from "@/lib/new-bot";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useTeamPeople } from "@/state/team-people";
+import { setTeamSide } from "@/state/team-side";
 import { visibilityFromForm, type VisibilityMode } from "./bot-settings/VisibilitySection";
 import type { Routine } from "@/lib/routines";
 import { IdentitySection } from "./bot-settings/IdentitySection";
@@ -52,9 +53,11 @@ interface NewBotDialogProps {
   defaultsMode?: boolean; onClose: () => void; onCreated?: (bot: Bot) => void | Promise<void>;
   /** A ready-made bot from the Templates gallery, filled in over the person's New bot defaults. */
   readyBotId?: string;
+  /** New bot's own form: name and role first, the rest under More options; `section` files it in a department. */
+  quick?: { section?: string };
 }
 
-function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: NewBotDialogProps) {
+function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId, quick }: NewBotDialogProps) {
   const isTop = useIsTopLayer();
   const parent = useStore();
   const [, render] = useState(0);
@@ -80,6 +83,10 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: 
   const dialog = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const quickForm = quick !== undefined;
+  const quickSection = quick?.section;
+  const botsRef = useRef(parent.state.bots);
+  botsRef.current = parent.state.bots;
   const [checkerModel, setCheckerModel] = useState<{ other: ModelSelection | null; start: ModelSelection } | undefined>(undefined);
   useEffect(() => {
     let cancelled = false;
@@ -92,12 +99,13 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: 
         const start = ready?.checker ? checkerTemplate(template, result.checkerModelSelection) : template;
         const next = new BotCreationDraft(start, () => render(value => value + 1));
         if (ready) next.role = ready.id;
+        if (quickForm) next.patch({ name: freeName(next.bot.name, botsRef.current), ...(quickSection !== undefined ? { section: quickSection } : {}) });
         if (ready?.checker && start.profile.modelSelection) setCheckerModel({ other: result.checkerModelSelection ?? null, start: start.profile.modelSelection });
         setDraft(next);
         setReady(true);
       }).catch(cause => { if (!cancelled) setError(String(cause)); });
     return () => { cancelled = true; };
-  }, [defaultsMode, readyBotId]);
+  }, [defaultsMode, readyBotId, quickForm, quickSection]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   useEffect(() => () => draft.dispose(), [draft]);
   // Disabling the focused Create button drops focus to the page in Chromium.
@@ -135,6 +143,7 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: 
       else {
         const { bot, warnings, paused } = await createConfiguredBot(draft, undefined, undefined, undefined, visibility?.ok ? visibility.visibility : undefined,
           team ? reportsToFor(chosenOwner, draft.bot.section, parent.state.bots, team) ?? undefined : undefined);
+        if (quick && team && (everyone || bot.section?.trim())) setTeamSide("team");
         announceNewBot(parent.dispatch, bot, warnings, { showThreads, source: draft.preset ? "preset" : draft.role ? "template" : "blank", role: draft.role, paused });
         try { await onCreated?.(bot); }
         catch (cause) { parent.dispatch({ type: "error", message: cause instanceof Error ? cause.message : String(cause) }); }
@@ -163,57 +172,68 @@ function NewBotEditor({ defaultsMode = false, onClose, onCreated, readyBotId }: 
     },
   };
   const title = defaultsMode ? t("newBot.defaults") : t("sidebar.newBot");
+  const owner = team && !defaultsMode ? { value: reportsToFor(chosenOwner, bot.section, parent.state.bots, team), choose: setChosenOwner } : undefined;
+  const audienceRow = <>
+    {team && !defaultsMode && teamName && <WhoCanUse team={teamName} department={bot.section?.trim() || undefined} everyone={everyone} disabled={saving} onChange={setEveryone} />}
+    {choosesVisibility && (
+      <div className="flex flex-wrap items-center gap-2 px-5 pt-3 text-[13px] text-ink-secondary" data-new-bot-visibility>
+        <label className="flex items-center gap-2">
+          {t("botSettings.visibility.title")}
+          <Select size="sm"
+            value={audience}
+            disabled={saving}
+            onChange={(event) => setAudience(event.target.value as VisibilityMode)}
+          >
+            <option value="everyone">{t("botSettings.visibility.everyone")}</option>
+            <option value="admins">{t("botSettings.visibility.admins")}</option>
+            <option value="people">{t("botSettings.visibility.people")}</option>
+          </Select>
+        </label>
+        {audience === "people" && (
+          <input
+            value={people}
+            disabled={saving}
+            onChange={(event) => setPeople(event.target.value)}
+            placeholder={t("botSettings.visibility.peoplePlaceholder")}
+            aria-label={t("botSettings.visibility.peopleLabel")}
+            className="min-w-[16rem] flex-1 rounded-lg border border-hairline/40 bg-inset px-3 py-1.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
+          />
+        )}
+      </div>
+    )}
+  </>;
+  const editorBody = (children: ReactNode) => ready && <fieldset disabled={saving} className="min-w-0">
+    <BotEditorStore value={scopedStore}><BotEditorContext.Provider value={{ request: draft.request, draft: true, uploadAvatar: draft.uploadAvatar }}>
+      {children}
+    </BotEditorContext.Provider></BotEditorStore>
+  </fieldset>;
+  const loading = !ready && !error && <div role="status" className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 size={16} className="animate-spin" />{t("newBot.loading")}</div>;
   return <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-3 sm:p-5" hidden={!defaultsMode && parent.state.appSettingsOpen}>
     <div ref={dialog} role="dialog" aria-modal="true" aria-label={title} aria-busy={saving} tabIndex={-1}
-      className="flex h-[min(760px,94dvh)] w-full max-w-[900px] flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel shadow-2xl outline-none">
+      className={cn("flex w-full flex-col overflow-hidden rounded-2xl border border-hairline/50 bg-panel shadow-2xl outline-none",
+        quick ? "max-h-[94dvh] max-w-[520px]" : "h-[min(760px,94dvh)] max-w-[900px]")}>
       <div className="flex shrink-0 items-center justify-between border-b border-hairline/40 px-5 py-4">
         <h2 className="text-[17px] font-semibold text-ink">{title}</h2>
         <button type="button" onClick={() => closeRef.current()} aria-label={t("common.close")}
           className="flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-secondary hover:bg-control hover:text-ink disabled:opacity-40"><X size={18} className="pointer-events-none" /></button>
       </div>
         {ready && checkerModel !== undefined && <CheckerModelLine bot={bot} {...checkerModel} instances={parent.state.instances} />}
-        {team && !defaultsMode && teamName && <WhoCanUse team={teamName} department={bot.section?.trim() || undefined} everyone={everyone} disabled={saving} onChange={setEveryone} />}
-        {choosesVisibility && (
-          <div className="flex flex-wrap items-center gap-2 px-5 pt-3 text-[13px] text-ink-secondary" data-new-bot-visibility>
-            <label className="flex items-center gap-2">
-              {t("botSettings.visibility.title")}
-              <Select size="sm"
-                value={audience}
-                disabled={saving}
-                onChange={(event) => setAudience(event.target.value as VisibilityMode)}
-              >
-                <option value="everyone">{t("botSettings.visibility.everyone")}</option>
-                <option value="admins">{t("botSettings.visibility.admins")}</option>
-                <option value="people">{t("botSettings.visibility.people")}</option>
-              </Select>
-            </label>
-            {audience === "people" && (
-              <input
-                value={people}
-                disabled={saving}
-                onChange={(event) => setPeople(event.target.value)}
-                placeholder={t("botSettings.visibility.peoplePlaceholder")}
-                aria-label={t("botSettings.visibility.peopleLabel")}
-                className="min-w-[16rem] flex-1 rounded-lg border border-hairline/40 bg-inset px-3 py-1.5 text-[13px] text-ink placeholder:text-ink-secondary focus:outline-none"
-              />
-            )}
-          </div>
-        )}
+      {quick ? <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+        {loading}
+        {editorBody(<QuickBotForm draft={draft} owner={owner} audience={audienceRow} />)}
+      </div> : <>
+        {audienceRow}
       <div className="flex min-h-0 flex-1 flex-col sm:flex-row">
         <nav aria-label={t("newBot.sections")} className="flex shrink-0 gap-1 overflow-x-auto border-b border-hairline/40 p-2 sm:w-40 sm:flex-col sm:border-b-0 sm:border-r">
           {sections.map(label => <button key={label} type="button" onClick={() => setActive(label)} aria-current={active === label ? "page" : undefined}
             className={cn("shrink-0 rounded-lg px-3 py-2 text-left text-[13px]", active === label ? "bg-control text-ink" : "text-ink-secondary hover:bg-control/50")}>{t(SECTION_KEYS[label])}</button>)}
         </nav>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-5">
-          {!ready && !error && <div role="status" className="flex items-center gap-2 text-[13px] text-ink-secondary"><Loader2 size={16} className="animate-spin" />{t("newBot.loading")}</div>}
-          {ready && <fieldset disabled={saving} className="min-w-0">
-            <BotEditorStore value={scopedStore}><BotEditorContext.Provider value={{ request: draft.request, draft: true, uploadAvatar: draft.uploadAvatar }}>
-              <DraftSection active={active} draft={draft} defaultsMode={defaultsMode}
-                owner={team && !defaultsMode ? { value: reportsToFor(chosenOwner, bot.section, parent.state.bots, team), choose: setChosenOwner } : undefined} />
-            </BotEditorContext.Provider></BotEditorStore>
-          </fieldset>}
+          {loading}
+          {editorBody(<DraftSection active={active} draft={draft} defaultsMode={defaultsMode} owner={owner} />)}
         </div>
       </div>
+      </>}
       {error && <p role="alert" className="max-h-24 overflow-y-auto border-t border-hairline/40 px-5 py-3 text-[13px] text-danger">{error}</p>}
       <div className="flex shrink-0 justify-end gap-2 border-t border-hairline/40 px-5 py-3">
         <button type="button" onClick={() => closeRef.current()} className="rounded-lg px-4 py-2 text-[13px] text-ink-secondary hover:bg-control">{t("common.cancel")}</button>
@@ -250,29 +270,31 @@ function WhoCanUse({ team, department, everyone, disabled, onChange }: { team: s
   </label>;
 }
 
-function DraftSection({ active, draft, defaultsMode, owner }: { active: Section; draft: BotCreationDraft; defaultsMode: boolean;
-  owner?: { value: string | null; choose(email: string): void } }) {
+type Owner = { value: string | null; choose(email: string): void };
+
+function useDepartmentSoul(bot: Bot) {
+  const initial = useRef<string>(bot.soul ?? "");
+  const inherited = useRef<string | null>(bot.soul?.trim() ? (bot.soul ?? "") : null);
+  return { initial, inherited };
+}
+
+function DepartmentAndOwner({ draft, defaultsMode, owner, soul }: { draft: BotCreationDraft; defaultsMode: boolean; owner?: Owner;
+  soul: ReturnType<typeof useDepartmentSoul> }) {
   const bot = draft.bot;
   const { departmentMeta, sections, bots } = useStoreSelector(
     (s) => ({ departmentMeta: s.departmentMeta, sections: s.sections, bots: s.bots }),
     sameFields,
   );
   const team = useTeamPeople();
-  const derived = useBotSettingsDerived(bot);
-  const initialOrgSoulRef = useRef<string>(bot.soul ?? "");
-  const inheritedSoulRef = useRef<string | null>(bot.soul?.trim() ? (bot.soul ?? "") : null);
-  if (active === "Identity") return <div className="space-y-4">
-    <StartingRole draft={draft} defaultsMode={defaultsMode} />
-    <IdentitySection bot={bot} patch={derived.patch} activeState={derived.activeState} mascotMotion={null}
-      namePlaceholder={defaultsMode ? t("newBot.randomName") : undefined} />
+  return <>
     <label className="block text-[13px] text-ink-secondary">{t("newBot.team")}
       <Select size="lg" className="mt-1.5 w-full" value={bot.section ?? ""} onChange={event => {
         const nextSection = event.target.value;
         const deptDefaults = !defaultsMode && nextSection ? departmentMeta.defaults?.[nextSection] : undefined;
         const currentSoul = bot.soul ?? "";
-        const canReplaceSoul = !currentSoul.trim() || (inheritedSoulRef.current !== null && currentSoul === inheritedSoulRef.current);
-        const nextSoul = canReplaceSoul ? (deptDefaults?.soul ?? initialOrgSoulRef.current) : undefined;
-        if (canReplaceSoul) inheritedSoulRef.current = nextSoul?.trim() ? nextSoul : null;
+        const canReplaceSoul = !currentSoul.trim() || (soul.inherited.current !== null && currentSoul === soul.inherited.current);
+        const nextSoul = canReplaceSoul ? (deptDefaults?.soul ?? soul.initial.current) : undefined;
+        if (canReplaceSoul) soul.inherited.current = nextSoul?.trim() ? nextSoul : null;
         draft.patch({
           section: nextSection,
           ...(deptDefaults?.approvalMode ? { approvalMode: deptDefaults.approvalMode } : {}),
@@ -295,6 +317,39 @@ function DraftSection({ active, draft, defaultsMode, owner }: { active: Section;
       </Select>
       <span className="mt-1 block text-[12px]">{t("lookedAfter.pickHint")}</span>
     </label>}
+  </>;
+}
+
+function QuickBotForm({ draft, owner, audience }: { draft: BotCreationDraft; owner?: Owner; audience: ReactNode }) {
+  const bot = draft.bot;
+  const derived = useBotSettingsDerived(bot);
+  const soul = useDepartmentSoul(bot);
+  const [more, setMore] = useState(false);
+  return <div className="space-y-4" data-new-bot-form="">
+    <IdentitySection bot={bot} patch={derived.patch} activeState={derived.activeState} mascotMotion={null} />
+    <StartingRole draft={draft} defaultsMode={false} />
+    <button type="button" aria-expanded={more} onClick={() => setMore(!more)} data-new-bot-more=""
+      className="flex items-center gap-1.5 rounded-md px-1 py-1 text-[13px] font-medium text-accent-text hover:underline">
+      {t("routines.editor.more")}<ChevronDown size={14} aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", more && "rotate-180")} />
+    </button>
+    {more && <div className="space-y-4">
+      <DepartmentAndOwner draft={draft} defaultsMode={false} owner={owner} soul={soul} />
+      <div className="-mx-4 sm:-mx-5">{audience}</div>
+      <section className="space-y-2"><h3 className="text-[13px] font-medium text-ink">{t("botSettings.sections.memory")}</h3><DraftMemory draft={draft} /></section>
+      <section className="space-y-2"><h3 className="text-[13px] font-medium text-ink">{t("computer.routines.create")}</h3><DraftRoutines draft={draft} /></section>
+    </div>}
+  </div>;
+}
+
+function DraftSection({ active, draft, defaultsMode, owner }: { active: Section; draft: BotCreationDraft; defaultsMode: boolean; owner?: Owner }) {
+  const bot = draft.bot;
+  const derived = useBotSettingsDerived(bot);
+  const soul = useDepartmentSoul(bot);
+  if (active === "Identity") return <div className="space-y-4">
+    <StartingRole draft={draft} defaultsMode={defaultsMode} />
+    <IdentitySection bot={bot} patch={derived.patch} activeState={derived.activeState} mascotMotion={null}
+      namePlaceholder={defaultsMode ? t("newBot.randomName") : undefined} />
+    <DepartmentAndOwner draft={draft} defaultsMode={defaultsMode} owner={owner} soul={soul} />
   </div>;
   if (active === "Soul") return <SoulSection bot={bot} patch={derived.patch} />;
   if (active === "Skills") return <SkillsSection bot={bot} />;

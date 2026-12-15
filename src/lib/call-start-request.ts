@@ -9,6 +9,11 @@ export function requestCallStart(targetId: string, mode: CallMode): void {
   for (const listener of Array.from(listeners.get(targetId) ?? [])) listener(mode);
 }
 
+/** Whether a call button for this target is on screen to take a request. */
+export function answersCallStart(targetId: string): boolean {
+  return (listeners.get(targetId)?.size ?? 0) > 0;
+}
+
 export function onCallStartRequest(targetId: string, listener: (mode: CallMode) => void): () => void {
   const set = listeners.get(targetId) ?? new Set();
   set.add(listener);

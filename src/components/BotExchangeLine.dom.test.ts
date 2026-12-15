@@ -11,6 +11,7 @@ import type { Bot, Message } from "@/state/store";
 const fixture = vi.hoisted(() => ({
   api: vi.fn(),
   load: vi.fn(),
+  dispatch: vi.fn(),
   listeners: new Set<LiveFrameListener>(),
 }));
 const bot = (id: string, name: string, threadId: string, extra: Partial<Bot> = {}): Bot => ({
@@ -36,9 +37,13 @@ vi.mock("./Avatar", () => ({
   BotAvatar: ({ bot: shown }: { bot: Bot }) => createElement("span", { "data-avatar": shown.id }),
   InitialsAvatar: ({ initials }: { initials: string }) => createElement("span", { "data-avatar": initials }),
 }));
+vi.mock("@/state/store-ref", async (importOriginal) => ({
+  ...await importOriginal<typeof import("@/state/store-ref")>(),
+  useStoreRef: () => ({ dispatch: fixture.dispatch, state: () => ({ bots: [pepper, helper], groups: [] }) }),
+}));
 import { ApiError } from "@/state/api";
-import { BotExchangeLine } from "./BotExchangeLine";
 import { HandoffExchangeHost } from "./HandoffExchange";
+import { HelpersCard } from "./helpers-card/HelpersCard";
 
 const root = (): JobNodeRead => ({ id: "root", botId: "pepper", botName: "Pepper", threadId: "chat-1", status: "running", reply: "required", createdAt: 5_100 });
 const handoff = (extra: Partial<JobNodeRead> = {}): JobNodeRead => ({
@@ -61,6 +66,8 @@ beforeEach(() => {
   fixture.listeners.clear();
   fixture.load.mockReset();
   fixture.api.mockReset();
+  fixture.dispatch.mockReset();
+  localStorage.clear();
   current = job([root(), handoff()]);
   stop = () => ({ ok: true, outcome: "stopped" });
   fixture.api.mockImplementation(async (path: string, init?: { method?: string; signal?: AbortSignal }) => {
@@ -87,9 +94,12 @@ const settle = async () => {
   flushSync(() => {});
 };
 const render = (shown: Bot = { ...pepper, busy: true }) => flushSync(() => view.render(createElement(HandoffExchangeHost, {
-  bot: shown, children: createElement("main", { "data-chat": "" }, createElement(BotExchangeLine), createElement("textarea")),
+  bot: shown, children: createElement("main", { "data-chat": "" }, createElement(HelpersCard, { lead: shown }), createElement("textarea")),
 })));
 const line = () => host.querySelector<HTMLButtonElement>("[data-bot-exchange]");
+const row = (id: string) => host.querySelector<HTMLElement>(`[data-helper-row="${id}"]`);
+const pill = (id: string) => row(id)?.querySelector("[data-helper-status]")?.textContent;
+const fold = () => host.querySelector<HTMLButtonElement>("[data-bot-exchange-line] button[aria-expanded]")!;
 const status = () => host.querySelector("[data-bot-exchange-status]");
 const stopButton = () => host.querySelector<HTMLButtonElement>("[data-bot-exchange-stop]");
 
@@ -100,26 +110,103 @@ async function openExchange() {
   await settle();
 }
 
-describe("the bot exchange line", () => {
+describe("the helpers card", () => {
   it("reads the job from the person's latest message and holds the next read while the bots work", async () => {
     render();
     await settle();
     expect(reads()[0]![0]).toBe("/api/threads/chat-1/job?since=5000");
     expect(reads()[1]![0]).toBe("/api/threads/chat-1/job?since=5000&wait=25000&version=v1");
-    expect(line()!.textContent).toBe("PepperEngineer·working…");
-    expect(line()!.getAttribute("aria-label")).toBe("Open the exchange between Pepper and Engineer · working…");
+    expect(row("h1")!.textContent).toBe("EngineerEngineer is working on it…WorkingOpen");
+    expect(row("h1")!.querySelector("[data-avatar]")!.getAttribute("data-avatar")).toBe("engineer");
+    expect(line()!.getAttribute("aria-label")).toBe("Open the exchange between Pepper and Engineer · Working");
     expect(host.querySelector("[data-bot-exchange-line]")!.getAttribute("role")).toBe("status");
   });
 
   it.each([
-    [{ status: "queued" }, "asking…"],
-    [{ status: "needs_input" }, "needs you"],
-    [{ status: "waiting" }, "working…"],
-  ] as const)("shows %o as %s", async (record, text) => {
+    [{ status: "queued" }, "Waiting", "Pepper is asking Engineer…"],
+    [{ status: "needs_input" }, "Needs you", "Engineer is waiting for your answer in its conversation"],
+    [{ status: "waiting" }, "Working", "Engineer is working on it…"],
+  ] as const)("shows %o as %s", async (record, text, subtitle) => {
     current = job([root(), handoff(record)]);
     render();
     await settle();
-    expect(line()!.textContent).toBe(`PepperEngineer·${text}`);
+    expect(pill("h1")).toBe(text);
+    expect(row("h1")!.querySelector("[data-helper-subtitle]")!.textContent).toBe(subtitle);
+    expect(line()!.getAttribute("aria-label")).toBe(`Open the exchange between Pepper and Engineer · ${text}`);
+  });
+
+  it("says who the lead handed work to, with a count for each status", async () => {
+    current = job([root(), handoff(), handoff({ id: "h2", createdAt: 11_000 }), handoff({ id: "h3", botId: "scout", botName: "Scout", status: "needs_input", createdAt: 12_000 })]);
+    render();
+    await settle();
+    expect(fold().textContent).toBe("Pepper handed work to 2 bots1 needs you2 working");
+    expect(Array.from(host.querySelectorAll("[data-helper-row]")).map((item) => item.getAttribute("data-helper-row"))).toEqual(["h3", "h1", "h2"]);
+  });
+
+  it("names each task by its conversation's title, asks the helper's question, and gives a finished helper's answer", async () => {
+    current = job([root(),
+      handoff({ threadTitle: "Count the rows" }),
+      handoff({ id: "h2", botId: "scout", botName: "Scout", threadId: "work-2", status: "needs_input", threadTitle: "Pick the colours", question: "Is the darker blue OK?" }),
+      handoff({ id: "h3", botId: "scout", botName: "Scout", threadId: "work-3", status: "completed", finishedAt: 20_000, result: "Found 5 sites\nand 1 file" }),
+    ]);
+    render();
+    await settle();
+    expect(row("h1")!.textContent).toContain("Engineer · Count the rows");
+    expect(row("h2")!.querySelector("[data-helper-subtitle]")!.textContent).toBe("Is the darker blue OK?");
+    expect(row("h3")!.querySelector("[data-helper-subtitle]")!.textContent).toBe("Found 5 sites and 1 file");
+    expect(pill("h3")).toBe("Done");
+  });
+
+  it("answers a helper that needs the person where its question waits: the helper's conversation", async () => {
+    current = job([root(), handoff({ status: "needs_input", question: "Which sheet?" })]);
+    render();
+    await settle();
+    expect(row("h1")!.querySelectorAll("[data-helper-answer]")).toHaveLength(1);
+    flushSync(() => row("h1")!.querySelector<HTMLButtonElement>("[data-helper-answer]")!.click());
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "revealThread", threadId: "work-1" });
+    expect(host.querySelector("[data-handoff-exchange]")).toBeNull();
+  });
+
+  it("offers Answer only while the helper needs the person", async () => {
+    current = job([root(), handoff()]);
+    render();
+    await settle();
+    expect(host.querySelector("[data-helper-answer]")).toBeNull();
+  });
+
+  it("names the asker of a hand-off the lead did not make", async () => {
+    current = job([root(), handoff({ status: "waiting" }), handoff({ id: "h2", parentId: "h1", botId: "scout", botName: "Scout", threadId: "work-2", createdAt: 11_000 })]);
+    render();
+    await settle();
+    expect(row("h1")!.textContent).not.toContain("⇄");
+    expect(row("h2")!.querySelector("p")!.textContent).toBe("EngineerScout");
+    expect(row("h2")!.querySelector("p")!.getAttribute("title")).toBe("Engineer ⇄ Scout");
+    expect(row("h2")!.querySelector("[data-bot-exchange]")!.getAttribute("aria-label")).toBe("Open the exchange between Engineer and Scout · Working");
+  });
+
+  it("folds to its one line, and stays folded for this conversation", async () => {
+    render();
+    await settle();
+    const list = () => host.querySelector<HTMLElement>("[data-bot-exchange-line] ul")!;
+    expect(fold().getAttribute("aria-expanded")).toBe("true");
+    expect(fold().getAttribute("aria-controls")).toBe(list().id);
+    expect(list().hidden).toBe(false);
+    flushSync(() => fold().click());
+    expect(fold().getAttribute("aria-expanded")).toBe("false");
+    expect(list().hidden).toBe(true);
+    flushSync(() => view.unmount());
+    view = createRoot(host);
+    render();
+    await settle();
+    expect(list().hidden).toBe(true);
+    flushSync(() => fold().click());
+    expect(list().hidden).toBe(false);
+  });
+
+  it("shows nothing where no pane beside the chat can open an exchange", async () => {
+    flushSync(() => view.render(createElement(HelpersCard, { lead: pepper })));
+    await settle();
+    expect(host.querySelector("[data-bot-exchange-line]")).toBeNull();
   });
 
   it("goes quiet once the bots are done: one read, nothing held, and no line left", async () => {
@@ -135,11 +222,13 @@ describe("the bot exchange line", () => {
     [{ status: "cancelled", outcome: "stopped", finishedAt: 22_000 }],
     [{ status: "failed", outcome: "expired", finishedAt: 70_000 }],
     [{ status: "failed", outcome: "error", finishedAt: 13_000 }],
-  ] as const)("drops an exchange from the line once it ends (%o), keeping the open ones", async (record) => {
+  ] as const)("keeps an exchange that ended (%o) on the card, after the open ones, with how it ended", async (record) => {
     current = job([root(), handoff({ id: "h0", createdAt: 9_000, ...record }), handoff()]);
     render();
     await settle();
-    expect(Array.from(host.querySelectorAll("[data-bot-exchange]")).map((chip) => chip.getAttribute("data-bot-exchange"))).toEqual(["h1"]);
+    expect(Array.from(host.querySelectorAll("[data-bot-exchange]")).map((chip) => chip.getAttribute("data-bot-exchange"))).toEqual(["h1", "h0"]);
+    expect(host.querySelector('[data-bot-exchange="h0"]')!.getAttribute("data-state")).not.toBe("working");
+    expect(pill("h0")).toBe({ completed: "Done", cancelled: "Stopped", failed: "outcome" in record && record.outcome === "expired" ? "Expired" : "Failed" }[record.status]);
   });
 
   it("takes a chip off the line when its exchange ends, and the line with it once none is open", async () => {

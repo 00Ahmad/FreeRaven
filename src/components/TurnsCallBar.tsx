@@ -1,14 +1,17 @@
 import type { ReactNode } from "react";
-import { Loader2, Mic, MicOff, PhoneOff, Square } from "lucide-react";
+import { Loader2, Square } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { CallNote } from "./CallNote";
+import type { PushToTalk } from "@/lib/push-to-talk";
+import { CallControlsRow } from "./call-controls/CallControlsRow";
+import { PushToTalkButton } from "./call-controls/PushToTalkButton";
+import { CALL_BAR, CALL_BUTTON } from "./call-controls/call-controls";
 import type { KeyId } from "./keys/key-catalog";
 
 export type TurnsPhase = "listening" | "sending" | "working" | "speaking";
 
-const BUTTON = "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors";
 const BARS = [0.55, 1, 0.75, 0.4];
 
 function LevelMeter({ level }: { level: number }) {
@@ -29,8 +32,9 @@ function LevelMeter({ level }: { level: number }) {
  * chat above it keeps showing what was said and answered. */
 export function TurnsCallBar({
   callId, label, keysHint, avatar, name, phase, status, words, wordsQuiet, level, muted, reading, note, noteFix, error,
-  onMute, onEnd, onStopReading, onRetry,
+  pushToTalk, onMute, onEnd, onStopReading, onRetry,
 }: {
+  pushToTalk: PushToTalk;
   callId: string;
   label: string;
   keysHint: string;
@@ -51,14 +55,13 @@ export function TurnsCallBar({
   onStopReading: () => void;
   onRetry: () => void;
 }) {
-  const muteLabel = muted ? t("call.live.unmute") : t("call.live.mute");
   return (
     <div
       role="region"
       aria-label={label}
       title={keysHint}
       data-turns-call-bar={phase}
-      className="pointer-events-auto mx-5 mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-success/40 bg-panel px-3 py-2 text-[13px] text-ink"
+      className={CALL_BAR}
     >
       <span className="shrink-0">{avatar}</span>
       <span className="min-w-0 max-w-[10rem] shrink truncate font-medium" title={name}>{name}</span>
@@ -78,7 +81,13 @@ export function TurnsCallBar({
       >
         <bdi dir="ltr">{words}</bdi>
       </span>
-      <span className="ml-auto flex shrink-0 items-center gap-1">
+      <CallControlsRow
+        muted={muted}
+        onMute={onMute}
+        afterMute={pushToTalk.available && <PushToTalkButton pushToTalk={pushToTalk} disabled={muted || phase !== "listening"} />}
+        onEnd={onEnd}
+        endShortcut={{ aria: "Escape", text: "Esc" }}
+      >
         {reading && (
           <button
             type="button"
@@ -86,34 +95,13 @@ export function TurnsCallBar({
             aria-label={t("call.turns.stopReading")}
             aria-keyshortcuts="Space"
             title={`${t("call.turns.stopReading")} (Space)`}
-            className={cn(BUTTON, "bg-raised text-ink hover:bg-raised-hover")}
+            className={cn(CALL_BUTTON, "bg-raised text-ink hover:bg-raised-hover")}
             onClick={onStopReading}
           >
             <Square className="size-3.5" aria-hidden="true" /> <span className="hidden sm:inline">{t("call.turns.stopReading")}</span>
           </button>
         )}
-        <button
-          type="button"
-          aria-pressed={muted}
-          aria-label={muteLabel}
-          title={muteLabel}
-          className={cn(BUTTON, muted ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink")}
-          onClick={onMute}
-        >
-          {muted ? <MicOff className="size-3.5" aria-hidden="true" /> : <Mic className="size-3.5" aria-hidden="true" />}
-          <span className="hidden sm:inline">{muteLabel}</span>
-        </button>
-        <button
-          type="button"
-          aria-label={t("call.live.hangUp")}
-          aria-keyshortcuts="Escape"
-          title={`${t("call.live.hangUp")} (Esc)`}
-          className={cn(BUTTON, "bg-danger text-white hover:brightness-110")}
-          onClick={onEnd}
-        >
-          <PhoneOff className="size-3.5" aria-hidden="true" /> <span className="hidden sm:inline">{t("call.live.hangUp")}</span>
-        </button>
-      </span>
+      </CallControlsRow>
       {note && <CallNote callId={callId} note={note} fix={noteFix} onRetry={onRetry} className="order-last w-full" />}
       {error && <span className="order-last w-full min-w-0 break-words text-[12px] text-danger">{error}</span>}
     </div>

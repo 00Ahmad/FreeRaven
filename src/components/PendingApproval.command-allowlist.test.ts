@@ -10,6 +10,7 @@ vi.mock("@/state/store", async (original) => ({
 }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.admin }));
 
+import { AskMoreMenu, type AskMoreItem } from "./AskMoreMenu";
 import { pendingApprovals, PendingApprovalActions, PendingApprovalPanel } from "./PendingApproval";
 
 const commandAllowlist = { command: "git status --short", cwd: "/work/project", providerInstanceId: "claude" };
@@ -27,11 +28,17 @@ function nodes(value: ReactNode): Node[] {
   const node = value as Node;
   return [node, ...Children.toArray(node.props.children).flatMap(nodes)];
 }
+const moreItems = (tree: ReactNode): AskMoreItem[] =>
+  (nodes(tree).find((node) => node.type === AskMoreMenu)?.props as { items?: AskMoreItem[] } | undefined)?.items ?? [];
 function view(extra: Partial<NonNullable<Message["card"]>> = {}) {
   const pending = pendingApprovals([message(extra)])[0]!;
   const tree = PendingApprovalActions({ pending, bot, threadId: "thread-1", onCancelTurn: vi.fn() });
-  return { html: renderToStaticMarkup(tree), buttons: nodes(tree).filter((node) => node.type === "button") };
+  const html = renderToStaticMarkup(tree);
+  const more = moreItems(tree);
+  const offered = [html, ...more.map((item) => [item.label, item.ariaLabel ?? "", item.title ?? ""].join("\n"))].join("\n");
+  return { html, offered, more, buttons: nodes(tree).filter((node) => node.type === "button") };
 }
+const moreItem = (result: { more: AskMoreItem[] }, name: string) => result.more.find((item) => (item.ariaLabel ?? item.label) === name)!;
 
 beforeEach(() => { fixture.admin = true; fixture.dispatch.mockReset(); });
 
@@ -55,15 +62,15 @@ describe("remembering exact command approvals", () => {
   it("forwards eligibility supplied by the server without deriving a grant from the tool label", () => {
     expect(pendingApprovals([message()])[0]?.commandAllowlist).toEqual(commandAllowlist);
     expect(pendingApprovals([message({ commandAllowlist: undefined })])[0]?.commandAllowlist).toBeUndefined();
-    expect(view({ commandAllowlist: undefined }).html).not.toContain("Always allow this command");
+    expect(view({ commandAllowlist: undefined }).offered).not.toContain("Always allow this command");
   });
 
   it("answers and remembers in one action without a separate preference update", () => {
     const result = view();
-    expect(result.html).toContain("Always allow this command");
-    expect(result.html).toContain("/work/project");
-    expect(result.html).not.toContain("Allow for this session");
-    result.buttons.find((button) => button.props["aria-label"] === "Always allow this command")!.props.onClick!();
+    expect(result.offered).toContain("Always allow this command");
+    expect(result.offered).toContain("/work/project");
+    expect(result.offered).not.toContain("Allow for this session");
+    moreItem(result, "Always allow this command").onSelect();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       type: "decideRequest", threadId: "thread-1", requestId: "request-1", behavior: "allow", rememberCommand: true,
       alwaysAllow: undefined, always: undefined,
@@ -83,39 +90,39 @@ describe("remembering exact command approvals", () => {
   it.each([false, null])("keeps bot-wide grants unavailable without owner/admin authority (%s)", (admin) => {
     fixture.admin = admin;
     const result = view();
-    expect(result.html).not.toContain("Always allow this command");
-    expect(result.html).toContain("Allow for this session");
+    expect(result.offered).not.toContain("Always allow this command");
+    expect(result.offered).toContain("Allow for this session");
     expect(result.html).toContain("Allow once");
   });
 
   it("preserves session approval for requests without an exact command", () => {
-    view({ commandAllowlist: undefined }).buttons.find((button) => button.props["aria-label"] === "Allow for this session")!.props.onClick!();
+    moreItem(view({ commandAllowlist: undefined }), "Allow for this session").onSelect();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       behavior: "allow", always: true, rememberCommand: undefined,
     }));
   });
 
   it("says Always allow only when the grant is saved, and names the session when it lasts no longer than that", () => {
-    const quiet = (extra: Parameters<typeof view>[0]) => view(extra).buttons.find((button) => button.props.onClick && !["Allow once", "Deny", "Cancel turn"].includes(String(button.props.children)))!;
+    const quiet = (extra: Parameters<typeof view>[0]) => view(extra).more.find((item) => item.label !== "Cancel turn")!;
     const saved = quiet({ commandAllowlist: undefined, allowKey: "provider-tool:claude:linear:list_issues:0123456789abcdef" });
-    expect(saved.props.children).toBe("Always allow");
+    expect(saved.label).toBe("Always allow");
     const command = quiet({});
-    expect(command.props.children).toBe("Always allow");
-    expect(command.props["aria-label"]).toBe("Always allow this command");
+    expect(command.label).toBe("Always allow");
+    expect(command.ariaLabel).toBe("Always allow this command");
     const session = view({ commandAllowlist: undefined });
-    const button = quiet({ commandAllowlist: undefined });
-    expect(button.props.children).toBe("Allow for this session");
-    expect(button.props["aria-label"]).toBe("Allow for this session");
-    expect(session.html).not.toContain("Always allow");
-    expect(session.html).toContain("until the session ends");
-    button.props.onClick!();
+    const item = quiet({ commandAllowlist: undefined });
+    expect(item.label).toBe("Allow for this session");
+    expect(item.ariaLabel).toBe("Allow for this session");
+    expect(session.offered).not.toContain("Always allow");
+    expect(session.offered).toContain("until the session ends");
+    item.onSelect();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ behavior: "allow", always: true, alwaysAllow: undefined, rememberCommand: undefined }));
   });
 
   it("keeps peer grants separate from provider command rules", () => {
     const result = view({ allowKey: "peer:teammate" });
-    expect(result.html).not.toContain("Always allow this command");
-    result.buttons.find((button) => button.props.children === "Always allow")!.props.onClick!();
+    expect(result.offered).not.toContain("Always allow this command");
+    moreItem(result, "Always allow").onSelect();
     expect(fixture.dispatch).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       alwaysAllow: { botId: bot.id, key: "peer:teammate" }, always: undefined, rememberCommand: undefined,
     }));
@@ -127,21 +134,20 @@ describe("remembering exact command approvals", () => {
     expect(pendingApprovals([routine])).toEqual([]);
   });
 
-  it("puts the decision on the same row and Cancel turn behind the chevron", () => {
+  it("puts the decision on the same row, with the lasting allow and Cancel turn under More", () => {
     const pending = pendingApprovals([message()])[0]!;
-    const slot = (part: "primary" | "more") =>
-      PendingApprovalActions({ pending, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part });
+    const actions = PendingApprovalActions({ pending, bot, threadId: "thread-1", onCancelTurn: vi.fn() });
     const html = renderToStaticMarkup(createElement(PendingApprovalPanel, {
-      pending, count: 1, index: 0, botName: "Scout", actions: slot("primary"), more: slot("more"),
+      pending, count: 1, index: 0, botName: "Scout", actions,
     }));
     const details = html.indexOf('id="approval-details-');
     const row = html.slice(0, details);
     expect(row).toContain(">Deny</button>");
     expect(row).toContain(">Allow once</button>");
-    expect(row).toContain('aria-label="Always allow this command"');
-    expect(row).toContain(">Always allow</button>");
+    expect(row).toMatch(/aria-haspopup="menu" aria-expanded="false" aria-label="More"[^>]*><span data-ask-more/);
+    expect(row).not.toContain("Always allow");
     expect(row).not.toContain("Cancel turn");
-    expect(html.slice(details)).toContain("Cancel turn");
+    expect(moreItems(actions).map((item) => [item.label, item.ariaLabel])).toEqual([["Always allow", "Always allow this command"], ["Cancel turn", undefined]]);
   });
 
   it("never offers always allow on code or a real send", () => {
@@ -149,13 +155,13 @@ describe("remembering exact command approvals", () => {
       const result = view({ tool, commandAllowlist: undefined, allowSession: undefined, allowKey: undefined,
         heldCode: "approval.held.outbound", outboundRequest: { tool, app: "Slack", calls: [{ app: "Slack", label: "Send" }] } });
       expect(result.html).toContain("Allow once");
-      expect(result.html).not.toContain("Always allow");
+      expect(result.offered).not.toContain("Always allow");
     }
   });
 
-  it("keeps the answers flat and finger-sized: a quiet extra, a neutral Deny and the one primary, a ring only for keyboard focus", () => {
-    const tree = PendingApprovalActions({ pending: pendingApprovals([message()])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn(), part: "primary" });
-    const classes = nodes(tree).filter((node) => node.type === "button").map((node) => String((node.props as { className?: string }).className));
+  it("keeps the answers flat and finger-sized: a neutral Deny, a quiet More and the one primary, a ring only for keyboard focus", () => {
+    const { html } = view();
+    const classes = [...html.matchAll(/<button[^>]*class="([^"]*)"/g)].map((match) => match[1]!);
     expect(classes).toHaveLength(3);
     for (const name of classes) {
       expect(name).not.toMatch(/(^|\s)(border|shadow|ring-\d)/);
@@ -164,9 +170,9 @@ describe("remembering exact command approvals", () => {
       expect(name).toContain("pointer-coarse:min-h-11");
       expect(name).toContain("text-[14px] font-medium");
     }
-    const [always, deny, allow] = classes;
-    expect(always).toContain("text-ink-secondary");
-    expect(always).not.toMatch(/(^|\s)bg-/);
+    const [deny, more, allow] = classes;
+    expect(more).toContain("text-ink-secondary");
+    expect(more).not.toMatch(/(^|\s)bg-/);
     expect(deny).toContain("bg-ink/[0.07]");
     expect(deny).not.toContain("danger");
     expect(allow).toContain("ui-button-primary");

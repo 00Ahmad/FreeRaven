@@ -1,16 +1,14 @@
-// A teammate's hand-off, read in place of the asker's chat: the two bots' exchange, live, with no message box.
+// A teammate's hand-off, read in the pane beside the asker's chat: the two bots' exchange, live, with no message box.
 import { createContext, Fragment, use, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
-import { ArrowLeftRight, ChevronLeft } from "lucide-react";
+import { ArrowLeftRight } from "lucide-react";
 import { BotAvatar, InitialsAvatar } from "./Avatar";
 import { BotExchangeStatus } from "./BotExchangeLine";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { DaySeparator } from "./DaySeparator";
 import { ClusterLabel } from "./RoomClusterLabel";
-import { ChatBackdrop, GlassBar, GlassScrollFrame } from "./GlassScrollFrame";
-import { ELEVATED_FLOAT, ELEVATED_HOVER, ELEVATED_TINT } from "./elevated";
 import { joinedCorners, SIMPLE_BOT_BUBBLE, SIMPLE_BUBBLE_MAX, SIMPLE_STACKED, SIMPLE_USER_BUBBLE } from "./chat-bubble";
-import { useCaptionChrome } from "@/components/DesktopCapabilities";
 import { exchangeLines } from "@/lib/bot-exchanges";
+import { setBotTalkOpen } from "@/lib/bot-talk-open";
 import { cn } from "@/lib/cn";
 import { conversationRows, handoffTranscript, LOADING_TRANSCRIPT, type ConversationRow, type ConversationSpeaker } from "@/lib/handoff-conversation";
 import { intlLocale, t } from "@/lib/i18n";
@@ -21,6 +19,13 @@ import { loadFullThread } from "@/state/message-history";
 import { visibleMessages } from "@/state/snapshot-navigation";
 import type { Bot, Message } from "@/state/store";
 import { useStoreSelector } from "@/state/store-select";
+import { BesideAside } from "./beside-pane/BesideAside";
+import { BesidePaneHeader } from "./beside-pane/BesidePaneHeader";
+import { botTalkKey, type BotTalk, type PeerTalk } from "./bot-talk-pane/bot-talk";
+import { PeerTalkPane } from "./bot-talk-pane/PeerTalkPane";
+import { useChatSide } from "./bot-talk-pane/use-chat-side";
+import { useGiveWay } from "./bot-talk-pane/use-give-way";
+import { OpenPeerTalkContext } from "./PeerExchange";
 
 type Named = ConversationSpeaker & { botId: string };
 
@@ -37,33 +42,57 @@ export interface HandoffExchange {
   endedAt?: number;
 }
 
-/** Opens a hand-off's exchange in place of the chat it is in. Null where no chat column hosts one (a room, the side
+/** Opens a hand-off's exchange in the pane beside the chat it is in. Null where no chat column hosts one (a room, the side
  * panel): a hand-off line there opens the helper's thread instead. */
 export const OpenExchangeContext = createContext<((exchange: HandoffExchange) => void) | null>(null);
 
-/** The main chat column: the chat, or a hand-off's exchange in its place. Back mounts the chat again, which opens
- * where the person was reading. */
+/** The main chat column and the pane beside it where a talk between two bots opens (a teammate's hand-off, or another
+ * bot's request), taking that side from any other pane, and giving it back when another one opens. */
 export function HandoffExchangeHost({ bot, children }: { bot: Bot; children: ReactNode }) {
   const chat = `${bot.id}:${bot.threadId}`;
-  const [open, setOpen] = useState<{ chat: string; exchange: HandoffExchange } | null>(null);
+  const [open, setOpen] = useState<{ chat: string; talk: BotTalk } | null>(null);
   if (open && open.chat !== chat) setOpen(null);
-  const openExchange = useCallback((exchange: HandoffExchange) => setOpen({ chat, exchange }), [chat]);
-  const exchange = open?.chat === chat ? open.exchange : null;
+  const side = useChatSide();
+  const clearSide = useRef(side.clear);
+  clearSide.current = side.clear;
+  const opener = useRef<Element | null>(null);
+  const openTalk = useCallback((talk: BotTalk) => {
+    clearSide.current();
+    opener.current = document.activeElement;
+    setOpen({ chat, talk });
+  }, [chat]);
+  const openExchange = useCallback((exchange: HandoffExchange) => openTalk({ kind: "handoff", exchange }), [openTalk]);
+  const openPeer = useCallback((peer: PeerTalk) => openTalk({ kind: "peer", ...peer }), [openTalk]);
+  const close = useCallback(() => {
+    setOpen(null);
+    const from = opener.current;
+    if (from instanceof HTMLElement && from.isConnected) from.focus({ preventScroll: true });
+  }, []);
+  const talk = open?.chat === chat ? open.talk : null;
+  const talking = talk !== null;
+  useGiveWay(talking, side.taken, close);
+  useEffect(() => {
+    setBotTalkOpen(talking);
+    return () => setBotTalkOpen(false);
+  }, [talking]);
+  const exchange = talk?.kind === "handoff" ? talk.exchange : null;
   const since = useMemo(() => latestPersonTurn(bot.messages), [bot.messages]);
   const current = useBotExchanges(bot.threadId, since, Boolean(bot.busy || bot.waitingForTeammates));
   const covered = current.exchanges.some((entry) => entry.id === exchange?.id);
   const earlier = useEarlierExchange(bot.threadId, exchange?.id, exchange?.sentAt, covered);
   const exchanges = useMemo(() => earlier && !covered ? { ...current, exchanges: [...current.exchanges, earlier] } : current,
     [current, earlier, covered]);
+  const transcript = useMemo(() => talk?.kind === "peer" ? visibleMessages(bot) : [], [talk?.kind, bot]);
   return (
     <BotExchangesContext value={exchanges}>
-      {exchange ? <HandoffExchangeView key={exchange.id ?? exchange.threadId} exchange={exchange} onBack={() => setOpen(null)} />
-        : <OpenExchangeContext value={openExchange}>{children}</OpenExchangeContext>}
+      <OpenExchangeContext value={openExchange}><OpenPeerTalkContext value={openPeer}>{children}</OpenPeerTalkContext></OpenExchangeContext>
+      {talk?.kind === "handoff" && <HandoffExchangeView key={botTalkKey(talk)} exchange={talk.exchange} onClose={close} />}
+      {talk?.kind === "peer" && <PeerTalkPane key={botTalkKey(talk)} talk={talk} messages={transcript} onClose={close} />}
     </BotExchangesContext>
   );
 }
 
-export function HandoffExchangeView({ exchange: { asker, helper, threadId, id, endedAt }, onBack }: { exchange: HandoffExchange; onBack: () => void }) {
+export function HandoffExchangeView({ exchange: { asker, helper, threadId, id, endedAt }, onClose }: { exchange: HandoffExchange; onClose: () => void }) {
   const [transcript, dispatch] = useReducer(handoffTranscript, LOADING_TRANSCRIPT);
   const [load, setLoad] = useState(0);
   const reload = () => {
@@ -71,8 +100,6 @@ export function HandoffExchangeView({ exchange: { asker, helper, threadId, id, e
     setLoad((count) => count + 1);
   };
   const bots = useStoreSelector((state) => state.bots);
-  const { dragProps, noDragStyle } = useCaptionChrome();
-  const remoteClient = window.ogb?.remoteClient?.active === true;
 
   useEffect(() => {
     let current = true;
@@ -116,108 +143,79 @@ export function HandoffExchangeView({ exchange: { asker, helper, threadId, id, e
   const botOf = (speaker: ConversationSpeaker) => speaker.botId ? bots.find((candidate) => candidate.id === speaker.botId) : undefined;
 
   return (
-    <main data-look="chat" data-handoff-exchange={threadId} className="relative flex h-full min-w-0 flex-1 flex-col bg-app">
-      <ChatBackdrop />
-      <GlassScrollFrame className="flex-1 [--glass-tint:var(--color-app)]">
-        <GlassBar edge="top" fade={!remoteClient} className="z-[25]">
-          <div {...dragProps} data-look="chat-header" className="px-5 pb-2.5 pt-2.5 max-md:pl-14 max-md:pr-3">
-            <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-2">
-              <button
-                type="button"
-                data-exchange-back
-                onClick={onBack}
-                aria-label={t("chat.handoffExchange.back")}
-                title={t("chat.handoffExchange.back")}
-                style={noDragStyle}
-                className={cn("flex size-9 items-center justify-center justify-self-start rounded-full text-ink-secondary hover:text-ink", ELEVATED_FLOAT, ELEVATED_HOVER)}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-              <div
-                role="group"
-                aria-label={label}
-                data-chathead-pill
-                style={noDragStyle}
-                className={cn("flex min-w-0 max-w-full items-center gap-1.5 rounded-full p-[3px] pr-[13.5px] text-ink", ELEVATED_FLOAT)}
-              >
-                <button
-                  type="button"
-                  onClick={onBack}
-                  aria-label={backTo}
-                  title={backTo}
-                  className={cn("flex min-w-0 items-center gap-2 rounded-full py-[4.5px] pl-[4.5px] pr-2", ELEVATED_TINT)}
-                >
-                  <Face speaker={asker} bot={botOf(asker)} />
-                  <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{asker.name}</span>
-                </button>
-                <ArrowLeftRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
-                <span className="flex min-w-0 items-center gap-2 py-[4.5px] pl-1">
-                  <Face speaker={helper} bot={botOf(helper)} />
-                  <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{helper.name}</span>
-                </span>
-              </div>
-            </div>
-          </div>
-        </GlassBar>
-
-        <div
-          ref={listRef}
-          className="glass-scroller h-full overflow-x-hidden overflow-y-auto overscroll-y-contain px-4"
-          onScroll={(event) => {
-            const list = event.currentTarget;
-            atEnd.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
-          }}
-        >
-          <div role="log" aria-live="polite" aria-label={label} data-simple-rows=""
-            className="glass-scroller-content chat-column relative flex w-full flex-col gap-4 pb-8">
-            {rows.map((row, index) => {
-              const previous = rows[index - 1], next = rows[index + 1];
-              const day = !previous || localDay(row.at) !== localDay(previous.at);
-              const above = Boolean(previous) && !day && sameSpeaker(previous!, row);
-              const below = Boolean(next) && localDay(next!.at) === localDay(row.at) && sameSpeaker(next!, row);
-              const person = row.side === "person";
-              return (
-                <Fragment key={row.id}>
-                  {day && <DaySeparator at={row.at} today={today} simple />}
-                  <div data-mid={row.id} data-side={row.side} className={cn("flex w-full flex-col", person ? "items-end" : "items-start", above && SIMPLE_STACKED)}>
-                    {!above && !person && (
-                      <div className="mb-1"><ClusterLabel bot={botOf(row.speaker)} name={row.speaker.name} color={row.speaker.color ?? ""} /></div>
-                    )}
-                    <div
-                      data-chat-bubble="simple" data-look={person ? "user-bubble" : "bot-bubble"}
-                      title={new Date(row.at).toLocaleString(intlLocale())}
-                      className={cn("chat-text w-fit", SIMPLE_BUBBLE_MAX,
-                        person ? cn(SIMPLE_USER_BUBBLE, "whitespace-pre-wrap [overflow-wrap:anywhere] text-ink") : SIMPLE_BOT_BUBBLE,
-                        joinedCorners(person ? "end" : "start", { above, below }))}
-                    >
-                      {person ? row.text : <ChatMarkdown text={row.text} />}
-                    </div>
-                  </div>
-                </Fragment>
-              );
-            })}
-            {!rows.length && (
-              <p data-exchange-note className="py-6 text-center text-[13px] text-ink-secondary">
-                {transcript.loading ? t("chat.handoffExchange.loading")
-                  : transcript.failed ? t("chat.handoffExchange.failed")
-                  : lines?.kind === "waiting" ? t("chat.botExchange.waiting", { helper: helper.name })
-                  : lines?.kind === "unknown" ? t("chat.botExchange.unknown", { helper: helper.name })
-                  : t("chat.handoffExchange.empty")}
-              </p>
-            )}
-            {transcript.failed && (
-              <div className="text-center">
-                <button type="button" onClick={reload}
-                  className="rounded-full bg-control px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover">
-                  {t("common.tryAgain")}
-                </button>
-              </div>
-            )}
-          </div>
+    <BesideAside data-handoff-exchange={threadId} aria-label={label}>
+      <BesidePaneHeader onBack={onClose} backLabel={t("chat.handoffExchange.back")} backData={{ "data-exchange-back": "" }}
+        onClose={onClose} closeLabel={t("common.close")} heading={
+        <div role="group" aria-label={label} data-chathead-pill className="flex min-w-0 flex-1 items-center gap-1.5 text-ink">
+          <button type="button" onClick={onClose} aria-label={backTo} title={backTo}
+            className="flex min-w-0 items-center gap-2 rounded-full py-1 ps-1 pe-2 hover:bg-ink/[0.06]">
+            <Face speaker={asker} bot={botOf(asker)} />
+            <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{asker.name}</span>
+          </button>
+          <ArrowLeftRight size={14} aria-hidden="true" className="shrink-0 text-ink-tertiary" />
+          <span className="flex min-w-0 items-center gap-2">
+            <Face speaker={helper} bot={botOf(helper)} />
+            <span dir="auto" className="min-w-0 truncate text-[14px] font-medium leading-5">{helper.name}</span>
+          </span>
         </div>
-        {id && <GlassBar edge="bottom" fade={!remoteClient} className="z-[25]"><BotExchangeStatus id={id} /></GlassBar>}
-      </GlassScrollFrame>
-    </main>
+      } />
+      <div
+        ref={listRef}
+        className="glass-scroller min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-y-contain px-4"
+        onScroll={(event) => {
+          const list = event.currentTarget;
+          atEnd.current = list.scrollHeight - list.scrollTop - list.clientHeight < 48;
+        }}
+      >
+        <div role="log" aria-live="polite" aria-label={label} data-simple-rows=""
+          className="glass-scroller-content relative flex w-full flex-col gap-4 pb-8 pt-2">
+          {rows.map((row, index) => {
+            const previous = rows[index - 1], next = rows[index + 1];
+            const day = !previous || localDay(row.at) !== localDay(previous.at);
+            const above = Boolean(previous) && !day && sameSpeaker(previous!, row);
+            const below = Boolean(next) && localDay(next!.at) === localDay(row.at) && sameSpeaker(next!, row);
+            const person = row.side === "person";
+            return (
+              <Fragment key={row.id}>
+                {day && <DaySeparator at={row.at} today={today} simple />}
+                <div data-mid={row.id} data-side={row.side} className={cn("flex w-full flex-col", person ? "items-end" : "items-start", above && SIMPLE_STACKED)}>
+                  {!above && !person && (
+                    <div className="mb-1"><ClusterLabel bot={botOf(row.speaker)} name={row.speaker.name} color={row.speaker.color ?? ""} /></div>
+                  )}
+                  <div
+                    data-chat-bubble="simple" data-look={person ? "user-bubble" : "bot-bubble"}
+                    title={new Date(row.at).toLocaleString(intlLocale())}
+                    className={cn("chat-text w-fit", SIMPLE_BUBBLE_MAX,
+                      person ? cn(SIMPLE_USER_BUBBLE, "whitespace-pre-wrap [overflow-wrap:anywhere] text-ink") : SIMPLE_BOT_BUBBLE,
+                      joinedCorners(person ? "end" : "start", { above, below }))}
+                  >
+                    {person ? row.text : <ChatMarkdown text={row.text} />}
+                  </div>
+                </div>
+              </Fragment>
+            );
+          })}
+          {!rows.length && (
+            <p data-exchange-note className="py-6 text-center text-[13px] text-ink-secondary">
+              {transcript.loading ? t("chat.handoffExchange.loading")
+                : transcript.failed ? t("chat.handoffExchange.failed")
+                : lines?.kind === "waiting" ? t("chat.botExchange.waiting", { helper: helper.name })
+                : lines?.kind === "unknown" ? t("chat.botExchange.unknown", { helper: helper.name })
+                : t("chat.handoffExchange.empty")}
+            </p>
+          )}
+          {transcript.failed && (
+            <div className="text-center">
+              <button type="button" onClick={reload}
+                className="rounded-full bg-control px-3 py-1.5 text-[13px] font-medium text-ink hover:bg-raised-hover">
+                {t("common.tryAgain")}
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+      {id && <div className="shrink-0 border-t border-hairline/40"><BotExchangeStatus id={id} /></div>}
+    </BesideAside>
   );
 }
 

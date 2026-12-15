@@ -1,6 +1,6 @@
 // The answer a bot's card waits for is that bot's own button; Deny, Cancel and the quiet actions stay neutral, and a
 // card no single bot owns keeps the plain primary.
-import { createElement } from "react";
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { Bot, Message } from "@/state/store";
@@ -22,7 +22,8 @@ const { t } = await import("@/lib/i18n");
 const { pendingApprovals, PendingApprovalActions } = await import("./PendingApproval");
 const { QuestionCard } = await import("./QuestionCard");
 const { SecretRequestCard } = await import("./SecretRequestCard");
-const { SignInRequestCard } = await import("./SignInRequestCard");
+const { SignInRequestCard, SiteSignInCard } = await import("./SignInRequestCard");
+const { AskMoreMenu } = await import("./AskMoreMenu");
 const { ConnectorCard } = await import("./ConnectorCard");
 
 afterAll(() => vi.unstubAllGlobals());
@@ -44,14 +45,23 @@ function expectPlain(tag: string) {
   expect(classes(tag)).not.toContain(BOT_BUTTON);
   expect(tag).not.toContain("--bot-button");
 }
+type Node = ReactElement<{ children?: ReactNode; footer?: ReactNode; items?: Array<{ label: string }> }>;
+const elements = (node: ReactNode): Node[] => Children.toArray(node).flatMap((child) => {
+  if (!isValidElement(child)) return [];
+  const element = child as Node;
+  return [element, ...elements(element.props.children), ...elements(element.props.footer)];
+});
+/** The answers a card folds under More: menu rows, never painted in the bot's colour. */
+const foldedUnderMore = (tree: ReactNode) => elements(tree).find((node) => node.type === AskMoreMenu)?.props.items?.map((item) => item.label) ?? [];
 
-const approval = (bot?: Bot) => {
+const approvalActions = (bot?: Bot) => {
   const message: Message = {
     id: "approval-1", at: 1, role: "bot", kind: "options",
     card: { title: "Approval needed", subtitle: "rm -rf ./build", options: ["Allow", "Deny"], tool: "Bash", requestId: "request-1", allowSession: true },
   };
-  return renderToStaticMarkup(PendingApprovalActions({ pending: pendingApprovals([message])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn() }));
+  return PendingApprovalActions({ pending: pendingApprovals([message])[0]!, bot, threadId: "thread-1", onCancelTurn: vi.fn() });
 };
+const approval = (bot?: Bot) => renderToStaticMarkup(approvalActions(bot));
 
 const question: Message = {
   id: "question-1", role: "bot", kind: "options", at: 1,
@@ -72,9 +82,10 @@ describe("a bot's cards answer in its own colour", () => {
     expectPlain(deny);
     expect(classes(deny)).toEqual(expect.arrayContaining(["bg-ink/[0.07]", "text-ink"]));
     expect(classes(deny).some((name) => name.includes("danger"))).toBe(false);
-    const always = button(html, t("approval.action.allowSession"));
-    expectPlain(always);
-    expect(classes(always)).toContain("text-ink-secondary");
+    const more = button(html, t("chat.more"));
+    expectPlain(more);
+    expect(classes(more)).toContain("text-ink-secondary");
+    expect(foldedUnderMore(approvalActions({ id: "scout", name: "Scout", color: "pink" } as Bot))).toContain(t("approval.action.allowSession"));
     expect(classes(button(approval(), t("approval.action.allowOnce")))).toContain("bg-accent");
     expectPlain(button(approval(), t("approval.action.allowOnce")));
   });
@@ -100,7 +111,11 @@ describe("a bot's cards answer in its own colour", () => {
     };
     const signInHtml = renderToStaticMarkup(createElement(SignInRequestCard, { botId: "scout", botName: "Scout", color: "green", threadId: "t", message: signIn }));
     expectOwn(button(signInHtml, t("signIn.done")), "green");
-    expectPlain(button(signInHtml, t("signIn.cancel")));
+    expectPlain(button(signInHtml, t("chat.more")));
+    let signInTree: ReactNode = null;
+    const SignIn = () => (signInTree = SiteSignInCard({ botId: "scout", botName: "Scout", color: "green", threadId: "t", message: signIn }));
+    renderToStaticMarkup(createElement(SignIn));
+    expect(foldedUnderMore(signInTree)).toContain(t("signIn.cancel"));
 
     const connector: Message = {
       id: "connector-1", role: "bot", kind: "connector", at: 1,

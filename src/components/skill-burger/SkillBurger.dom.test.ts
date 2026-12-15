@@ -45,25 +45,28 @@ it("shows only for a run of two real steps, one layer each, with the ask on top"
   expect(burger()).toBeNull();
   await render([ask, app("m1", "GOOGLESHEETS_BATCH_GET"), app("m2", "GMAIL_SEND_EMAIL", true)], ["m2"]);
   expect(burger()?.dataset.skillBurger).toBe("live");
-  expect([...host.querySelectorAll("[data-burger-layer]")].map((layer) => [layer.textContent?.trim(), layer.getAttribute("data-status")])).toEqual([
-    ["Read from Google Sheets", "done"],
-    ["Send email", "running"],
+  const number = (layer: Element) => layer.querySelector('[aria-hidden="true"]')?.textContent;
+  const words = (layer: Element) => [...layer.childNodes].filter((node) => !(node instanceof Element && node.getAttribute("aria-hidden") === "true"))
+    .map((node) => node.textContent).join("").trim();
+  expect([...host.querySelectorAll("[data-burger-layer]")].map((layer) => [number(layer), words(layer), layer.getAttribute("data-status")])).toEqual([
+    ["1", "Read from Google Sheets", "done"],
+    ["2", "Send email", "running"],
   ]);
   expect(host.textContent).toContain("Email the sales sheet to Priya");
-  expect(button("Add Skill Burger")?.disabled).toBe(true);
+  expect(button("Add to Skill maker")?.disabled).toBe(true);
 });
 
 it("saves in one click, then Undo takes back the exact copy", async () => {
   fixture.api.mockImplementation(async (_path: string, init?: { method?: string }) => (init?.method === "POST" ? { skill: saved } : { removed: true }));
   await render([ask, app("m1", "GOOGLESHEETS_BATCH_GET"), app("m2", "GMAIL_SEND_EMAIL")]);
-  await act(async () => button("Add Skill Burger")!.click());
+  await act(async () => button("Add to Skill maker")!.click());
   expect(fixture.api).toHaveBeenCalledWith("/api/skill-burgers", { method: "POST", body: JSON.stringify({ botId: "scout", threadId: "t1", summary: "Email the sales sheet to Priya" }) });
   expect(burger()?.dataset.skillBurger).toBe("saved");
-  expect(host.textContent).toContain("Skill Burger saved");
+  expect(host.textContent).toContain("Saved to Skill maker");
   await act(async () => button("Undo")!.click());
   expect(fixture.api).toHaveBeenLastCalledWith(`/api/skill-burgers/${saved.name}?sha256=${saved.sha256}`, { method: "DELETE" });
   expect(host.textContent).toContain("Removed from your skills.");
-  expect(button("Add Skill Burger")).toBeDefined();
+  expect(button("Add to Skill maker")).toBeDefined();
 });
 
 it("edits the summary in place: Escape puts it back, Enter keeps it", async () => {
@@ -173,7 +176,7 @@ it("explains a finished delegation run and saves only what the person kept, unde
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(name, "website");
     name.dispatchEvent(new Event("input", { bubbles: true }));
   });
-  await act(async () => button("Add Skill Burger")!.click());
+  await act(async () => button("Add to Skill maker")!.click());
   const body = JSON.parse(fixture.api.mock.calls.find(([path, init]) => path === "/api/skill-burgers" && init?.method === "POST")![1].body);
   expect(body).toMatchObject({ botId: "scout", threadId: "t1", skip: ["s2"], inputs: { site: { name: "website" } } });
 });

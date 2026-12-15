@@ -39,7 +39,7 @@ function Answers({ row, view }: { row: InboxRow; view: InboxView }) {
     const pending = view.threadId ? pendingApprovals([asMessage(row)])[0] : undefined;
     return pending ? (
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <PendingApprovalActions part="primary" tag="inbox" pending={pending} threadId={view.threadId!} bot={asker} onCancelTurn={() => {}} />
+        <PendingApprovalActions tag="inbox" pending={pending} threadId={view.threadId!} bot={asker} />
       </div>
     ) : null;
   }

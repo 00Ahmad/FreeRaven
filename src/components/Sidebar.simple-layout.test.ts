@@ -5,7 +5,7 @@ import type { AppState, Bot, Group } from "@/state/store";
 
 const fixture = vi.hoisted(() => ({
   values: [] as unknown[], index: 0, effects: [] as EffectCallback[], advanced: false, owner: true,
-  state: {} as AppState, dispatch: vi.fn(), storage: new Map<string, string>(),
+  state: {} as AppState, dispatch: vi.fn(), storage: new Map<string, string>(), newBotSheets: [] as unknown[],
 }));
 vi.mock("react", async (original) => ({
   ...await original<typeof import("react")>(),
@@ -28,6 +28,10 @@ vi.mock("react", async (original) => ({
 }));
 vi.mock("react-dom", () => ({ createPortal: (node: ReactNode) => node }));
 vi.mock("@/lib/use-owner-or-admin", () => ({ useOwnerOrAdmin: () => fixture.owner }));
+vi.mock("@/lib/new-bot-sheet", async (original) => ({
+  ...await original<typeof import("@/lib/new-bot-sheet")>(),
+  openNewBotSheet: (request = {}) => { fixture.newBotSheets.push(request); },
+}));
 vi.mock("./MenuMotion", () => ({
   useMenuMotion: (open: boolean) => ({ shown: open, closing: false, className: "", exitProps: {} }),
   useHeldMenuMotion: (value: unknown) => ({ shown: value !== null, value, closing: false, className: "", exitProps: {} }),
@@ -47,8 +51,9 @@ vi.mock("@/state/store", async (importOriginal) => {
 import { initialState, reducer } from "@/state/store";
 import { BOTS_SECTION_ID, CHANNELS_SECTION_ID, PINNED_SECTION_ID, UNREAD_SECTION_ID, userSectionId } from "@/lib/sidebar-layout";
 import { SIDEBAR_COLLAPSED_SECTIONS_KEY, SIDEBAR_DENSITY_KEY, SIDEBAR_SECTION_ORDER_KEY, SIDEBAR_WIDTH_KEY, SIMPLE_SIDEBAR_SECTION_ORDER_KEY, SIMPLE_SIDEBAR_WIDTH_KEY, setSidebarDensity } from "@/lib/sidebar-preferences";
+import { DepartmentInfoCard } from "./DepartmentInfoCard";
 import { NewBotItems } from "./LivesOn";
-import { Sidebar, TeamMenuItems } from "./Sidebar";
+import { Sidebar } from "./Sidebar";
 import type { BotRowDrag } from "./SidebarBotDrag";
 const drawSidebar = (Sidebar as unknown as { type: (props: import("react").ComponentProps<typeof Sidebar>) => import("react").ReactNode }).type;
 import { PinnedBotRoster } from "./PinnedCircleThreads";
@@ -94,6 +99,7 @@ beforeEach(() => {
   fixture.owner = true;
   fixture.storage = new Map();
   fixture.dispatch.mockClear();
+  fixture.newBotSheets = [];
   fixture.state = {
     ...initialState,
     bots: [bot("atlas"), bot("bea"), bot("dodo", { section: "Work" })],
@@ -199,32 +205,32 @@ describe("Simple-mode sidebar layout", () => {
     expect(labelled(tree, "Add or remove bots in Work")).toBe(false);
   });
 
-  it("keeps Advanced's headings, trash button and order", () => {
+  it("keeps Advanced's headings, trash button and order, with ⋯ on a department's heading only", () => {
     fixture.advanced = true;
     const { tree } = render();
     expect(sectionOrder(tree)).toEqual([CHANNELS_SECTION_ID, BOTS_SECTION_ID, userSectionId("Work")]);
     const all = headers(tree);
     expect(all.map((header) => header.props.name)).toEqual(["Group chats", "Bots", "Work"]);
-    for (const header of all) {
-      expect(header.props.line).toBe(false);
-      expect(header.props.onMenu).toBeUndefined();
-    }
+    for (const header of all) expect(header.props.line).toBe(false);
+    expect(all.map((header) => typeof header.props.onMenu)).toEqual(["undefined", "undefined", "function"]);
     expect(all[2]!.props.onDelete).toBeTypeOf("function");
     expect(labelled(tree, "Add or remove bots in Work")).toBe(true);
   });
 
-  it("opens the team menu from the line's ⋯ button, under it, with every team action", () => {
+  it("opens the Department info card from the line's ⋯ button, with every team action", () => {
     const work = () => headers(render().tree).find((header) => header.props.name === "Work")!;
     const button = { getBoundingClientRect: () => ({ right: 280, bottom: 300 }), focus: vi.fn(), isConnected: true } as unknown as HTMLButtonElement;
     expect(work().props.menuOpen).toBe(false);
+    expect(render().tree.some((node) => node.type === DepartmentInfoCard)).toBe(false);
     work().props.onMenu!(button);
     const { tree } = render();
     expect(work().props.menuOpen).toBe(true);
-    const menu = tree.find((node) => node.props.role === "menu")!;
-    expect(menu.props["aria-label"]).toBe("Work");
-    expect(menu.props.style).toEqual({ left: 24, top: 304 });
-    const items = tree.find((node) => node.type === TeamMenuItems)!.props as Parameters<typeof TeamMenuItems>[0];
-    for (const action of ["onAddBots", "onRename", "onShare", "onDelete"] as const) expect(items[action]).toBeTypeOf("function");
+    const card = tree.find((node) => node.type === DepartmentInfoCard)!.props as unknown as Parameters<typeof DepartmentInfoCard>[0];
+    expect(card.name).toBe("Work");
+    for (const action of ["onAddBots", "onRename", "onShare", "onDelete"] as const) expect(card.actions[action]).toBeTypeOf("function");
+    card.onClose();
+    expect(work().props.menuOpen).toBe(false);
+    expect(render().tree.some((node) => node.type === DepartmentInfoCard)).toBe(false);
   });
 
   it("starts from the shared order for the departments, and a Simple move is saved for Simple only", () => {
@@ -390,7 +396,7 @@ describe("Simple-mode sidebar layout", () => {
     expect(render().tree.some((node) => node.type === SimpleRailFooter)).toBe(false);
   });
 
-  it("New bot makes a bot at once in both modes, Chief of Staff or not; both keep Add department and Templates", () => {
+  it("New bot opens the New bot sheet for this place in both modes, Chief of Staff or not; both keep Add department and Templates", () => {
     fixture.state = { ...fixture.state, bots: [bot("atlas", { chiefOfStaff: true }), bot("bea")] };
     const openMenu = () => {
       const plus = () => render().tree.find((node) => node.type === "button" && node.props["aria-label"] === "New or share")!;
@@ -401,15 +407,17 @@ describe("Simple-mode sidebar layout", () => {
         : tree.find((node) => node.type === "button" && nodes(node.props.children).concat(node).some((part) => Children.toArray(part.props.children).includes(label))));
     };
     (openMenu()("New bot")!.props.onNewBot as () => void)();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
-    fixture.dispatch.mockClear();
+    expect(fixture.newBotSheets).toEqual([{}]);
+    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([]);
+    fixture.newBotSheets = [];
     fixture.values = [];
     fixture.advanced = true;
     const item = openMenu();
     expect(item("Add department")).toBeDefined();
     expect(item("Templates")).toBeDefined();
     (item("New bot")!.props.onNewBot as () => void)();
-    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([{ type: "newBot" }]);
+    expect(fixture.newBotSheets).toEqual([{}]);
+    expect(fixture.dispatch.mock.calls.map(([action]) => action)).toEqual([]);
   });
 
   const railSearch = (tree: ReactElement<Props>[]) => tree.find((node) => node.type === SidebarRailTop)!.props.onSearch as () => void;

@@ -1,6 +1,6 @@
 import { groupDisplayName } from "@/lib/group-name";
 import type { ReactNode, RefObject } from "react";
-import { ChevronRight, Pause, Plus, Search } from "lucide-react";
+import { ChevronRight, Info, Pause, Plus, Search } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { roomContextWarnings } from "@/lib/context-warning";
@@ -159,6 +159,7 @@ export function RoomHeader({
   onOpenMembers,
   membersTriggerRef,
   feed = false,
+  threadPicker = false,
 }: {
   group: Group;
   members: Bot[];
@@ -172,6 +173,8 @@ export function RoomHeader({
   /** Above the room's feed of threads: what belongs to one thread (who has it open, its pin, find, its export and the
    * thread picker) is in that thread's own view beside it. */
   feed?: boolean;
+  /** Advanced mode's thread picker beside the room's name. */
+  threadPicker?: boolean;
 }) {
   const { dragProps: headerDragProps, noDragStyle: headerNoDragStyle } = useCaptionChrome();
   const { groups, bots } = useStoreSelector((state) => ({ groups: state.groups, bots: state.bots }), sameFields);
@@ -209,7 +212,8 @@ export function RoomHeader({
             </button>
             {group.description && <p className="max-w-full truncate text-[12px] leading-4 text-ink-secondary">{group.description}</p>}
           </div>
-          <div data-roomhead-controls className="flex shrink-0 items-center gap-1.5">
+          {threadPicker && !feed && <div className="min-w-0 shrink" style={headerNoDragStyle}><GroupTaskPicker group={group} /></div>}
+          <div data-roomhead-controls className="ms-auto flex shrink-0 items-center gap-1.5">
             {!feed && <ThreadPresenceFaces threadId={group.threadId} />}
             {!feed && pinned}
             <button
@@ -230,6 +234,18 @@ export function RoomHeader({
                   </span>
                 )}
               </span>
+            </button>
+            <button
+              type="button"
+              data-room-info
+              onClick={(event) => openRoomPanel(group.id, event.currentTarget)}
+              title={t("room.panel.open")}
+              aria-label={t("room.panel.openAria", { name: groupDisplayName(group) })}
+              aria-haspopup="dialog"
+              style={headerNoDragStyle}
+              className="flex size-9 items-center justify-center rounded-full text-ink-secondary hover:bg-raised/60 hover:text-ink"
+            >
+              <Info size={16} aria-hidden="true" />
             </button>
           </div>
         </div>

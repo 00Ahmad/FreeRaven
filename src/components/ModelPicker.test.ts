@@ -340,6 +340,14 @@ describe("ModelPicker trigger", () => {
     expect(markup).not.toContain("data-model-account-compact");
   });
 
+  it("keeps the quiet picker's name at any header width, on its own row under the bot's name", () => {
+    fixture.instances = [engine(["low", "high"])];
+    const markup = renderToStaticMarkup(createElement(ModelPicker, { bot: bot(), quiet: true }));
+    expect(markup).toContain("GPT-5.6");
+    expect(markup).not.toContain("@max-4xl/chathead:hidden");
+    expect(markup).not.toContain("@max-4xl/chathead:size-9");
+  });
+
   it("visibly identifies the selected account when Claude has multiple instances", () => {
     fixture.instances = [
       { ...engine(), instanceId: "claude-personal", driverKind: "claudeAgent", displayName: "Personal" },

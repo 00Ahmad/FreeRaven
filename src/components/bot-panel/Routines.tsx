@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Clock, Plus } from "lucide-react";
+import { ChevronRight, Clock, Plus } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
@@ -134,6 +134,10 @@ export function RoutinesPage({ bot, derived, adding = false, onAdding }: {
             onToggle={toggle}
           />}
       <p className="mx-1 text-[13px] leading-normal text-ink-secondary">{t("botPanel.routines.ask", { name: bot.name })}</p>
+      <button type="button" data-panel-action="open-automations" onClick={() => dispatch({ type: "showRoutines", section: "schedule", view: "list", botId: bot.id })}
+        className="mx-1 flex items-center gap-0.5 self-start text-[13px] text-accent-text hover:underline">
+        {t("computer.routines.openTitle")}<ChevronRight size={14} aria-hidden="true" className="rtl:-scale-x-100" />
+      </button>
       <BotRoutineEditor bot={bot} editing={adding ? "new" : editing} onClose={() => { setEditing(null); onAdding?.(false); }} />
     </>
   );

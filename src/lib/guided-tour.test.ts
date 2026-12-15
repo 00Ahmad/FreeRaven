@@ -63,17 +63,17 @@ describe("guided tour", () => {
     expect(ANCHOR_EFFECTS.has("closeApps")).toBe(false);
   });
 
-  it("points Advanced mode's model step up at the composer's footer, where its model now sits", () => {
+  it("points Advanced mode's model step down at the header, where the model sits under the name", () => {
     expect(tourSteps(true)).toBe(TOUR_STEPS);
-    expect(step("tour.model")).toEqual({ id: "tour.model", anchor: "model", placement: "above" });
-    expect(step("tour.computer")).toEqual({ id: "tour.computer", anchor: "computer", placement: "below", onExit: "openComputer" });
+    expect(step("tour.model")).toEqual({ id: "tour.model", anchor: "model", placement: "below" });
+    expect(step("tour.computer")).toEqual({ id: "tour.computer", anchor: "bot-info", skipIfMissing: true, placement: "below", onExit: "openComputer", copy: "onboarding.tour.computer-simple" });
   });
 
   it("walks Simple mode through the bot pill where the header's model chip and Computer button were", () => {
     const simple = tourSteps(false);
     expect(simple.map((s) => s.id)).toEqual(TOUR_STEPS.map((s) => s.id));
     expect(simple.map((s) => s.anchor)).toEqual([
-      "composer", "bot-pill", "bot-pill", "computer-title", "tools", "nav-apps", "apps-panel", "nav-automations", "automations-page", "composer",
+      "composer", "bot-pill", "bot-info", "computer-title", "tools", "nav-apps", "apps-panel", "nav-automations", "automations-page", "composer",
     ]);
     // Simple's header renders neither "model" nor "computer"; a step that needs them would wait forever.
     for (const s of simple) expect(["model", "computer"]).not.toContain(s.anchor);

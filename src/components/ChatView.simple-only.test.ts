@@ -18,7 +18,7 @@ vi.mock("./ModelPicker", () => ({ ModelPicker: () => null }));
 
 const { ChatView } = await import("./ChatView");
 const { readAdvancedMode, setAdvancedMode } = await import("@/lib/interface-mode");
-const { simpleRoomHeader } = await import("@/lib/room-panel");
+const { roomInfoHeader } = await import("@/lib/room-panel");
 const { BotEditorStore, initialState } = await import("@/state/store");
 
 const messages: Message[] = [
@@ -45,7 +45,6 @@ async function draw() {
   flushSync(() => root.render(createElement(BotEditorStore, { value, children: createElement(ChatView, { bot }) })));
   await settle();
 }
-const head = () => document.querySelector("[data-chathead-controls]")!;
 
 beforeAll(() => {
   vi.stubGlobal("fetch", () => new Promise(() => {}));
@@ -65,20 +64,20 @@ describe("Simple as the only mode", () => {
     expect(readAdvancedMode()).toBe(false);
   });
 
-  it("keeps a paired remote client's chat menu and other-activity picker, which this computer's Simple chat leaves out", async () => {
+  it("keeps the chat menu beside the name everywhere, and a paired remote client's other-activity picker, which this computer's Simple chat leaves out", async () => {
     await draw();
-    expect(head().querySelector('[data-testid="chat-more"]')).toBeNull();
+    expect(document.querySelector('[data-chathead-identity] [data-testid="chat-more"]')).not.toBeNull();
     expect(document.querySelector("[data-background-activity]")).toBeNull();
 
     window.ogb = { remoteClient: { active: true } } as NonNullable<Window["ogb"]>;
     await draw();
-    expect(head().querySelector('[data-testid="chat-more"]')).not.toBeNull();
+    expect(document.querySelector('[data-chathead-identity] [data-testid="chat-more"]')).not.toBeNull();
     expect(document.querySelector("[data-background-activity]")).not.toBeNull();
   });
 
   it("keeps a paired remote client's full room header", () => {
     const room = { advanced: readAdvancedMode(), group: { dm: false } };
-    expect(simpleRoomHeader({ ...room, remoteClient: false })).toBe(true);
-    expect(simpleRoomHeader({ ...room, remoteClient: true })).toBe(false);
+    expect(roomInfoHeader({ ...room, remoteClient: false })).toBe(true);
+    expect(roomInfoHeader({ ...room, remoteClient: true })).toBe(false);
   });
 });

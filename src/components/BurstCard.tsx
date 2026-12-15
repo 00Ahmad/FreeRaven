@@ -114,12 +114,12 @@ export function BurstCard({ card }: { card: BurstCardData }) {
           {error && <p className="text-[12px] text-danger">{error}</p>}
           {editing && view && <BurstEditor view={view} busy={busy} onBack={() => setEditing(false)} onSave={(plan) => { void press("edit", plan).then((ok) => { if (ok) setEditing(false); }); }} />}
           {!editing && (
-            <div className="flex flex-wrap items-center gap-1.5 pt-1.5">
+            <div className={cn("flex flex-wrap items-center gap-1.5 pt-1.5", preview && "justify-end")}>
               {preview ? (
                 <>
-                  <button type="button" disabled={busy} onClick={() => { void press("run"); }} className={PRIMARY}>{t("burst.run")}</button>
-                  <button type="button" disabled={busy} onClick={() => { setError(undefined); setEditing(true); }} className={BUTTON}>{t("burst.edit")}</button>
                   <button type="button" disabled={busy} onClick={() => { void press("cancel"); }} className={BUTTON}>{t("burst.cancel")}</button>
+                  <button type="button" disabled={busy} onClick={() => { setError(undefined); setEditing(true); }} className={BUTTON}>{t("burst.edit")}</button>
+                  <button type="button" disabled={busy} onClick={() => { void press("run"); }} className={PRIMARY}>{t("burst.run")}</button>
                 </>
               ) : (
                 <>
@@ -160,9 +160,9 @@ function BurstEditor({ view, busy, onSave, onBack }: { view: BurstView; busy: bo
         <textarea value={items} onChange={(event) => setItems(event.target.value)} rows={Math.min(10, Math.max(3, lines.length))}
           className="mt-1 w-full rounded-lg border border-hairline/50 bg-transparent px-2 py-1.5 text-[13px] text-ink" />
       </label>
-      <div className="flex gap-1.5">
-        <button type="button" disabled={busy || lines.length < 2} onClick={() => onSave({ instructions, items: lines })} className={PRIMARY}>{t("burst.save")}</button>
+      <div className="flex justify-end gap-1.5">
         <button type="button" disabled={busy} onClick={onBack} className={BUTTON}>{t("burst.back")}</button>
+        <button type="button" disabled={busy || lines.length < 2} onClick={() => onSave({ instructions, items: lines })} className={PRIMARY}>{t("burst.save")}</button>
       </div>
     </div>
   );

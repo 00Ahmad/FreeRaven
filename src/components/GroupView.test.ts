@@ -72,16 +72,20 @@ describe("room header", () => {
     createdAt: 1, setupCompletedAt: 1, messages: [],
   };
 
-  it("wraps into a name line and a control line when the column is narrow in Advanced mode", () => {
+  it("wraps a DM's full header into a name line and a control line when the column is narrow in Advanced mode, where a room has the one Room info header", () => {
     vi.stubGlobal("window", { ogb: undefined });
     mode.advanced = true;
     let markup: string;
+    let roomMarkup: string;
     try {
-      markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(GroupView, { group: room })));
+      markup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(GroupView, { group: { ...room, dm: true } })));
+      roomMarkup = renderToStaticMarkup(createElement(StoreProvider, null, createElement(GroupView, { group: room })));
     } finally {
       vi.unstubAllGlobals();
       mode.advanced = false;
     }
+    expect(roomMarkup).toContain("data-room-info");
+    expect(markup).not.toContain("data-room-info");
     expect(markup).toContain("@container/roomhead");
     const row = /data-roomhead-row="[^"]*" class="([^"]*)"/.exec(markup)!;
     expect(row[1].split(" ")).toContain("@max-3xl/roomhead:flex-wrap");

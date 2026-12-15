@@ -397,6 +397,8 @@ export const CLIENT_ALLOW: ReadonlyArray<{
   { methods: ["GET"], path: /^\/api\/bots$/ },
   { methods: ["GET"], path: /^\/api\/bots\/[\w-]+$/ },
   { methods: ["GET"], path: /^\/api\/team-map$/ },
+  // what the office works on, each conversation shown under its own transcript rule (routes/work.ts)
+  { methods: ["GET"], path: /^\/api\/work$/ },
   // Members need instance capabilities (queueing) to steer running turns; the route itself requires only a valid session.
   { methods: ["GET"], path: /^\/api\/instances$/ },
   // a link into the organisation's Admin: identifiers only, and Admin authorizes its own visitor

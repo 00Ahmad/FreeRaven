@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeRaven: seeing what an office is doing</title>
+<style>
+:root[data-theme=dark]{--page:#09090a;--app:#0f0f11;--panel:#151517;--card:#1b1b1e;--raised:#242428;--ink:#f3f3f4;--ink2:#a4a4ab;--ink3:#70707a;--line:#2b2b30;--hover:rgba(255,255,255,.07);--blue:#3d93ff;--green:#32d074;--amber:#f5b335;--red:#ff5c5c;--glass:rgba(15,15,17,.78);--shadow:0 12px 40px rgba(0,0,0,.45)}
+:root[data-theme=light]{--page:#ececee;--app:#ffffff;--panel:#f6f6f7;--card:#ffffff;--raised:#ececee;--ink:#1c1c1e;--ink2:#6a6a72;--ink3:#9a9aa2;--line:#dcdce0;--hover:rgba(0,0,0,.05);--blue:#0a7aff;--green:#1f9d55;--amber:#c27c00;--red:#d93636;--glass:rgba(255,255,255,.78);--shadow:0 12px 40px rgba(0,0,0,.12)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--page);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+header.top{position:sticky;top:0;z-index:20;background:var(--glass);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header.top .wrap{display:flex;align-items:center;gap:14px;height:52px}
+header.top nav{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+header.top nav a{color:var(--ink2);text-decoration:none;font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+header.top nav a:hover{background:var(--hover);color:var(--ink)}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}
+.btn.blue{background:var(--blue);border-color:var(--blue);color:#fff}
+.hero{padding:52px 0 18px}
+.hero h1{font-size:36px;line-height:1.1;letter-spacing:-.02em;font-weight:650;max-width:780px}
+.hero p{color:var(--ink2);font-size:17px;max-width:760px;margin-top:12px}
+.note{margin-top:20px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 18px;color:var(--ink2);font-size:14px;max-width:860px}
+.note b{color:var(--ink)}
+section.surf{padding:44px 0 8px;border-top:1px solid var(--line);margin-top:36px}
+section.surf h2{font-size:25px;letter-spacing:-.015em;font-weight:650;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+section.surf .lead{color:var(--ink2);margin:6px 0 20px;max-width:760px}
+.step{font-size:11px;font-weight:650;padding:3px 10px;border-radius:999px;letter-spacing:.01em}
+.step.s1{background:rgba(50,208,116,.15);color:var(--green)}
+.step.s2{background:rgba(61,147,255,.15);color:var(--blue)}
+.cols{display:grid;grid-template-columns:1.35fr 1fr;gap:28px;align-items:start}
+@media(max-width:980px){.cols{grid-template-columns:1fr}}
+.why{font-size:13.5px;color:var(--ink2);padding-left:18px}
+.why li{margin:5px 0}
+.why b{color:var(--ink)}
+.why code{font-size:12px;background:var(--raised);padding:1px 5px;border-radius:5px}
+/* mock window */
+.mock{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--app);font-size:13px;line-height:1.4;box-shadow:var(--shadow)}
+.bar{height:30px;display:flex;align-items:center;gap:6px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar i{width:10px;height:10px;border-radius:50%;background:#ff5f57}.bar i:nth-child(2){background:#febc2e}.bar i:nth-child(3){background:#28c840}
+.bar span{margin-left:10px;color:var(--ink3);font-size:11.5px}
+.chat{display:flex;flex-direction:column;height:800px}
+.chead{display:flex;align-items:center;justify-content:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);position:relative}
+.chead .name{font-weight:600}
+.chead .model{color:var(--ink3);font-size:11.5px}
+.chead .info{position:absolute;right:12px;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;color:var(--ink2);border:1px solid var(--line);font-size:12px}
+.msgs{flex:1;overflow:hidden;padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.you{align-self:flex-end;background:var(--blue);color:#fff;border-radius:16px 16px 4px 16px;padding:8px 12px;max-width:78%}
+.bot{color:var(--ink);max-width:88%}
+.bot .who{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);margin-bottom:3px}
+.composer{margin:0 14px 14px;border:1px solid var(--line);background:var(--card);border-radius:18px;padding:10px 14px;color:var(--ink3);display:flex;justify-content:space-between}
+.av{width:22px;height:22px;border-radius:50%;flex:none;display:inline-grid;place-items:center;font-size:10.5px;font-weight:650;color:#fff}
+.av.lg{width:30px;height:30px;font-size:12.5px}
+.c1{background:#e0566b}.c2{background:#2fae6f}.c3{background:#3a9bd8}.c4{background:#9b6ad6}.c5{background:#e29a3a}.c6{background:#d4508f}
+/* plan card */
+.plan{border:1px solid var(--line);background:var(--card);border-radius:14px;margin:12px 14px 0;overflow:hidden}
+.plan-head{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer;user-select:none}
+.plan-head .ttl{font-weight:600;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plan-head .cnt{color:var(--ink2);font-size:12px;white-space:nowrap}
+.plan-head .chev{color:var(--ink3);transition:transform .2s}
+.plan.closed .chev{transform:rotate(-90deg)}
+.plan.closed .plan-body{display:none}
+.ring{--p:0;width:22px;height:22px;border-radius:50%;flex:none;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--raised) 0);display:grid;place-items:center}
+.ring::after{content:"";width:14px;height:14px;border-radius:50%;background:var(--card)}
+.plan-body{padding:0 12px 10px 44px;display:flex;flex-direction:column;gap:2px}
+.pstep{display:flex;align-items:flex-start;gap:9px;padding:3px 0;color:var(--ink2);font-size:12.5px}
+.pstep .box{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--ink3);flex:none;margin-top:1px;display:grid;place-items:center;font-size:9px;color:#fff}
+.pstep.done{color:var(--ink3)}
+.pstep.done .box{background:var(--green);border-color:var(--green)}
+.pstep.done .txt{text-decoration:line-through;text-decoration-color:var(--ink3)}
+.pstep.now{color:var(--ink);font-weight:550}
+.pstep.now .box{border-color:var(--blue);background:radial-gradient(circle,var(--blue) 3px,transparent 3.5px)}
+.pstep .by{margin-left:auto;display:flex;align-items:center;gap:5px;color:var(--ink3);font-weight:400;font-size:11.5px;white-space:nowrap}
+/* helpers card */
+.helpers{border:1px solid var(--line);background:var(--card);border-radius:14px;margin:0 14px 10px;overflow:hidden}
+.helpers .hh{display:flex;align-items:center;gap:8px;padding:9px 12px;font-size:12px;color:var(--ink2);border-bottom:1px solid var(--line)}
+.helpers .hh b{color:var(--ink);font-weight:600}
+.helpers .hh .sp{flex:1}
+.hrow{display:flex;align-items:center;gap:10px;padding:8px 12px}
+.hrow+.hrow{border-top:1px solid var(--line)}
+.hrow .main{flex:1;min-width:0}
+.hrow .t{font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hrow .s{color:var(--ink3);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.st.work{background:rgba(61,147,255,.14);color:var(--blue)}
+.st.you{background:rgba(245,179,53,.16);color:var(--amber)}
+.st.wait{background:var(--raised);color:var(--ink2)}
+.st.done{background:rgba(50,208,116,.14);color:var(--green)}
+.st.fail{background:rgba(255,92,92,.14);color:var(--red)}
+.mini{display:flex;gap:2px}
+.mini i{width:10px;height:4px;border-radius:2px;background:var(--raised)}
+.mini i.on{background:var(--green)}
+.link{color:var(--blue);font-size:12px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.spin{width:10px;height:10px;border-radius:50%;border:2px solid var(--blue);border-right-color:transparent;animation:sp 1s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+/* team map */
+.map{position:relative;height:430px;background:radial-gradient(var(--line) 1px,transparent 1px) 0 0/18px 18px,var(--app)}
+.dept{position:absolute;border:1px dashed var(--line);border-radius:16px;padding:28px 12px 12px}
+.dept>span{position:absolute;top:8px;left:12px;font-size:11.5px;color:var(--ink3);font-weight:600}
+.bcard{width:200px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:9px 10px;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.bcard+.bcard{margin-top:8px}
+.bcard .top{display:flex;align-items:center;gap:7px}
+.bcard .n{font-weight:600;font-size:12.5px;flex:1}
+.bcard .now{margin-top:6px;font-size:11.5px;color:var(--ink2);display:flex;gap:6px;align-items:flex-start}
+.bcard .now em{font-style:normal;color:var(--ink)}
+.bcard .pb{height:3px;background:var(--raised);border-radius:2px;margin-top:7px;overflow:hidden}
+.bcard .pb i{display:block;height:100%;background:var(--green);border-radius:2px}
+.edge{position:absolute;height:0;border-top:1.5px dashed var(--blue);transform-origin:0 0}
+.edge b{position:absolute;top:-17px;left:40%;font-size:10.5px;color:var(--blue);font-weight:600;background:var(--app);padding:0 4px}
+/* office overview */
+.office{display:grid;grid-template-columns:200px 1fr;min-height:600px}
+.osb{background:var(--panel);border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.osb .r{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;color:var(--ink)}
+.osb .r.sel{background:var(--raised)}
+.osb .r .m{margin-left:auto;color:var(--ink3);font-size:11px}
+.osb .g{color:var(--ink3);font-size:11px;padding:10px 8px 3px}
+.omain{padding:22px 26px 26px}
+.otop{display:flex;align-items:center;gap:14px}
+.otop h3{font-size:21px;letter-spacing:-.01em;flex:1}
+.seg{display:inline-flex;background:var(--raised);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;color:var(--ink2);font:inherit;font-size:12px;padding:4px 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.goal{margin-top:16px;border:1px solid var(--line);background:var(--card);border-radius:14px;padding:14px 16px;display:flex;gap:16px;align-items:center}
+.bigring{--p:57;width:58px;height:58px;border-radius:50%;flex:none;background:conic-gradient(var(--green) calc(var(--p)*1%),var(--raised) 0);display:grid;place-items:center;position:relative}
+.bigring::after{content:"";position:absolute;inset:7px;border-radius:50%;background:var(--card)}
+.bigring b{position:relative;z-index:1;font-size:13px}
+.goal .gt{flex:1;min-width:0}
+.goal .gt div:first-child{font-weight:600;font-size:15px}
+.goal .gt div+div{color:var(--ink2);font-size:12.5px;margin-top:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.sect{margin-top:20px}
+.sect h4{font-size:12px;color:var(--ink3);font-weight:600;letter-spacing:.02em;margin-bottom:6px;display:flex;gap:6px;align-items:center}
+.list{border:1px solid var(--line);background:var(--card);border-radius:12px;overflow:hidden}
+.orow{display:grid;grid-template-columns:30px 120px 1fr auto auto;gap:12px;align-items:center;padding:9px 12px}
+.orow+.orow{border-top:1px solid var(--line)}
+.orow .bn{font-weight:600}
+.orow .tk{min-width:0}
+.orow .tk div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orow .tk small{color:var(--ink3);font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.orow.you{background:rgba(245,179,53,.06)}
+.fine{color:var(--ink3);font-size:12.5px;margin-top:10px}
+footer{padding:40px 0 60px;color:var(--ink3);font-size:12.5px}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <b>Seeing what an office is doing</b>
+  <nav>
+    <a href="#plan">1a · Plan card</a>
+    <a href="#states">1b · Helper states</a>
+    <a href="#map">1c · Team map</a>
+    <a href="#office">2 · Office overview</a>
+  </nav>
+  <button class="btn" id="play">▶ Play the work</button>
+  <button class="btn" id="theme">Light</button>
+</div></header>
+
+<div class="wrap">
+  <div class="hero">
+    <h1>What's the plan, who's doing what, and how much is done?</h1>
+    <p>A sample of how FreeRaven could show an office's work. The example: you ask your lead bot, Atlas, to relaunch the website. Atlas makes a plan and hands parts to Writer, Designer, Coder and Scout.</p>
+    <div class="note">
+      <span class="step s1">Step 1 · UI only</span>: the plan, the helpers and their status are <b>already recorded</b> by the server today; these views only show them.<br>
+      <span class="step s2" style="margin-top:6px;display:inline-block">Step 2 · small server addition</span>: the office overview needs the server to gather every task in the office in one place and keep each chat's latest plan.<br>
+      <span style="display:block;margin-top:8px">Press <b>▶ Play the work</b> at the top to watch the steps tick along.</span>
+    </div>
+  </div>
+
+  <!-- 1a + 1b: in the chat -->
+  <section class="surf" id="plan">
+    <h2>In the chat with the lead bot <span class="step s1">Step 1 · UI only</span></h2>
+    <p class="lead">The plan sits at the top of the chat as a real checklist. The bots it handed work to sit above the message box, each with what it's doing and how far along it is. Both fold away with one click.</p>
+    <div class="cols">
+      <div class="mock">
+        <div class="bar"><i></i><i></i><i></i><span>FreeRaven · Atlas</span></div>
+        <div class="chat">
+          <div class="chead"><span class="av c4">A</span><span class="name">Atlas</span><span class="model">Claude Opus 5.5</span><span class="info">i</span></div>
+
+          <div class="plan" id="planCard">
+            <div class="plan-head" onclick="this.parentElement.classList.toggle('closed')">
+              <span class="ring" id="planRing"></span>
+              <span class="ttl">Plan · Relaunch the website</span>
+              <span class="cnt" id="planCount"></span>
+              <span class="chev">▾</span>
+            </div>
+            <div class="plan-body" id="planSteps"></div>
+          </div>
+
+          <div class="msgs">
+            <div class="you">Relaunch our website before Friday: new About page, fresh colours, a working contact form.</div>
+            <div class="bot"><div class="who"><span class="av c4">A</span>Atlas</div>On it. I made a plan (above) and handed the pieces to the team. I'll check their work and tell you when it's ready to look at.</div>
+          </div>
+
+          <div class="helpers" id="helpers">
+            <div class="hh"><b>Atlas handed work to 4 bots</b><span class="sp"></span><span id="helperSum"></span></div>
+            <div id="helperRows"></div>
+          </div>
+          <div class="composer"><span>Message Atlas</span><span>↑</span></div>
+        </div>
+      </div>
+      <div>
+        <ul class="why">
+          <li><b>Plan card:</b> the latest plan the bot wrote, as ticks. Done steps are struck through, the step in progress is highlighted with who's on it, and the ring and "4 of 7" show how much is done.</li>
+          <li><b>Where the data comes from:</b> the bot's own plan (Claude's to-do list, Codex's plan, Grok's to-dos). Today it's hidden in a folded <code>Update the plan</code> step as plain text.</li>
+          <li><b>Helpers card:</b> replaces today's bare "Writer is working on it…". One row per helper: its task, its status (working, needs you, waiting, done, failed) and its progress. <b>Open</b> goes to that helper's own thread with Atlas.</li>
+          <li><b>Where the data comes from:</b> the hand-off tree the server already keeps for this chat (task, status, result, and a done count nothing reads today).</li>
+          <li><b>Needs you</b> rises to the top of the card in amber, so a question never waits unseen.</li>
+          <li>Both cards fold to a single line and remember it, like a Reminders list.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="surf" id="states" style="border:0;margin-top:0;padding-top:20px">
+    <h2>Helper rows, every state <span class="step s1">Step 1 · UI only</span></h2>
+    <p class="lead">What each status looks like on its own, so it reads at a glance without opening anything.</p>
+    <div class="list" style="max-width:720px">
+      <div class="hrow"><span class="av c1">W</span><div class="main"><div class="t">Writer · Draft the About page</div><div class="s">Writing section 2 of 3 · 4 min</div></div><span class="spin"></span><span class="st work">Working</span><a class="link">Open</a></div>
+      <div class="hrow"><span class="av c6">D</span><div class="main"><div class="t">Designer · Pick the new colours</div><div class="s">Asks: "Is the darker blue OK for buttons?"</div></div><span class="st you">Needs you</span><a class="link">Answer</a></div>
+      <div class="hrow"><span class="av c3">C</span><div class="main"><div class="t">Coder · Build the contact form</div><div class="s">Waiting for Designer's colours</div></div><span class="st wait">Waiting</span><a class="link">Open</a></div>
+      <div class="hrow"><span class="av c2">S</span><div class="main"><div class="t">Scout · List 5 competitor sites</div><div class="s">Done in 6 min · 5 sites, 1 file</div></div><span class="st done">Done</span><a class="link">Result</a></div>
+      <div class="hrow"><span class="av c5">P</span><div class="main"><div class="t">Publisher · Put it live</div><div class="s">Couldn't sign in to the host · 2 min ago</div></div><span class="st fail">Failed</span><a class="link">Fix</a></div>
+    </div>
+  </section>
+
+  <!-- 1c: team map -->
+  <section class="surf" id="map">
+    <h2>On the Team map <span class="step s1">Step 1 · UI only</span></h2>
+    <p class="lead">Each bot card says what it's on right now and how far along it is, and the line between two bots says what was handed over. Today a card only says "Working".</p>
+    <div class="cols">
+      <div class="mock">
+        <div class="bar"><i></i><i></i><i></i><span>FreeRaven · Team map</span></div>
+        <div class="map" id="mapArea">
+          <div class="dept" style="left:24px;top:30px"><span>Leads</span>
+            <div class="bcard"><div class="top"><span class="av c4">A</span><span class="n">Atlas</span><span class="st work">Working</span></div><div class="now">↳ <span>Checking <em>Scout's competitor list</em></span></div><div class="pb"><i id="mapAtlas" style="width:57%"></i></div></div>
+          </div>
+          <div class="dept" style="left:300px;top:14px"><span>Marketing</span>
+            <div class="bcard"><div class="top"><span class="av c1">W</span><span class="n">Writer</span><span class="st work">Working</span></div><div class="now">↳ <span><em>Draft the About page</em> · 2 of 3</span></div><div class="pb"><i style="width:66%"></i></div></div>
+            <div class="bcard"><div class="top"><span class="av c6">D</span><span class="n">Designer</span><span class="st you">Needs you</span></div><div class="now">↳ <span>Asks about <em>the button colour</em></span></div></div>
+          </div>
+          <div class="dept" style="left:300px;top:250px"><span>Engineering</span>
+            <div class="bcard"><div class="top"><span class="av c3">C</span><span class="n">Coder</span><span class="st wait">Waiting</span></div><div class="now">↳ <span>Waits for <em>Designer</em></span></div></div>
+            <div class="bcard"><div class="top"><span class="av c2">S</span><span class="n">Scout</span><span class="st done">Done</span></div><div class="now">↳ <span><em>5 competitor sites</em></span></div></div>
+          </div>
+          <div class="edge" style="left:248px;top:92px;width:58px;transform:rotate(-14deg)"><b>About page</b></div>
+          <div class="edge" style="left:248px;top:104px;width:70px;transform:rotate(60deg)"><b>form</b></div>
+        </div>
+      </div>
+      <ul class="why">
+        <li><b>"On what":</b> the task title or the newest step. The app already works this out for computer tiles; bot cards would use the same thing.</li>
+        <li><b>A thin progress bar</b> under a card when that bot's task has steps.</li>
+        <li><b>Your call:</b> the map hides task text today on purpose (shared teams). Show it to everyone who can see the map, or only to you?</li>
+        <li>Clicking a card opens that bot's thread, as today.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- 2: office overview -->
+  <section class="surf" id="office">
+    <h2>The office overview <span class="step s2">Step 2 · small server addition</span></h2>
+    <p class="lead">One page for the whole office, like Activity Monitor meets Reminders: the goal and how much is done at the top, then every bot's task grouped by what needs attention first. It updates live.</p>
+    <div class="mock">
+      <div class="bar"><i></i><i></i><i></i><span>FreeRaven · Head office · Work</span></div>
+      <div class="office">
+        <div class="osb">
+          <div class="r"><span>⊞</span>Tools</div>
+          <div class="r"><span>✉</span>Inbox<span class="m">2</span></div>
+          <div class="r sel"><span>◔</span>Work<span class="m" id="sbWork">4 of 7</span></div>
+          <div class="r"><span>🗀</span>Files</div>
+          <div class="g">Bots</div>
+          <div class="r"><span class="av c4">A</span>Atlas</div>
+          <div class="r"><span class="av c1">W</span>Writer</div>
+          <div class="r"><span class="av c6">D</span>Designer</div>
+          <div class="r"><span class="av c3">C</span>Coder</div>
+          <div class="r"><span class="av c2">S</span>Scout</div>
+        </div>
+        <div class="omain">
+          <div class="otop"><h3>Head office · Work</h3><div class="seg"><button class="on">Now</button><button>Today</button><button>This week</button></div></div>
+          <div class="goal">
+            <div class="bigring" id="bigRing"><b id="bigPct">57%</b></div>
+            <div class="gt">
+              <div>Relaunch the website</div>
+              <div>Asked by you · Lead: Atlas · Started 38 min ago · Due Friday</div>
+              <div class="chips"><span class="st you">1 needs you</span><span class="st work">2 working</span><span class="st wait">1 waiting</span><span class="st done">3 done</span></div>
+            </div>
+            <a class="btn">Open Atlas</a>
+          </div>
+
+          <div class="sect"><h4>● NEEDS YOU</h4>
+            <div class="list">
+              <div class="orow you"><span class="av c6 lg">D</span><span class="bn">Designer</span><div class="tk"><div>Pick the new colours</div><small>"Is the darker blue OK for buttons?" · 3 min ago</small></div><span class="st you">Needs you</span><a class="btn blue">Answer</a></div>
+            </div>
+          </div>
+          <div class="sect"><h4>WORKING</h4>
+            <div class="list">
+              <div class="orow"><span class="av c1 lg">W</span><span class="bn">Writer</span><div class="tk"><div>Draft the About page</div><small>Writing section 2 of 3</small></div><div class="mini"><i class="on"></i><i class="on"></i><i></i></div><a class="link">Open</a></div>
+              <div class="orow"><span class="av c4 lg">A</span><span class="bn">Atlas</span><div class="tk"><div>Check everyone's work</div><small>Reading Scout's competitor list</small></div><span class="spin"></span><a class="link">Open</a></div>
+            </div>
+          </div>
+          <div class="sect"><h4>WAITING</h4>
+            <div class="list">
+              <div class="orow"><span class="av c3 lg">C</span><span class="bn">Coder</span><div class="tk"><div>Build the contact form</div><small>Starts when Designer's colours are in</small></div><span class="st wait">Waiting</span><a class="link">Open</a></div>
+            </div>
+          </div>
+          <div class="sect"><h4>DONE</h4>
+            <div class="list">
+              <div class="orow"><span class="av c2 lg">S</span><span class="bn">Scout</span><div class="tk"><div>List 5 competitor sites</div><small>6 min · 1 file · competitors.md</small></div><span class="st done">Done</span><a class="link">Result</a></div>
+              <div class="orow"><span class="av c4 lg">A</span><span class="bn">Atlas</span><div class="tk"><div>Make the plan</div><small>7 steps · 1 min</small></div><span class="st done">Done</span><a class="link">Plan</a></div>
+              <div class="orow"><span class="av c4 lg">A</span><span class="bn">Atlas</span><div class="tk"><div>Hand out the work</div><small>4 bots</small></div><span class="st done">Done</span><a class="link">Open</a></div>
+            </div>
+          </div>
+          <p class="fine">Opened from a "Work" row in the office's sidebar (and from the Team map). Several goals at once each get their own block, newest first.</p>
+        </div>
+      </div>
+    </div>
+    <ul class="why" style="margin-top:16px;max-width:860px">
+      <li><b>Order follows attention:</b> Needs you, then Working, Waiting, Done, the way Reminders puts what's due first.</li>
+      <li><b>One ring for the goal</b>, plus counts per status, so "how much is done" is a single glance.</li>
+      <li><b>Server work needed:</b> one endpoint that gathers every running task tree in the office (today it can only be read one chat at a time), and keeping each chat's latest plan, which isn't stored today.</li>
+    </ul>
+  </section>
+
+  <footer>Sample only: names, models and numbers are made up. Nothing here is built yet.</footer>
+</div>
+
+<script>
+const plan = [
+  { t: "Make the plan", by: "Atlas", c: "c4" },
+  { t: "Hand out the work", by: "Atlas", c: "c4" },
+  { t: "List 5 competitor sites", by: "Scout", c: "c2" },
+  { t: "Draft the About page", by: "Writer", c: "c1" },
+  { t: "Pick the new colours", by: "Designer", c: "c6" },
+  { t: "Build the contact form", by: "Coder", c: "c3" },
+  { t: "Check everything and report back", by: "Atlas", c: "c4" },
+];
+const helpers = [
+  { n: "Writer", c: "c1", task: "Draft the About page", steps: 3 },
+  { n: "Designer", c: "c6", task: "Pick the new colours", steps: 2 },
+  { n: "Coder", c: "c3", task: "Build the contact form", steps: 3 },
+  { n: "Scout", c: "c2", task: "List 5 competitor sites", steps: 1 },
+];
+const frames = [
+  { done: 3, now: 3, h: [["work", 1, "Writing section 2 of 3"], ["you", 1, "Asks: \"Is the darker blue OK for buttons?\""], ["wait", 0, "Waiting for Designer's colours"], ["done", 1, "Done in 6 min · 5 sites"]] },
+  { done: 4, now: 4, h: [["done", 3, "Done · about.md, 3 sections"], ["work", 1, "Trying the darker blue on buttons"], ["wait", 0, "Waiting for Designer's colours"], ["done", 1, "Done in 6 min · 5 sites"]] },
+  { done: 5, now: 5, h: [["done", 3, "Done · about.md, 3 sections"], ["done", 2, "Done · 6 colours, 1 file"], ["work", 1, "Building the form fields"], ["done", 1, "Done in 6 min · 5 sites"]] },
+  { done: 6, now: 6, h: [["done", 3, "Done · about.md, 3 sections"], ["done", 2, "Done · 6 colours, 1 file"], ["done", 3, "Done · form sends to your email"], ["done", 1, "Done in 6 min · 5 sites"]] },
+  { done: 7, now: -1, h: [["done", 3, "Done · about.md, 3 sections"], ["done", 2, "Done · 6 colours, 1 file"], ["done", 3, "Done · form sends to your email"], ["done", 1, "Done in 6 min · 5 sites"]] },
+];
+const label = { work: "Working", you: "Needs you", wait: "Waiting", done: "Done" };
+const action = { work: "Open", you: "Answer", wait: "Open", done: "Result" };
+function render(f) {
+  const pct = Math.round(f.done / plan.length * 100);
+  document.getElementById("planRing").style.setProperty("--p", pct);
+  document.getElementById("planCount").textContent = `${f.done} of ${plan.length} done`;
+  document.getElementById("planSteps").innerHTML = plan.map((s, i) => {
+    const cls = i < f.done ? "done" : i === f.now ? "now" : "";
+    return `<div class="pstep ${cls}"><span class="box">${i < f.done ? "✓" : ""}</span><span class="txt">${s.t}</span><span class="by"><span class="av ${s.c}" style="width:16px;height:16px;font-size:8.5px">${s.by[0]}</span>${s.by}</span></div>`;
+  }).join("");
+  const order = { you: 0, work: 1, wait: 2, done: 3 };
+  const rows = helpers.map((h, i) => ({ h, s: f.h[i] })).sort((a, b) => order[a.s[0]] - order[b.s[0]]);
+  document.getElementById("helperRows").innerHTML = rows.map(({ h, s }) => {
+    const bars = Array.from({ length: h.steps }, (_, k) => `<i class="${k < s[1] ? "on" : ""}"></i>`).join("");
+    return `<div class="hrow"><span class="av ${h.c}">${h.n[0]}</span><div class="main"><div class="t">${h.n} · ${h.task}</div><div class="s">${s[2]}</div></div>${s[0] === "work" ? '<span class="spin"></span>' : ""}<div class="mini">${bars}</div><span class="st ${s[0]}">${label[s[0]]}</span><a class="link">${action[s[0]]}</a></div>`;
+  }).join("");
+  const counts = f.h.reduce((m, s) => (m[s[0]] = (m[s[0]] || 0) + 1, m), {});
+  document.getElementById("helperSum").innerHTML = ["you", "work", "wait", "done"].filter((k) => counts[k]).map((k) => `<span class="st ${k}" style="margin-left:4px">${counts[k]} ${label[k].toLowerCase()}</span>`).join("");
+  document.getElementById("bigRing").style.setProperty("--p", pct);
+  document.getElementById("bigPct").textContent = pct + "%";
+  document.getElementById("sbWork").textContent = `${f.done} of ${plan.length}`;
+  document.getElementById("mapAtlas").style.width = pct + "%";
+}
+let frame = 0, timer = null;
+render(frames[0]);
+document.getElementById("play").onclick = (e) => {
+  if (timer) { clearInterval(timer); timer = null; frame = 0; render(frames[0]); e.target.textContent = "▶ Play the work"; return; }
+  e.target.textContent = "■ Reset";
+  timer = setInterval(() => { frame = Math.min(frame + 1, frames.length - 1); render(frames[frame]); if (frame === frames.length - 1) { clearInterval(timer); timer = null; e.target.textContent = "↺ Play again"; frame = 0; } }, 1600);
+};
+document.getElementById("theme").onclick = (e) => {
+  const root = document.documentElement, dark = root.dataset.theme === "dark";
+  root.dataset.theme = dark ? "light" : "dark";
+  e.target.textContent = dark ? "Dark" : "Light";
+};
+</script>
+</body>
+</html>

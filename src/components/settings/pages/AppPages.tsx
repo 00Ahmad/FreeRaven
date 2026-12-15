@@ -59,8 +59,7 @@ export function AppPage() {
         </SettingsRows>
       </SettingsGroup>
     )}
-    {/* Simple keeps language and notifications here, since General is an Advanced page. */}
-    {!ctx.advanced && (
+    {ctx.advanced ? <GeneralPage /> : (
       <SettingsGroup label={t("settings.app.languageNotifications")} block="typing">
         <SettingsRows selectWidth={208}>
           <LanguageRow simple />

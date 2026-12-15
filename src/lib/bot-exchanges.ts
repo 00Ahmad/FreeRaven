@@ -14,6 +14,12 @@ export interface JobNodeRead {
   reply: "required" | "optional" | "none";
   createdAt: number;
   finishedAt?: number;
+  /** The helper's conversation's title: the task it was handed. */
+  threadTitle?: string;
+  /** What the helper answered, clipped by the server; only once it ended, waits or needs the person. */
+  result?: string;
+  /** What the helper asked the person, while it needs them. */
+  question?: string;
 }
 
 export interface JobRead {
@@ -21,6 +27,8 @@ export interface JobRead {
   version: string;
   nodes: JobNodeRead[];
   needsInput: Array<{ id: string }>;
+  /** Every row of the job by status, the conversation's own turn and room work included. */
+  counts?: Record<"queued" | "running" | "waiting" | "needsInput" | "completed" | "failed" | "cancelled", number>;
 }
 
 export type ExchangeState = "asking" | "working" | "needs-you" | "answered" | "stopped" | "expired" | "failed";
@@ -35,6 +43,9 @@ export interface BotExchangeEntry {
   state: ExchangeState;
   createdAt: number;
   finishedAt?: number;
+  threadTitle?: string;
+  result?: string;
+  question?: string;
 }
 
 export const exchangeEnded = (state: ExchangeState): boolean =>
@@ -71,6 +82,9 @@ export function exchangesOf(job: JobRead, teammate: string): BotExchangeEntry[] 
       state,
       createdAt: node.createdAt,
       ...(node.finishedAt !== undefined ? { finishedAt: node.finishedAt } : {}),
+      ...(node.threadTitle ? { threadTitle: node.threadTitle } : {}),
+      ...(node.result ? { result: node.result } : {}),
+      ...(node.question ? { question: node.question } : {}),
     });
   }
   const open = (entry: BotExchangeEntry) => Number(!exchangeEnded(entry.state));

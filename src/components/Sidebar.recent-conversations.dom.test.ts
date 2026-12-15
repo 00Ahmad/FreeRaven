@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { PHONE_LAYOUT } from "@/lib/use-media-query";
 import { setLocale } from "@/lib/i18n";
+import { RECENT_OPENED_ID } from "@/lib/sidebar-layout";
+import { SIDEBAR_COLLAPSED_SECTIONS_KEY } from "@/lib/sidebar-preferences";
 import { BotEditorStore, initialState, type Bot, type Group } from "@/state/store";
 import { Sidebar } from "./Sidebar";
 
@@ -33,6 +35,7 @@ beforeEach(() => {
   localStorage.clear();
   // The recent list is drawn in Advanced mode.
   localStorage.setItem("fr-advanced-mode", "1");
+  localStorage.setItem(SIDEBAR_COLLAPSED_SECTIONS_KEY, JSON.stringify([RECENT_OPENED_ID]));
   setLocale("en");
   dispatch.mockClear();
   onClose.mockClear();
@@ -74,7 +77,13 @@ it.each([false, true])("shows cross-department activity and opens the exact conv
     { threadId: "routine", title: "Routine", createdAt: 100, routineRunId: "run" },
   );
   const hidden = { ...bot("Hidden", "Operations", 100), hidden: true };
+  localStorage.removeItem(SIDEBAR_COLLAPSED_SECTIONS_KEY);
   await render([scout, builder, hidden]);
+  const folded = host.querySelector<HTMLButtonElement>("[data-sidebar-recent] button[aria-expanded]")!;
+  expect(folded.getAttribute("aria-expanded"), "starts folded").toBe("false");
+  expect(order()).toEqual([]);
+  await act(async () => folded.click());
+  expect(JSON.parse(localStorage.getItem(SIDEBAR_COLLAPSED_SECTIONS_KEY)!), "remembers being opened").toEqual([RECENT_OPENED_ID]);
 
   expect(order()).toEqual(["Builder-main", "launch-plan", "Scout-main"]);
   expect(rows()[2]?.getAttribute("aria-current")).toBe("page");

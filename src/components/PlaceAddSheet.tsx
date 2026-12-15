@@ -2,7 +2,7 @@
 // organization on the Team plan the person pays for (when they run one), buy a Cloud (the buying sheet: another Cloud right
 // here, or the first one on this computer's own sheet), or connect to another computer of the person's own.
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Building2, Check, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
+import { Building2, Check, ChevronRight, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
 import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailAddChoices, RailPlace } from "../../electron/cloud-rail.mjs";
 import { EXAMPLE_ADDRESS, parseServerInput } from "../../electron/server-address.mjs";
@@ -206,12 +206,15 @@ export function OwnServerLink({ onBack, onConnected, connect = null, start = nul
 }
 
 function Choice({ icon, title, sub, onClick, kind }: { icon: ReactNode; title: string; sub: string; onClick: () => void; kind: string }) {
-  return <button type="button" data-place-add-choice={kind} onClick={onClick}
-    className="flex min-w-0 flex-1 flex-col items-start gap-2 rounded-2xl border border-hairline bg-card p-5 text-start transition-colors hover:border-accent/60 hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
-    <span aria-hidden="true" className="grid size-9 place-items-center rounded-[8px] bg-accent/12 text-accent-text">{icon}</span>
-    <span className="text-[15px] font-semibold text-ink">{title}</span>
-    <span className="text-[13px] leading-snug text-ink-secondary">{sub}</span>
-  </button>;
+  return <li><button type="button" data-place-add-choice={kind} onClick={onClick}
+    className="flex w-full min-w-0 items-start gap-3 px-4 py-3 text-start transition-colors hover:bg-ink/[0.06] active:bg-ink/[0.08] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus motion-reduce:transition-none">
+    <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-[8px] bg-ink/[0.06] text-ink-secondary">{icon}</span>
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="text-[14px] font-medium leading-5 text-ink">{title}</span>
+      <span className="text-[13px] leading-[18px] text-ink-secondary">{sub}</span>
+    </span>
+    <ChevronRight size={16} aria-hidden="true" className="mt-2 shrink-0 text-ink-tertiary rtl:-scale-x-100" />
+  </button></li>;
 }
 
 const FOCUSABLE = "button:not([disabled]):not([tabindex='-1']), input:not([disabled]):not([tabindex='-1']), [href], [tabindex='0']";
@@ -330,13 +333,13 @@ export function PlaceAddSheet({ choices, places = [], connect = null, onClose, o
   return <RailSheet wide={view === "cloud" && wide} focusKey={view} onClose={onClose}>
     {view === "choose" && <div data-place-add="choose" className="flex flex-col gap-5 px-[30px] pb-[26px] pt-7">
       <Heading title={t(local ? "rail.addAny" : "rail.add")} />
-      {local && <Choice kind="local" icon={<Laptop size={19} />} title={t("rail.local")} sub={t("rail.localSub")} onClick={() => setView("local")} />}
-      <div className="flex flex-col gap-3 sm:flex-row">
-        {organization && <Choice kind="organization" icon={<Building2 size={19} />} title={t("rail.org")} sub={t("rail.orgSub")} onClick={() => setView("organization")} />}
-        {choices.cloud && <Choice kind="cloud" icon={<Cloud size={19} />} title={t("rail.buy")} sub={t("rail.buySub")} onClick={() => setView("cloud")} />}
-        {server && <Choice kind="server" icon={<Server size={19} />} title={t("connect.otherTitle")} sub={t("connect.otherChoiceSub", { app: productName() })} onClick={() => setView("server")} />}
-        {account && <Choice kind="account" icon={<UserRound size={19} />} title={t("accounts.add")} sub={t("rail.accountSub")} onClick={() => onAccount!()} />}
-      </div>
+      <ul className="divide-y divide-hairline/50 overflow-hidden rounded-xl border border-hairline/70 bg-card">
+        {local && <Choice kind="local" icon={<Laptop size={17} />} title={t("rail.local")} sub={t("rail.localSub")} onClick={() => setView("local")} />}
+        {choices.cloud && <Choice kind="cloud" icon={<Cloud size={17} />} title={t("rail.buy")} sub={t("rail.buySub")} onClick={() => setView("cloud")} />}
+        {organization && <Choice kind="organization" icon={<Building2 size={17} />} title={t("rail.org")} sub={t("rail.orgSub")} onClick={() => setView("organization")} />}
+        {server && <Choice kind="server" icon={<Server size={17} />} title={t("connect.otherTitle")} sub={t("connect.otherChoiceSub", { app: productName() })} onClick={() => setView("server")} />}
+        {account && <Choice kind="account" icon={<UserRound size={17} />} title={t("accounts.add")} sub={t("rail.accountSub")} onClick={() => onAccount!()} />}
+      </ul>
     </div>}
     {view === "local" && <NewLocalWorkspace places={places} onBack={several ? () => setView("choose") : null} onDone={onClose} />}
     {view === "server" && <OwnServerLink onBack={several && !connect ? () => setView("choose") : null} onConnected={onClose} connect={connect} />}

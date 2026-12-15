@@ -110,9 +110,9 @@ export function EmailDraftCard({ threadId, message, viewOnly }: { threadId?: str
           <Field label={t("chat.emailDraft.bcc")} value={editing.fields.bcc} onChange={(bcc) => setEditing({ ...editing, fields: { ...editing.fields, bcc } })} disabled={saving} />
           <Field label={t("chat.emailDraft.subject")} value={editing.fields.subject} onChange={(subject) => setEditing({ ...editing, fields: { ...editing.fields, subject } })} disabled={saving} />
           <Field label={t("chat.emailDraft.body")} value={editing.fields.body} onChange={(body) => setEditing({ ...editing, fields: { ...editing.fields, body } })} multiline disabled={saving} />
-          <div className="flex flex-wrap gap-2">
-            <button type="submit" disabled={saving} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
+          <div className="flex flex-wrap justify-end gap-2">
             <button type="button" disabled={saving} onClick={() => { setEditing(null); setError(null); }} className={button}>{t("common.cancel")}</button>
+            <button type="submit" disabled={saving} className={`${button} ui-button-primary`}>{t(saving ? "common.saving" : "common.save")}</button>
           </div>
         </form>
       ) : (
@@ -122,10 +122,10 @@ export function EmailDraftCard({ threadId, message, viewOnly }: { threadId?: str
           {card.bcc.length > 0 && <Line label={t("chat.emailDraft.bcc")} value={card.bcc.join(", ")} />}
           <Line label={t("chat.emailDraft.subject")} value={card.subject || t("chat.emailDraft.noSubject")} />
           <p dir="auto" className="max-h-80 overflow-y-auto whitespace-pre-wrap break-words border-t border-hairline/45 pt-2 text-[14px] leading-relaxed text-ink">{draftBodyText(card)}</p>
-          <div className="flex flex-wrap gap-2">
-            {live && !card.html && <button type="button" disabled={saving} aria-busy={saving || undefined} onClick={() => void send()} className={`${button} ui-button-primary`}>{t(saving ? "chat.emailDraft.sending" : "chat.send")}</button>}
-            {live && !card.html && <button type="button" disabled={saving} onClick={() => setEditing({ fields: fieldsOf(card), base: baseOf(card) })} className={button}>{t("chat.emailDraft.edit")}</button>}
+          <div className="flex flex-wrap justify-end gap-2">
             {!card.sentAt && <button type="button" onClick={() => void openExternalLink(card.url ?? GMAIL_DRAFTS)} className={button}>{t("chat.emailDraft.openInGmail")}</button>}
+            {live && !card.html && <button type="button" disabled={saving} onClick={() => setEditing({ fields: fieldsOf(card), base: baseOf(card) })} className={button}>{t("chat.emailDraft.edit")}</button>}
+            {live && !card.html && <button type="button" disabled={saving} aria-busy={saving || undefined} onClick={() => void send()} className={`${button} ui-button-primary`}>{t(saving ? "chat.emailDraft.sending" : "chat.send")}</button>}
           </div>
         </>
       )}

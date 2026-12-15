@@ -373,3 +373,14 @@ export function breadcrumbsForLocation(
   }
   return crumbs;
 }
+
+export function scopeWithEveryBot(current: SkillScope, everyBot: boolean): SkillScope {
+  const clean = normalizeSkillScope(current);
+  return everyBot ? { allBots: true, departments: [], bots: [] } : { ...clean, allBots: false };
+}
+
+export function scopeWithMember(current: SkillScope, list: "bots" | "departments", value: string, included: boolean): SkillScope {
+  const clean = normalizeSkillScope(current);
+  const rest = clean[list].filter((one) => one !== value);
+  return normalizeSkillScope({ ...clean, allBots: false, [list]: included ? [...rest, value] : rest });
+}

@@ -14,7 +14,6 @@ const INTRO: Partial<Record<SettingsPage["id"], Parameters<typeof t>[0]>> = {
   bots: "settings.bots.intro",
   desktops: "settings.desktops.intro",
   vault: "settings.vault.intro",
-  app: "settings.app.intro",
 };
 
 /** "For My Cloud" with "For" quiet and the place's name in ink, in any word order a language needs. */
@@ -67,10 +66,8 @@ export function SettingsPageHeader({ page, ctx, place, narrow, missing, peek = f
   action?: ReactNode;
 }) {
   // A browser has no updates of its own, so its This app intro leaves them out.
-  const intro = page.id !== "app" ? INTRO[page.id]
-    : !ctx.desktop ? ctx.advanced ? "settings.app.introBrowserAdvanced" : "settings.app.introBrowser"
-    : ctx.advanced ? INTRO.app : "settings.app.introSimple";
-  const title = page.id === "account" ? t("settings.page.account") : pageLabel(page, place, ctx.desktop);
+  const intro = page.id !== "app" ? INTRO[page.id] : ctx.desktop ? "settings.app.introSimple" : "settings.app.introBrowser";
+  const title = page.id === "account" ? t("settings.page.account") : pageLabel(page, place, ctx.desktop, ctx.advanced);
   const shownAction = action && !sub ? <span data-settings-header-action="" className={cn("ms-auto flex shrink-0 items-center", !narrow && "pe-4")}>{action}</span> : null;
   return (
     // No fill and not sticky: on a glass skin any opaque fill reads as a white block over the sheet.

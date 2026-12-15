@@ -53,10 +53,11 @@ afterEach(() => {
 });
 
 describe("the inbox panel", () => {
-  it("is one list, newest first, with a dot on what waits on the person and no tabs, and reads one line in full", async () => {
+  it("opens on All, one list, newest first, with a dot on what waits on the person and no For you / Activity tabs, and reads one line in full", async () => {
     openInbox();
     await mount(createElement(InboxPanel));
-    expect(document.querySelector("[role=tablist], [data-inbox-tab]")).toBeNull();
+    expect(document.querySelector("[data-inbox-tab]"), "For you and Activity are groups of the one list, not tabs").toBeNull();
+    expect(document.querySelector('[role=tablist] [data-inbox-view-tab="all"]')?.getAttribute("aria-selected")).toBe("true");
     const listed = () => [...document.querySelectorAll<HTMLElement>("[data-inbox-row]")].map((row) => row.dataset.inboxRow);
     expect(listed()).toEqual([approvalRow.id, questionRow.id, messageRow.id, reportRow.id]);
     expect(listed(), "a settled line is not listed again").not.toContain(settledRow.id);

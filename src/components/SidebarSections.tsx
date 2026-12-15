@@ -13,6 +13,8 @@ import {
   sidebarLayoutInteractive,
   sidebarSectionCollapsed,
   TOOLS_SECTION_ID,
+  TOOLS_LIST_OPENED_ID,
+  RECENT_OPENED_ID,
   simpleOrderedSections,
   userSectionId,
   withDepartmentOrder,
@@ -88,11 +90,12 @@ export function useSidebarSections({ simple, rail, density, query, label, sideba
     focusHeader,
     // The Tools footer keeps its collapsed flag in the avatar column. Other sections stay open there, because that
     // column has no section headers to fold.
+    opened: (id: typeof TOOLS_LIST_OPENED_ID | typeof RECENT_OPENED_ID) => collapsedIds.includes(id),
     collapsed: (id: string) => id === TOOLS_SECTION_ID
       ? collapsedIds.includes(id)
       : sidebarSectionCollapsed(id, collapsedIds, density, query),
     toggle: (id: string) => {
-      if (!interactive && id !== TOOLS_SECTION_ID) return;
+      if (!interactive && id !== TOOLS_SECTION_ID && id !== TOOLS_LIST_OPENED_ID && id !== RECENT_OPENED_ID) return;
       const next = toggleCollapsedSection(collapsedIds, id);
       const section = [...(sidebarRef.current?.querySelectorAll<HTMLElement>("[data-sidebar-section-id]") ?? [])].find((element) => element.dataset.sidebarSectionId === id);
       const header = section?.querySelector<HTMLElement>("[data-section]");

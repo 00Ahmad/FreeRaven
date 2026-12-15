@@ -17,8 +17,6 @@ export const buttonCls =
 /** Vertical rhythm between stacked panel cards and sections (matches sub-page `pageSurfaceCls`). The stack's gap
  * spaces its cards, so a card label inside it drops the top margin it keeps everywhere else. */
 export const panelTabStackCls = "flex flex-col gap-3 [&_[data-card-label]]:mt-0";
-/** Padding under an accordion header in side panels with card stacks. */
-export const sidePanelSectionBodyCls = "px-4 pb-4 pt-4";
 
 export function CardLabel({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
@@ -146,6 +144,7 @@ export function NavRow({ title, hint, value, icon, onClick, drill = true, danger
   ref?: Ref<HTMLButtonElement>;
   "data-panel-row"?: string;
   "data-panel-page"?: string;
+  "data-bot-settings-section"?: string;
 }) {
   return (
     <button

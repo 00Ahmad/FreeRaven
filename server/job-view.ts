@@ -71,6 +71,7 @@ export interface JobInput {
 }
 
 const RESULT_CLIP = 280;
+export const clippedResult = (result: string) => result.length <= RESULT_CLIP ? result : `${result.slice(0, RESULT_CLIP)}…`;
 const NODES_SHOWN = 500;
 const ended = (a: Assignment) => a.status === "completed" || a.status === "failed" || a.status === "cancelled";
 
@@ -166,7 +167,7 @@ export function jobView(input: JobInput): JobView {
       awaited: input.scope === "job" ? counts(row) : starts.has(row.id),
       createdAt: row.createdAt, ...(row.startedAt !== undefined ? { startedAt: row.startedAt } : {}),
       ...(row.finishedAt !== undefined ? { finishedAt: row.finishedAt } : {}), executions: row.executions,
-      ...(result ? { result: input.full || result.length <= RESULT_CLIP ? result : `${result.slice(0, RESULT_CLIP)}…` } : {}),
+      ...(result ? { result: input.full ? result : clippedResult(result) } : {}),
     };
   };
   return {

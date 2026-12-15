@@ -1,16 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { Hand, Loader2, Minimize2, RefreshCw, Send } from "lucide-react";
+import { Loader2, RefreshCw, Send } from "lucide-react";
 import type RFB from "@novnc/novnc";
 import { cn } from "@/lib/cn";
 import { connectDesktop, typeOnDesktop } from "@/lib/desktop-connection";
 import { t } from "@/lib/i18n";
 import { useCaptionChrome, useDesktopCapabilities } from "./DesktopCapabilities";
 import { DesktopViewerPill } from "./viewer-pill-host";
+import { ControlButton, ExitFullScreenButton, ScreenToolbar } from "./screen-viewer/ScreenToolbar";
+import { sendDesktopKey } from "./screen-viewer/desktop-keys";
+import type { DesktopRemote } from "./screen-viewer/desktop-remote";
 
 type Connection = "connecting" | "connected" | "disconnected";
 
 /** The computer the person took control of, live and drivable where they were watching it. */
-export function LiveDesktop({ target, threadId, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, botId }: {
+export function LiveDesktop({ target, threadId, name, poster, expanded, onExpandedChange, onHandBack, handingBack, onUnreachable, botId, onRemote }: {
+  onRemote?: (remote: DesktopRemote | null) => void;
   target: string;
   /** The bot whose computer this is: full size, its viewer pill answers that bot's waiting request. */
   botId?: string;
@@ -30,6 +34,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
   const [connection, setConnection] = useState<Connection>("connecting");
   const [attempt, setAttempt] = useState(0);
   const [text, setText] = useState("");
+  const [clipboard, setClipboard] = useState("");
   const live = useRef(false);
   const { dragProps, noDragStyle } = useCaptionChrome();
   const macInset = useDesktopCapabilities().capabilities.windowChrome === "mac-inset";
@@ -46,6 +51,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
       else if (attempt === 0) retry = setTimeout(() => setAttempt(1), 1_000);
     };
     setConnection("connecting");
+    setClipboard("");
     void connectDesktop(screen.current!, target, {
       threadId,
       signal: controller.signal,
@@ -55,6 +61,7 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
           setConnection("connected");
         },
         disconnected: lost,
+        clipboard: setClipboard,
       },
     }).then((connected) => {
       if (controller.signal.aborted) return connected.disconnect();
@@ -73,6 +80,22 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
     if (connection === "connected") rfb.current?.focus({ preventScroll: true });
   }, [expanded, connection]);
 
+  useEffect(() => {
+    if (!onRemote) return undefined;
+    const connected = connection === "connected";
+    onRemote({
+      connected,
+      clipboard,
+      type: (typed) => { if (rfb.current && connected) typeOnDesktop(rfb.current, typed); },
+      paste: (pasted) => {
+        setClipboard(pasted);
+        if (connected) rfb.current?.clipboardPasteFrom(pasted);
+      },
+      sendKey: (key) => { if (rfb.current && connected) sendDesktopKey(rfb.current, key); },
+    });
+    return () => onRemote(null);
+  }, [onRemote, connection, clipboard]);
+
   const label = t("computer.viewerTitle", { name });
   const pill = (
     <span className="pointer-events-none flex items-center gap-1.5 rounded-full bg-black/70 px-2.5 py-1 text-[11px] font-medium text-white shadow-sm">
@@ -80,7 +103,6 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
       {t("computer.inControl")}
     </span>
   );
-  const iconButton = "flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50";
 
   return (
     <div
@@ -96,39 +118,34 @@ export function LiveDesktop({ target, threadId, name, poster, expanded, onExpand
         <header {...dragProps} className={cn("flex shrink-0 flex-wrap items-center gap-2 border-b border-hairline/40 bg-panel px-3 py-2", macInset && "pl-[86px]")}>
           <span className="min-w-0 truncate text-[13px] font-medium text-ink">{label}</span>
           {pill}
-          <form
-            style={noDragStyle}
-            className="ml-auto flex min-w-0 items-center gap-1"
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!rfb.current || connection !== "connected" || !text) return;
-              typeOnDesktop(rfb.current, text);
-              setText("");
-            }}
-          >
-            <input
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              maxLength={4096}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              placeholder={t("desktopViewer.text")}
-              aria-label={t("desktopViewer.text")}
-              className="w-44 min-w-0 rounded-lg border border-hairline bg-inset px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-focus max-sm:w-28"
-            />
-            <button type="submit" disabled={connection !== "connected" || !text} title={t("desktopViewer.send")} aria-label={t("desktopViewer.send")} className={cn(iconButton, "bg-control text-ink hover:bg-raised-hover")}>
-              <Send size={14} aria-hidden="true" />
-            </button>
-          </form>
-          <button type="button" style={noDragStyle} onClick={() => onExpandedChange(false)} className={cn(iconButton, "bg-control text-ink hover:bg-raised-hover")}>
-            <Minimize2 size={14} aria-hidden="true" />
-            <span className="max-sm:hidden">{t("desktopViewer.exitFullscreen")}</span>
-          </button>
-          <button type="button" style={noDragStyle} onClick={onHandBack} disabled={handingBack} className={cn(iconButton, "bg-accent font-medium text-accent-ink hover:brightness-110")}>
-            {handingBack ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <Hand size={14} aria-hidden="true" />}
-            {t("computer.handBack")}
-          </button>
+          <ScreenToolbar className="ml-auto" style={noDragStyle}
+            control={<ControlButton label={t("computer.handBack")} busy={handingBack} disabled={handingBack} onClick={onHandBack} />}
+            keyboard={<form
+              className="flex min-w-0 items-center gap-1"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!rfb.current || connection !== "connected" || !text) return;
+                typeOnDesktop(rfb.current, text);
+                setText("");
+              }}
+            >
+              <input
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                maxLength={4096}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                placeholder={t("desktopViewer.text")}
+                aria-label={t("desktopViewer.text")}
+                className="w-44 min-w-0 rounded-lg border border-hairline bg-inset px-2.5 py-1.5 text-[12px] text-ink outline-none focus:border-focus max-sm:w-28"
+              />
+              <button type="submit" disabled={connection !== "connected" || !text} title={t("desktopViewer.send")} aria-label={t("desktopViewer.send")}
+                className="flex items-center rounded-lg bg-control px-2.5 py-1.5 text-ink hover:bg-raised-hover focus-visible:outline-2 focus-visible:outline-focus disabled:opacity-50">
+                <Send size={14} aria-hidden="true" />
+              </button>
+            </form>}
+            fullScreen={<ExitFullScreenButton label={t("desktopViewer.exitFullscreen")} onClick={() => onExpandedChange(false)} />} />
         </header>
       )}
       <div className={cn("relative overflow-hidden bg-inset", expanded ? "min-h-0 flex-1" : "h-full w-full")}>

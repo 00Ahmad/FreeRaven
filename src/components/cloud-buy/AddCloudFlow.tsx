@@ -13,6 +13,8 @@ import { offerPlanLabel, usd, type CloudSource } from "@/lib/cloud-plan";
 import { t } from "@/lib/i18n";
 import { placeInitials } from "@/lib/places";
 import { SwatchRadios } from "../SwatchRadios";
+import { extraCloudStep } from "@/lib/cloud-buy-steps";
+import { BuySteps } from "./BuySteps";
 import { ChooseScreen } from "./ChooseScreen";
 import { BackLink, Checklist, FIELD, Heading, PRIMARY_WIDE, ProgressBar } from "./parts";
 
@@ -195,5 +197,5 @@ export function AddCloudFlow({ onClose, onFirstCloud, onWide = () => {}, onBack 
       </div>;
     }
   })();
-  return <div ref={root} data-add-cloud-flow={screen.kind} className="contents">{body}</div>;
+  return <div ref={root} data-add-cloud-flow={screen.kind} className="contents">{body}<BuySteps step={extraCloudStep(screen.kind)} /></div>;
 }

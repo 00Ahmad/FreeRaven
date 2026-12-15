@@ -3,7 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { t } from "@/lib/i18n";
 import { catchUpOldMarks, openFeedThread } from "@/lib/room-feed";
-import { simpleRoomHeader } from "@/lib/room-panel";
+import { roomInfoHeader } from "@/lib/room-panel";
 import { roomThreadAttention, roomThreadSpeakerId, roomThreadWorking } from "@/lib/room-threads";
 import { foldClosedRuns, threadRowCloser, unfoldStep } from "@/lib/room-thread-close";
 import { useComposerDockPad } from "@/lib/composer-dock";
@@ -78,7 +78,7 @@ export function RoomFeedView({ group }: { group: Group }) {
   const openThread = useStoreSelector((state) => (state.forkPanel?.kind === "group" && state.forkPanel.ownerId === group.id ? state.forkPanel.threadId : null));
   const advanced = useAdvancedMode();
   const remoteClient = window.ogb?.remoteClient?.active === true;
-  const simpleHeader = simpleRoomHeader({ advanced, remoteClient, group });
+  const simpleHeader = roomInfoHeader({ remoteClient, group });
   const members = useMemo(() => group.memberIds.map((id) => bots.find((bot) => bot.id === id)).filter((bot): bot is Bot => Boolean(bot)), [group.memberIds, bots]);
   const [membersOpen, setMembersOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);

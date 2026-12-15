@@ -4,7 +4,7 @@ import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { AppState } from "@/state/store";
-import { closeRoomPanel, openRoomPanel, simpleRoomHeader, useRoomPanel, useRoomPanelShown } from "./room-panel";
+import { closeRoomPanel, openRoomPanel, roomInfoHeader, useRoomPanel, useRoomPanelShown } from "./room-panel";
 
 type Shell = Pick<AppState, "selectedId" | "activeView" | "settingsOpen">;
 
@@ -14,7 +14,7 @@ const seen = { open: null as string | null, shown: false };
 
 function Probe({ group, state, simple }: { group?: { id: string }; state: Shell; simple: boolean }) {
   seen.open = useRoomPanel();
-  seen.shown = useRoomPanelShown({ group, state, simple });
+  seen.shown = useRoomPanelShown({ group, state, available: simple, advanced: !simple });
   return null;
 }
 const room = { id: "desk" };
@@ -34,16 +34,15 @@ afterEach(() => {
   closeRoomPanel();
 });
 
-describe("which rooms get the calm header", () => {
+describe("which rooms get the Room info header", () => {
   const room = { dm: false };
-  it("is a normal room on this desktop in Simple mode", () => {
-    expect(simpleRoomHeader({ advanced: false, remoteClient: false, group: room })).toBe(true);
+  it("is a normal room on this desktop, in either mode", () => {
+    expect(roomInfoHeader({ remoteClient: false, group: room })).toBe(true);
   });
 
-  it("keeps today's header in Advanced mode, on a remote client and in a DM", () => {
-    expect(simpleRoomHeader({ advanced: true, remoteClient: false, group: room })).toBe(false);
-    expect(simpleRoomHeader({ advanced: false, remoteClient: true, group: room })).toBe(false);
-    expect(simpleRoomHeader({ advanced: false, remoteClient: false, group: { dm: true } })).toBe(false);
+  it("keeps today's header on a remote client and in a DM", () => {
+    expect(roomInfoHeader({ remoteClient: true, group: room })).toBe(false);
+    expect(roomInfoHeader({ remoteClient: false, group: { dm: true } })).toBe(false);
   });
 });
 

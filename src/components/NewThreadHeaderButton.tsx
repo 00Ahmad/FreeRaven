@@ -3,6 +3,7 @@ import { t } from "@/lib/i18n";
 import { cn } from "@/lib/cn";
 import { useStoreDispatch } from "@/state/store-select";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { focusComposer } from "@/lib/focus-composer";
 import { useBotHasThreads, useThreadTabsShown } from "./HeaderThreadTabs";
 
 export function NewThreadHeaderButton({ botId }: { botId: string }) {
@@ -15,7 +16,7 @@ export function NewThreadHeaderButton({ botId }: { botId: string }) {
     <button
       type="button"
       data-new-thread
-      onClick={() => dispatch({ type: "newTask", botId })}
+      onClick={() => { dispatch({ type: "newTask", botId }); focusComposer(); }}
       aria-label={t("task.newShort")}
       aria-keyshortcuts="Meta+T Control+T"
       title={t("task.newShort")}

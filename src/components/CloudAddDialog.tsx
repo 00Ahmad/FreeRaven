@@ -14,7 +14,9 @@ import { t } from "@/lib/i18n";
 import { welcomeOnScreen } from "@/lib/onboarding";
 import { hasBotsHere } from "@/lib/move-changes";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
+import { buyStep } from "@/lib/cloud-buy-steps";
 import { AddCloudFlow } from "./cloud-buy/AddCloudFlow";
+import { BuySteps } from "./cloud-buy/BuySteps";
 import { ChooseScreen } from "./cloud-buy/ChooseScreen";
 import { OneCloudScreen, StatusScreen } from "./cloud-buy/OneCloudScreen";
 import { PayScreen } from "./cloud-buy/PayScreen";
@@ -396,5 +398,5 @@ export function CloudAddDialog({ now = Date.now }: { now?: () => number }) {
     botsHere, email: form.email, code: form.code, profileEmail, look: shownLook,
     counting: typeof auto === "number" ? auto : null, copied: note === "copied", payFailed: note === "pay-failed",
     interest: note === "interest-sent" ? "sent" : note === "interest-failed" ? "failed" : null };
-  return <CloudAddSheet kind={view.kind} staging={account?.staging === true} onClose={close}><CloudAddPanel view={view} ui={ui} actions={actions} /></CloudAddSheet>;
+  return <CloudAddSheet kind={view.kind} staging={account?.staging === true} onClose={close}><CloudAddPanel view={view} ui={ui} actions={actions} /><BuySteps step={buyStep(view)} /></CloudAddSheet>;
 }

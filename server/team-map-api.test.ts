@@ -5,7 +5,7 @@ import { expect, it } from "vitest";
 import { launchVerificationServer, runControlFr } from "../scripts/control-fr.ts";
 import { readHandoffs } from "./testing/handoff-rows.ts";
 
-it("shows coordinate_bots work on the team map while it runs, with ids only", async () => {
+it("shows coordinate_bots work on the team map while it runs: ids, and the work's title for a reader who may open it", async () => {
   const fixture = await launchVerificationServer({}, undefined, undefined, undefined, undefined, { scripted: true });
   const api = async (path: string) => (await fetch(`${fixture.info.url}${path}`)).json() as Promise<any>;
   const control = (args: string[]) => runControlFr([...args, "--url", fixture.info.url]) as Promise<any>;
@@ -28,11 +28,21 @@ it("shows coordinate_bots work on the team map while it runs, with ids only", as
     const live = await api("/api/team-map");
     expect(live.running).toEqual([{ sourceBotId: sender.id, targetBotId: teammate.id, threadId: workThread }]);
     expect(JSON.stringify(live)).not.toContain("PRIVATE_REQUEST_TEXT");
+    expect(live.tasks).toEqual([{ botId: teammate.id, threadId: workThread, task: "@Map sender · work" }]);
+
+    const work = await api("/api/work");
+    expect(work.goals).toHaveLength(1);
+    expect(work.goals[0]).toMatchObject({ lead: { botId: sender.id, name: "Map sender" }, threadId: sender.activeTaskId, state: "working", hidden: 0 });
+    expect(work.goals[0].rows.map((row: { botId: string; state: string }) => [row.botId, row.state])).toEqual([[sender.id, "waiting"], [teammate.id, "working"]]);
+    expect(work.goals[0].rows[1].task, "a reader who may open the work sees the request it was handed").toBe("PRIVATE_REQUEST_TEXT");
 
     writeFileSync(gate, "finish the teammate");
     expect((await control(["wait", "--bot", sender.id, "--task", sender.activeTaskId, "--timeout", "15"])).status).toBe("settled");
     await expect.poll(async () => (await api("/api/team-map")).running, { timeout: 15_000 }).toEqual([]);
     expect(JSON.stringify(await api("/api/team-map"))).not.toContain("PRIVATE_RESULT_TEXT");
+    const done = await api("/api/work");
+    expect(done.goals[0]).toMatchObject({ state: "done", counts: { done: 2 } });
+    expect(done.goals[0].rows[1]).toMatchObject({ botId: teammate.id, state: "done", result: "PRIVATE_RESULT_TEXT" });
   } finally {
     await fixture.close();
   }

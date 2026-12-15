@@ -9,6 +9,9 @@ import { splitEngineRail } from "@/lib/engine-rail";
 import { t } from "@/lib/i18n";
 import { productName } from "../lib/brand";
 import { openKeySettings } from "./keys/key-focus";
+import { AI_CARD, ConnectAiHeading } from "./onboarding/connect-ai-look";
+import { SETUP_BUTTON, SetupColumn, SetupMark } from "./onboarding/setup-look";
+import { cn } from "@/lib/cn";
 
 export function NoEngines() {
   const instances = useStoreSelector((state) => state.instances);
@@ -29,15 +32,12 @@ export function NoEngines() {
     return (
       <main className="relative flex h-full min-w-0 flex-1 items-center justify-center bg-app px-6">
         <WindowDragStrip />
-        <div className="max-w-[520px] rounded-2xl border border-hairline/40 bg-card p-6 text-center">
-          <h1 className="text-[20px] font-semibold text-ink">{t("noEngines.remote.title")}</h1>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-secondary">
-            {t("noEngines.remote.body", { app: productName() })}
-          </p>
-          <button onClick={() => void recheck()} disabled={rechecking} className="mt-5 rounded-lg bg-raised px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-60">
+        <SetupColumn>
+          <ConnectAiHeading title={t("noEngines.remote.title")} subtitle={t("noEngines.remote.body", { app: productName() })} />
+          <button onClick={() => void recheck()} disabled={rechecking} className={cn(SETUP_BUTTON, "mt-6")}>
             {t(rechecking ? "common.checking" : "common.checkAgain")}
           </button>
-        </div>
+        </SetupColumn>
       </main>
     );
   }
@@ -53,17 +53,15 @@ export function NoEngines() {
   return (
     <main className="relative flex h-full min-w-0 flex-1 flex-col overflow-y-auto bg-app">
       <WindowDragStrip />
-      <div className="mx-auto w-full max-w-[560px] px-6 py-12">
-        <h1 className="text-[20px] font-semibold text-ink">{t("noEngines.title")}</h1>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-secondary">
-          {t("noEngines.intro", { app: productName() })}
-        </p>
+      <div className="mx-auto w-full max-w-[608px] px-6 py-12">
+        <div className="mb-6 flex justify-center"><SetupMark /></div>
+        <ConnectAiHeading title={t("noEngines.title")} subtitle={t("noEngines.intro", { app: productName() })} />
 
         <div className="mt-6 flex flex-col gap-2.5">
           {(() => {
             const { subscription, api, custom } = splitEngineRail(engines);
             const card = (instance: (typeof engines)[number]) => (
-              <div key={instance.instanceId} className="rounded-xl border border-hairline/40 bg-card p-3.5">
+              <div key={instance.instanceId} className={AI_CARD}>
                 <div className="flex items-center gap-2 text-[14px] font-medium text-ink">
                   <InstanceProviderMark instance={instance} size={16} />
                   {instance.displayName}
@@ -84,7 +82,7 @@ export function NoEngines() {
                     type="button"
                     data-no-engines-api-keys
                     onClick={() => dispatch(openKeySettings())}
-                    className="flex items-center gap-3 rounded-xl border border-hairline/40 bg-card p-3.5 text-left hover:bg-control/40"
+                    className={cn(AI_CARD, "flex items-center gap-3 hover:bg-control/40")}
                   >
                     <KeyRound size={16} className="shrink-0 text-ink-secondary" />
                     <span className="min-w-0 flex-1">
@@ -104,7 +102,7 @@ export function NoEngines() {
         <button
           onClick={recheck}
           disabled={rechecking}
-          className="mt-6 flex items-center gap-2 rounded-lg bg-raised px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-60"
+          className="mx-auto mt-6 flex items-center gap-2 rounded-lg bg-raised px-3 py-2 text-[13px] text-ink hover:bg-raised-hover disabled:opacity-60"
         >
           {rechecking ? <Loader2 size={14} className="animate-spin" /> : <RefreshCw size={14} />}
           {rechecking ? t("common.checking") : t("common.checkAgain")}

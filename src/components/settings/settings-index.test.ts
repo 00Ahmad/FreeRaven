@@ -55,7 +55,8 @@ describe("the pages", () => {
     expect(resolveSettingsTarget("decisionModel", simple)).toEqual({ page: "ai", anchor: "routing", advanced: true });
     expect(resolveSettingsTarget("phone", simple)).toEqual({ page: "devices", anchor: "phones" });
     expect(resolveSettingsTarget("notifications", simple), "the notifications status, where each mode shows it").toEqual({ page: "app", anchor: "notification-status" });
-    expect(resolveSettingsTarget("notifications", fullContext())).toEqual({ page: "general", anchor: "notification-status" });
+    expect(resolveSettingsTarget("notifications", fullContext()), "Advanced draws General on the app page").toEqual({ page: "app", anchor: "notification-status" });
+    expect(resolveSettingsTarget("general", fullContext())).toEqual({ page: "app" });
     expect(needsAdvanced({ page: "general" }, fullContext())).toBe(false);
   });
 

@@ -127,7 +127,7 @@ describe("the Advanced composer in a bot chat", () => {
     expect(classes(".mention-editor")).toContain("basis-full");
   });
 
-  it("keeps the footer calm: a quiet +, the model, Context, and one call button with no chevron of its own", () => {
+  it("keeps the footer calm: a quiet +, Context, and one call button with no chevron of its own, the model under the bot's name", () => {
     render({ bot });
     const tools = container.querySelector("[data-composer-tools]")!;
     expect(tools.querySelector("[data-composer-plus]")).not.toBeNull();
@@ -138,8 +138,7 @@ describe("the Advanced composer in a bot chat", () => {
     expect(container.querySelector('[data-testid="place-chip"]')).toBeNull();
     expect(container.querySelector("[data-goal-chip]")).toBeNull();
     expect(container.querySelector("[data-approval-chip]")).toBeNull();
-    expect(tools.querySelector("[data-test-model]")).not.toBeNull();
-    expect(fixture.model).toMatchObject({ bot: { id: "atlas" }, threadId: "atlas-thread", quiet: true });
+    expect(tools.querySelector("[data-test-model]")).toBeNull();
     expect(container.querySelector("[data-composer-context]")).not.toBeNull();
     expect(fixture.call).toMatchObject({ bot: { id: "atlas" }, placement: "composer", modeMenu: false });
     expect(fixture.call?.fill).toBeUndefined();
@@ -275,18 +274,18 @@ describe("the Advanced composer in a bot chat", () => {
     }));
   });
 
-  it("keeps the model in the footer while the conversation loads, with the tools put away", () => {
+  it("leaves the model to the header while the conversation loads, with the tools put away", () => {
     render({ bot: { ...bot, awaitingThreadSnapshot: true } });
     expect(plus()).toBeNull();
-    expect(container.querySelector("[data-test-model]")).not.toBeNull();
+    expect(container.querySelector("[data-test-model]")).toBeNull();
   });
 });
 
 describe("the Advanced composer in a room", () => {
-  it("offers Finish together in the +, shows no model, and keeps the room's accent Send", () => {
+  it("offers Finish together in the +, shows no model, calls from the composer, and keeps the room's accent Send", () => {
     render({ group: room, members: [bot, peer] });
     expect(container.querySelector("[data-test-model]")).toBeNull();
-    expect(fixture.groupCall).toBeNull();
+    expect(fixture.groupCall).toMatchObject({ group: { id: "room" }, placement: "composer" });
     openPlus();
     expect(keys()).toEqual(["attach", "goal", "teach"]);
     expect(item("goal")!.textContent).toBe("Finish together");

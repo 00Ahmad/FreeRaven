@@ -28,6 +28,7 @@ vi.mock("@/lib/logins", () => ({
   cardSaveTarget: (...args: unknown[]) => cardSaveTarget(...args),
 }));
 
+import { AskMoreMenu, type AskMoreItem } from "./AskMoreMenu";
 import { LoginForm } from "./LoginForm";
 import { isPinnedSignIn, PinnedSignInSlot } from "./PinnedSignInSlot";
 import { SignInBanner, SignInRequestCard, SiteSignInCard } from "./SignInRequestCard";
@@ -63,6 +64,14 @@ const tree = (signIn?: Record<string, unknown>) => {
   return [...top, ...top.flatMap((node) => elements((node.props as { footer?: ReactNode }).footer))];
 };
 const button = (nodes: Node[], label: string) => nodes.find((node) => node.type === "button" && Children.toArray(node.props.children).includes(label))!;
+const moreItems = (nodes: Node[]): AskMoreItem[] => (nodes.find((node) => node.type === AskMoreMenu)?.props as { items?: AskMoreItem[] } | undefined)?.items ?? [];
+const moreItem = (nodes: Node[], label: string) => moreItems(nodes).find((item) => item.label === label)!;
+const offersOpenDoneAndMore = (html: string, nodes: Node[]) => {
+  expect(html).toMatch(/>Open</);
+  expect(html).toMatch(/>Done</);
+  expect(html).toContain("data-ask-more");
+  expect(moreItems(nodes).map((item) => item.label)).toContain("Cancel");
+};
 const settle = async () => { for (let turn = 0; turn < 10; turn++) await Promise.resolve(); };
 
 beforeEach(() => {
@@ -74,14 +83,14 @@ beforeEach(() => {
 });
 
 describe("SignInRequestCard while it waits", () => {
-  it("leads with the site, quotes the bot's reason, and offers Open, Done and Cancel", () => {
+  it("leads with the site, quotes the bot's reason, and offers Open, Done, and Cancel under More", () => {
     const html = view();
     expect(html).toContain("Sign in needed");
     expect(html).toMatch(/data-testid="sign-in-site"[^>]*>example\.com</);
     expect(html).toContain("“The report is behind a login.”");
     expect(html).toContain("— Pepper");
     expect(html).toContain("Pepper’s built-in browser");
-    for (const label of ["Open", "Done", "Cancel"]) expect(html).toContain(label);
+    offersOpenDoneAndMore(html, tree());
     expect(html).toContain("FreeRaven never sees it.");
     expect(html).not.toContain("<input");
   });
@@ -99,7 +108,7 @@ describe("SignInRequestCard while it waits", () => {
     expect(classes).not.toContain("sticky");
     expect(classes).not.toContain("z-20");
     expect(classes).toContain("bg-composer");
-    for (const label of ["Open", "Done", "Cancel"]) expect(html).toContain(label);
+    offersOpenDoneAndMore(html, tree());
   });
 
   it.each([
@@ -132,7 +141,7 @@ describe("SignInRequestCard while it waits", () => {
   });
 
   it("offers to save a login in the built-in browser, which opens a masked form in place of the buttons", () => {
-    button(tree(), "Save a login").props.onClick!();
+    moreItem(tree(), "Save a login").onSelect();
     // saving (the third useState) turns on
     expect(fixture.setters[2]).toHaveBeenCalledWith(true);
     fixture.setters = []; fixture.states = { 2: true };
@@ -161,7 +170,7 @@ describe("SignInRequestCard while it waits", () => {
   it("names a sign-in page on another site, open in the browser, as a choice left unticked, and saves it only when ticked", async () => {
     const elsewhere = { site: "example.com", signInHost: "login.microsoftonline.com" };
     cardSaveTarget.mockResolvedValue(elsewhere);
-    button(tree(), "Save a login").props.onClick!();
+    moreItem(tree(), "Save a login").onSelect();
     await settle();
     expect(cardSaveTarget).toHaveBeenCalledExactlyOnceWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1", place: "browser" });
     // target and the tick are the fourth and fifth useState
@@ -184,15 +193,19 @@ describe("SignInRequestCard while it waits", () => {
 
   it.each(["vm", "cloud", "local"])("does not offer to save a login on %s, where fill_login cannot reach yet", (place) => {
     expect(view({ place })).not.toContain("Save a login");
+    expect(moreItems(tree({ place })).map((item) => item.label)).toEqual(["Cancel"]);
   });
 
   it("does not offer to save a login from a desktop paired to another computer", () => {
     vi.stubGlobal("window", { ogb: { remoteClient: { active: true } } });
     expect(view()).not.toContain("Save a login");
+    expect(moreItems(tree()).map((item) => item.label)).toEqual(["Cancel"]);
   });
 
   it.each(["done", "cancel"] as const)("%s settles this card", async (choice) => {
-    button(tree(), choice === "done" ? "Done" : "Cancel").props.onClick!();
+    const nodes = tree();
+    if (choice === "done") button(nodes, "Done").props.onClick!();
+    else moreItem(nodes, "Cancel").onSelect();
     await settle();
     expect(answerSignIn).toHaveBeenCalledExactlyOnceWith({ botId: "pepper", threadId: "thread-1", messageId: "card-1", place: "browser" }, choice);
   });
@@ -293,7 +306,9 @@ describe("PinnedSignInSlot", () => {
     expect(classes).not.toContain("sticky");
     expect(classes).not.toContain("z-20");
     expect(classes).toContain("bg-composer");
-    for (const label of ["Open", "Done", "Cancel"]) expect(html).toContain(label);
+    expect(html).toMatch(/>Open</);
+    expect(html).toMatch(/>Done</);
+    expect(html).toContain("data-ask-more");
   });
 
   it("renders nothing when no sign-in card waits", () => {

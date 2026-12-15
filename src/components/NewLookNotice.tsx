@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import { track } from "@/lib/analytics";
+import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { SETUP_ACTIONS, SETUP_BODY, SETUP_BUTTON, SETUP_DIALOG, SETUP_TITLE } from "./onboarding/setup-look";
 import { markAdvancedBackSeen, markNewLookSeen } from "@/lib/new-look";
 import { markSimpleModePromptSeen } from "@/lib/simple-mode-prompt";
 
@@ -59,15 +61,14 @@ export function NewLookNotice({ onClose, back = false }: { onClose: () => void; 
     <div className="ui-scrim ui-scrim-light fixed inset-0 z-50 flex items-center justify-center p-4 motion-reduce:animate-none"
       onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
       <div role="dialog" aria-modal="true" aria-labelledby={TITLE} aria-describedby="new-look-notice-body" data-new-look-notice="" data-advanced-back={back ? "" : undefined}
-        className="ui-modal animate-pop-in relative w-[min(440px,calc(100vw-32px))] border-0 px-6 pb-5 pt-6 text-ink motion-reduce:animate-none">
+        className={SETUP_DIALOG}>
         {/* Focus lands on the title, which is no control: it shows no ring. */}
-        <h2 id={TITLE} tabIndex={-1} className="pe-8 text-[17px] font-medium leading-6 tracking-[-0.008em] outline-none!">
+        <h2 id={TITLE} tabIndex={-1} className={cn(SETUP_TITLE, "px-8 text-center outline-none!")}>
           {back ? t("advancedBack.title") : t("newLook.title")}
         </h2>
-        <p id="new-look-notice-body" className="mt-2 text-[14px] leading-5 text-ink-secondary">{back ? t("advancedBack.body") : t("newLook.body")}</p>
-        <div className="mt-5 flex justify-end">
-          <button type="button" data-primary="" onClick={close}
-            className="ui-button ui-button-pill min-w-[88px] border-transparent bg-ink text-app hover:bg-ink/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">
+        <p id="new-look-notice-body" className={cn(SETUP_BODY, "mt-2 text-center")}>{back ? t("advancedBack.body") : t("newLook.body")}</p>
+        <div className={cn(SETUP_ACTIONS, "mt-6")}>
+          <button type="button" data-primary="" onClick={close} className={SETUP_BUTTON}>
             {t("common.done")}
           </button>
         </div>

@@ -28,6 +28,8 @@ export const CHROME_RAIL_WIDTH = 36;
 export const CHROME_RAIL_PATH = "/rail";
 /** What the rail's foot asks the page beside it to open: Plan & billing, Announcements, the keyboard shortcuts, About. */
 export const RAIL_ACTIONS = Object.freeze(["team-map", "plan", "announcements", "shortcuts", "about"]);
+/** What the Server menu asks the rail's own page to open: the place on screen's settings, or Add a place. */
+export const RAIL_SHEETS = Object.freeze(["place-settings", "add-place"]);
 /** How long a rail the person hid stays hidden, and a framed window stays framed, for the page's next document. */
 export const RAIL_OFFER_GRACE_MS = 5_000;
 
@@ -281,6 +283,10 @@ export function createChromeRail({ createView, preload, args, url, wanted, prefs
     wearSkin(next) {
       skin = next;
       tellLook();
+    },
+    /** Security: main names one of RAIL_SHEETS; the rail's page lists and opens the places, never the menu. */
+    openSheet(sheet) {
+      if (shown && RAIL_SHEETS.includes(sheet)) rail.send("rail:open-sheet", sheet);
     },
     /** Tells the rail's page something (the places changed, the capabilities). */
     send(channel, ...values) {

@@ -1,22 +1,23 @@
 import { useEffect, useState, type ReactNode, type Ref } from "react";
 import type { LucideIcon } from "lucide-react";
+import { SETUP_ACTIONS, SETUP_BODY, SETUP_BUTTON, SETUP_QUIET, SETUP_TITLE } from "@/components/onboarding/setup-look";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { useStoreSelector } from "@/state/store-select";
 
-export const PRIMARY = "ui-button ui-button-primary min-h-9 px-4 text-[14px]";
+export const PRIMARY = SETUP_BUTTON;
 export const SECONDARY = "ui-button min-h-9 px-4 text-[14px]";
-export const QUIET = "rounded-md px-2 py-1.5 text-[13px] font-medium text-accent-text transition-colors hover:bg-raised/60 disabled:opacity-50 motion-reduce:transition-none";
+export const QUIET = SETUP_QUIET;
 export const CARD = "flex min-w-0 flex-col gap-2 rounded-2xl border p-4 text-left";
 export const CARD_IDLE = "border-hairline/50 bg-card/50";
 export const CARD_PICKED = "border-accent/70 bg-accent/[0.07] shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-accent)_16%,transparent)]";
 
 export function StepHeading({ title, sub, aside, headingRef }: { title: ReactNode; sub: ReactNode; aside?: ReactNode; headingRef?: Ref<HTMLHeadingElement> }) {
   return <header className="flex flex-col gap-1.5">
-    <h2 ref={headingRef} id="cloud-welcome-step" tabIndex={-1} className="text-[21px] font-semibold tracking-[-0.02em] text-ink outline-none [text-wrap:balance]">
+    <h2 ref={headingRef} id="cloud-welcome-step" tabIndex={-1} className={cn(SETUP_TITLE, "outline-none")}>
       {title}{aside && <span className="ml-2 align-[2px] text-[13px] font-medium tracking-normal text-ink-tertiary">{aside}</span>}
     </h2>
-    <p className="text-[14px] leading-relaxed text-ink-secondary [text-wrap:pretty]">{sub}</p>
+    <p className={SETUP_BODY}>{sub}</p>
   </header>;
 }
 
@@ -31,7 +32,7 @@ export function Chip({ children }: { children: ReactNode }) {
 }
 
 export function Footer({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("flex flex-wrap items-center gap-2", className)}>{children}</div>;
+  return <div className={cn(SETUP_ACTIONS, "self-center", className)}>{children}</div>;
 }
 
 /** The name this app keeps for the server open in the window; My Cloud wherever the app has none. */

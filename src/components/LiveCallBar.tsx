@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Mic, MicOff, PhoneOff, RotateCcw, Settings, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ExternalLink, PhoneOff, RotateCcw, X } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { isMacPlatform } from "@/lib/keyboard-shortcuts";
@@ -14,6 +14,8 @@ import { cn } from "@/lib/cn";
 import type { LiveCallState, LiveClient } from "../../shared/wire";
 import { LiveCallSettings } from "./LiveCallSettings";
 import { OpenSystemSettings } from "./OpenSystemSettings";
+import { CallControlsRow } from "./call-controls/CallControlsRow";
+import { CALL_BAR, CALL_BUTTON } from "./call-controls/call-controls";
 
 export type LiveCallBarView =
   | { kind: "local"; title: string; caption: string; heard: string; muted: boolean; ending: boolean; hint: string | null }
@@ -91,9 +93,6 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
   const dispatch = useStoreDispatch();
   const media = useLiveMedia();
   const [now, setNow] = useState(() => Date.now());
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
-  const gearRef = useRef<HTMLButtonElement>(null);
   const view = liveCallBarView({ bot, media, server: liveCall, now });
   const kind = view?.kind;
 
@@ -104,10 +103,6 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
     return () => clearInterval(timer);
   }, [kind]);
 
-  useEffect(() => {
-    if (kind !== "local") setSettingsOpen(false);
-  }, [kind]);
-
   // Keep the screen on while the call is live: locking the phone suspends the page
   // and drops the WebRTC connection.
   useEffect(() => {
@@ -115,17 +110,8 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
     return holdLiveCallWakeLock();
   }, [kind]);
 
-  useEffect(() => {
-    if (!settingsOpen) return;
-    const close = (event: PointerEvent) => {
-      if (event.target instanceof Node && !rootRef.current?.contains(event.target)) setSettingsOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
-  }, [settingsOpen]);
-
   if (!view) return null;
-  const button = "flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium transition-colors";
+  const button = CALL_BUTTON;
   const frame = "pointer-events-auto mx-5 mb-2 flex items-center rounded-xl border bg-panel px-3 py-2 text-[13px] text-ink";
 
   if (view.kind === "notice") {
@@ -168,15 +154,13 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
 
   const spoken = view.heard || view.caption;
   const isMac = isMacPlatform();
-  const muteLabel = view.muted ? t("call.live.unmute") : t("call.live.mute");
   const muteChord = liveCallChord("mute", isMac);
   const hangUpChord = liveCallChord("hangUp", isMac);
   return (
     <div
-      ref={rootRef}
       role="region"
       aria-label={t("call.live.with", { name: bot.name })}
-      className={cn(frame, "relative flex-wrap gap-x-2 gap-y-1 border-success/40")}
+      className={cn(CALL_BAR, "relative")}
     >
       <span className="size-2 shrink-0 animate-pulse rounded-full bg-success" aria-hidden />
       <span className="shrink-0 font-medium tabular-nums">{view.title}</span>
@@ -191,53 +175,15 @@ export function LiveCallBar({ bot }: { bot: Bot }) {
         <bdi dir="ltr">{spoken}</bdi>
       </span>
       {view.hint && <span role="status" className="order-last w-full min-w-0 truncate text-[12px] text-warning" title={view.hint}>{view.hint}</span>}
-      <span className="ml-auto flex shrink-0 items-center gap-1">
-        <button
-          ref={gearRef}
-          type="button"
-          aria-label={t("call.live.settings")}
-          aria-expanded={settingsOpen}
-          aria-haspopup="dialog"
-          className={cn(button, settingsOpen ? "text-ink" : "text-ink-secondary hover:text-ink")}
-          onClick={() => setSettingsOpen((open) => !open)}
-        >
-          <Settings className="size-3.5" />
-        </button>
-        <button
-          type="button"
-          aria-pressed={view.muted}
-          aria-label={muteLabel}
-          aria-keyshortcuts={muteChord.aria}
-          title={`${muteLabel} (${muteChord.text})`}
-          className={cn(button, view.muted ? "bg-raised text-ink" : "text-ink-secondary hover:text-ink")}
-          onClick={() => setLiveMuted(!view.muted)}
-        >
-          {view.muted ? <MicOff className="size-3.5" /> : <Mic className="size-3.5" />}
-          <span className="hidden sm:inline">{muteLabel}</span>
-        </button>
-        <button
-          type="button"
-          disabled={view.ending}
-          aria-label={t("call.live.hangUp")}
-          aria-keyshortcuts={hangUpChord.aria}
-          title={`${t("call.live.hangUp")} (${hangUpChord.text})`}
-          className={cn(button, "bg-danger text-white hover:brightness-110 disabled:opacity-60")}
-          onClick={() => void hangUpLiveCall()}
-        >
-          <PhoneOff className="size-3.5" /> <span className="hidden sm:inline">{t("call.live.hangUp")}</span>
-        </button>
-      </span>
-      {settingsOpen && (
-        <div className="absolute bottom-full right-0 z-40 mb-2">
-          <LiveCallSettings
-            bot={bot}
-            onClose={() => {
-              setSettingsOpen(false);
-              gearRef.current?.focus();
-            }}
-          />
-        </div>
-      )}
+      <CallControlsRow
+        muted={view.muted}
+        onMute={() => setLiveMuted(!view.muted)}
+        muteShortcut={muteChord}
+        onEnd={() => void hangUpLiveCall()}
+        endDisabled={view.ending}
+        endShortcut={hangUpChord}
+        settings={(close) => <LiveCallSettings bot={bot} onClose={close} />}
+      />
     </div>
   );
 }

@@ -97,6 +97,7 @@ function leaveRailRoom() {
   if (!railRoom.isConnected) (document.head ?? document.documentElement).append(railRoom);
 }
 const RAIL_ACTIONS = new Set(["team-map", "plan", "announcements", "shortcuts", "about"]);
+const RAIL_SHEETS = new Set(["place-settings", "add-place"]);
 const railState = (state) => ({ available: state?.available === true, hidden: state?.hidden === true });
 ipcRenderer.on("rail:beside", (_event, width, framed) => {
   railBeside = Math.max(0, Math.min(200, Number(width) || 0));
@@ -297,6 +298,12 @@ const bridge = {
         const handler = (_event, framed) => cb(framed === true);
         ipcRenderer.on("rail:framed", handler);
         return () => ipcRenderer.removeListener("rail:framed", handler);
+      },
+      // The Server menu's "Open settings for {place}" and "Add a place for your bots": the rail's own page opens its sheet; only a name main fixed.
+      onOpenSheet: (cb) => {
+        const handler = (_event, sheet) => { if (RAIL_SHEETS.has(sheet)) cb(sheet); };
+        ipcRenderer.on("rail:open-sheet", handler);
+        return () => ipcRenderer.removeListener("rail:open-sheet", handler);
       },
     } : {}),
   },

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useStoreSelector } from "@/state/store-select";
 import { CheckCircle2, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/cn";
@@ -18,18 +18,19 @@ import { isArchived, threadRecency } from "./SidebarThreadRow";
 const RECENT_ROWS = 6;
 const ROW_CLASS = "flex min-h-8 w-full items-center gap-1.5 rounded-md px-2 text-start leading-[18px] hover:bg-ink/[0.06] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus max-md:min-h-11";
 
-export function SidebarRecentConversations({ bots, groups, routineRuns, viewerEmail, welcoming, selectedId, onOpen }: {
+export function SidebarRecentConversations({ bots, groups, routineRuns, viewerEmail, welcoming, selectedId, expanded, onToggle, onOpen }: {
   bots: Bot[];
   groups: Group[];
   routineRuns: AppState["routineRuns"];
   viewerEmail: string | null | undefined;
   welcoming: string | null;
   selectedId: string | null;
+  expanded: boolean;
+  onToggle: () => void;
   onOpen: (target: ThreadTarget) => void;
 }) {
   const openRoomThread = useStoreSelector((state) => state.forkPanel?.kind === "group" && state.forkPanel.ownerId === selectedId ? state.forkPanel.threadId : null);
   const queued = useStoreSelector((state) => state.pendingQueued);
-  const [expanded, setExpanded] = useState(true);
   const entries = useMemo(() => {
     const runThreads = new Set(routineRuns?.map((run) => run.threadId));
     const botEntries = bots.filter((bot) => !bot.hidden && !isPlaceId(bot.id) && bot.id !== welcoming && !hiddenFromSidebar(bot, viewerEmail))
@@ -53,7 +54,7 @@ export function SidebarRecentConversations({ bots, groups, routineRuns, viewerEm
 
   const label = t("sidebar.section.recentConversations");
   return <section aria-label={label} data-sidebar-recent="" className="mb-1">
-    <button type="button" aria-expanded={expanded} onClick={() => setExpanded((open) => !open)}
+    <button type="button" aria-expanded={expanded} onClick={onToggle}
       className={cn(ROW_CLASS, "text-[13px] text-ink-secondary hover:text-ink")}>
       <ChevronRight size={12} aria-hidden="true" className={cn("shrink-0 transition-transform motion-reduce:transition-none", expanded && "rotate-90")} />
       <span className="truncate">{label}</span>

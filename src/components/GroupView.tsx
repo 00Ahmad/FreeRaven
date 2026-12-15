@@ -83,7 +83,7 @@ import { RoomWorkingFolder } from "./RoomWorkingFolder";
 import { RoomBulletin } from "./RoomBulletin";
 import { RoomHeader } from "./RoomHeader";
 import { useChatFindRequests, useChatFindShortcut } from "@/lib/chat-find";
-import { simpleRoomHeader } from "@/lib/room-panel";
+import { roomInfoHeader } from "@/lib/room-panel";
 import { transcriptRowKeys } from "@/lib/transcript-row-keys";
 
 export const RoomToolChip = memo(function RoomToolChip({ message, roomId, threadId, live = false, subagents = [] }: { message: Message; roomId?: string; threadId?: string; live?: boolean; /** Drawn again in a new language. */ locale?: string; subagents?: readonly import("../../shared/subagents").SubagentRecord[] }) {
@@ -373,7 +373,7 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
   const threadSpeakerId = roomThreadSpeakerId(group, group.threadId);
   const threadSpeaker = threadSpeakerId ? members.find((b) => b.id === threadSpeakerId) : undefined;
   const advancedMode = useAdvancedMode();
-  const simpleHeader = simpleRoomHeader({ advanced: advancedMode, remoteClient, group });
+  const simpleHeader = roomInfoHeader({ remoteClient, group });
 
   const lastGroupMessage = group.messages.at(-1);
   const toolInFlight = lastGroupMessage?.kind === "activity" && lastGroupMessage.tool?.ok === undefined;
@@ -468,6 +468,7 @@ export function GroupView({ group, inForkPanel = false, bare = false }: { group:
         group={group}
         members={members}
         simple={simpleHeader}
+        threadPicker={advancedMode}
         remoteClient={remoteClient}
         findOpen={findOpen}
         onToggleFind={() => setFindOpen((open) => !open)}

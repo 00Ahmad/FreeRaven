@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { focusComposer } from "@/lib/focus-composer";
 import { createPortal } from "react-dom";
 import { cn } from "@/lib/cn";
 import { Quote, X } from "lucide-react";
@@ -22,10 +23,6 @@ function place(element: HTMLElement, point: Point): void {
   const rect = element.getBoundingClientRect();
   element.style.left = `${Math.max(8, Math.min(point.left, window.innerWidth - rect.width - 8))}px`;
   element.style.top = `${Math.max(8, Math.min(point.top, window.innerHeight - rect.height - 8))}px`;
-}
-
-function focusComposer(): void {
-  requestAnimationFrame(() => document.querySelector<HTMLTextAreaElement>('[data-tour="composer"] textarea')?.focus());
 }
 
 const CITATION_POPOVER = "popover-surface fixed z-[60] rounded-xl border border-hairline/50 bg-menu p-3 text-start text-ink shadow-2xl shadow-black/50";
