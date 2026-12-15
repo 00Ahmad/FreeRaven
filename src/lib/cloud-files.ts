@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { CloudFilesBridge, CloudFilesState } from "../../electron/cloud-sync.mjs";
+import type { CloudFilesBridge, CloudFilesDisk, CloudFilesState, FolderCheck, SharedFolder } from "../../electron/cloud-sync.mjs";
 
 /** Files lives in this computer's own window: a companion connected to another computer has none. */
 export function cloudFilesBridge(): CloudFilesBridge | undefined {
@@ -24,3 +24,6 @@ export function useCloudFilesReady(): boolean {
   const [state] = useCloudFiles(cloudFilesBridge());
   return state !== null && state.phase !== "unavailable";
 }
+
+/** Main's Files types, handed on so the renderer reads them from one place instead of importing electron/ each time. */
+export type { CloudFilesBridge, CloudFilesDisk, CloudFilesState, FolderCheck, SharedFolder };

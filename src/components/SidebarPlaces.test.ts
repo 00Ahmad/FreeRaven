@@ -2,7 +2,7 @@
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { CloudFilesState } from "../../electron/cloud-sync.mjs";
+import type { CloudFilesState } from "@/lib/cloud-files";
 import { setLocale } from "@/lib/i18n";
 import { BotEditorStore, initialState, type AppState, type useStore } from "@/state/store";
 

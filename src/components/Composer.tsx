@@ -817,8 +817,7 @@ export function Composer({
           {!locked && simpleDock && (
             <div className="flex items-center gap-1 shrink-0">
               <PhonePlus inline onAttach={() => fileInput.current?.click()} goal={goal} teach={canLearn ? teachTask : undefined}
-                approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }}
-                callBotId={bot && !group && !placed ? bot.id : undefined} place={place} />
+                approval={approvalChoice && modeBot && { name: modeBot.name, choice: approvalChoice }} callBotId={bot && !group && !placed ? bot.id : undefined} place={place} />
               {/* Simple mode shows a mode's chip only while it is on, so a choice made in the + menu or the bot panel stays in view. */}
               {goal?.on && <GoalToggle {...goal} />}
               {approvalChoice && profile && bot && approvalModeFor(bot) !== approvalModeFor(profile) && <ApprovalChip choice={approvalChoice} />}

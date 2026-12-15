@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Folder, FolderOpen, MoreHorizontal } from "lucide-react";
-import type { CloudFilesBridge, CloudFilesDisk, CloudFilesState, FolderCheck, SharedFolder } from "../../../electron/cloud-sync.mjs";
 import { cn } from "@/lib/cn";
-import { cloudFilesBridge, useCloudFiles } from "@/lib/cloud-files";
+import { cloudFilesBridge, useCloudFiles, type CloudFilesBridge, type CloudFilesDisk, type CloudFilesState, type FolderCheck, type SharedFolder } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
 import { useStoreDispatch } from "@/state/store-select";
 import { ConfirmDialog } from "../ConfirmDialog";

@@ -1,4 +1,4 @@
-import type { FolderCheck, SharedFolder } from "../../../electron/cloud-sync.mjs";
+import type { FolderCheck, SharedFolder } from "@/lib/cloud-files";
 import { activeLocale, t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
 
