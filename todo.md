@@ -41,7 +41,7 @@ A box is checked when the task is built and passes typecheck and lint. Per your 
 - [ ] Baseline screenshots of today's screens in Midnight and Daylight, Simple and Advanced
 - [x] Draft the DESIGN.md changes (§1.7 "borrow the feel, never the form"; "don't restyle the app in sweeps"; a short section on the new sidebar, Info card, Settings list, and the sheet/popover/pane rule) and show them to you
   - Draft: `docs/ui-overhaul/design-md-draft.md` (also covers one pane at a time, the Share menu, the card layout, the start-screen look and the Inspector-in-Simple exception)
-- [ ] Edit DESIGN.md once you approve the wording
+- [x] Edit DESIGN.md once you approve the wording (2026-12-16: the draft as written, plus the Tools tiles exception under Icons; "Skill Burger" → "Skill maker" and "bot panel" → "Info card" in the lines the draft rewrote)
 
 ## Phase 2: quiet the main window (§1, §2, §9)
 
@@ -402,9 +402,30 @@ New feature, approved by you. Your calls: a bot's task shows on the Team map onl
 
 ## Open, from testing (your call)
 
-- [ ] German "More": the More ▾ button on approval, sign-in and hand-off cards uses `chat.more`, which has no German translation (already missing before the overhaul), so those cards show "More" in English in German. Add the German word, or leave it
-- [ ] Automations: a link that asks for only the failed runs opens Run logs with every run. Nothing in the app sends that link today
+- [x] German "More" (your call 2026-12-16: added "Mehr"). Before: the More ▾ button on approval, sign-in and hand-off cards uses `chat.more`, which has no German translation (already missing before the overhaul), so those cards show "More" in English in German. Add the German word, or leave it
+- [x] Automations: a link that asks for only the failed runs opens Run logs with every run. Nothing in the app sends that link today. Your call 2026-12-16: leave it
 - [ ] New bot sheet from a department: "Set it up yourself" puts the bot in that department; "Make a bot" (Bot Builder) and the code studio don't
+  - You said fix it (2026-12-16). Found: the Bot Builder is not a Chief of Staff, so it is never given `create_bot` (a Chief-only tool, `CHIEF_ONLY_TOOL_NAMES` in `server/drivers/agents-catalog.ts`), though its skill tells it to use it. Your call 2026-12-16: not now, no change of scope. Left as it is. If picked up later it needs a marker for the Bot Builder that only the app sets (its description can be copied by any bot), the department carried per Builder thread, and an owner for the new bot on a Team Cloud; with Full access a new bot is made at once with Undo, not after a card
+
+## Your answers, 2026-12-16
+
+- [x] "Tools layout" (Rows / Toolbar): removed from Settings → Appearance, from the settings a bot may change (`appearance.toolsLayout`) and its words in every language. The saved choice in backups is left alone
+- [x] "Open private desktop setup" in a bot's computer panel opens Settings at Desktops & browser (it opened the last Settings page). "Private desktop settings" already did; test in `src/lib/place-view.test.ts`
+- [x] Ctrl+T (⌘T) listed in the shortcuts window, beside Ctrl+Shift+N, in the same words in every language
+- [x] Skill maker's icon is a magic wand (`Wand`; the sparkly wand already means "sets up" on the welcome card) (was the burger) in the Tools popup, ⌘K, the account menu, the phone bar and the sidebar list
+- [x] Simple mode's sidebar shows Work under Inbox, as Advanced does (Files stays Advanced-only)
+- [ ] The phone app window (`PhoneAppDialog`): nothing has ever opened it, not even in the first imported code; the account menu's "Connect your phone" pairs directly. Suggest leaving it; your call
+- [x] Full picture map of the app (`docs/ui-overhaul/app-map-pictures.html`): 46 screens from a test copy, every button numbered and described; the old flowchart `app-map.html` is unchanged
+- Seen while mapping, not changed (your call):
+  - the Advanced mode switch in your menu is read out by screen readers as its tooltip ("More tools in the sidebar…") instead of "Advanced mode"
+  - Simple mode's "Connect apps" button is read out as "Connect apps S"
+  - the Apps window's close button is named "Close plugins"
+  - a group chat's name and its ⓘ button have the same hidden name
+  - Settings › Data: the Clear attachments button is read out as its long help sentence
+  - Settings › Vault: the Authenticator block has no card and a plain checkbox, unlike the rest of the page
+  - Settings › Desktops & browser: the SOCKS5 proxy description is squeezed into a narrow column
+  - Work page and Team map show the server address (127.0.0.1:5173) as the title when the workspace has no name
+- Found while checking: `server/app-settings/host.test.ts` "styles a group of bots' mascots…" fails with or without these changes; `picture-file.test.ts` needs symlink rights on Windows
 
 ## Skipped by your decision
 
