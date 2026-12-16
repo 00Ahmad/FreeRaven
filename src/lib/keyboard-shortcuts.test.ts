@@ -56,6 +56,18 @@ describe("keyboard-shortcuts", () => {
     expect(shortcutDescription(item)).toBe("Start fresh in this conversation (keeps the messages)");
   });
 
+  it("lists Ctrl+T beside Ctrl+Shift+N, in the same words in every language", () => {
+    const items = SHORTCUT_GROUPS.flatMap((group) => group.items);
+    const shifted = items.find((item) => item.id === "new-thread")!;
+    const short = items.find((item) => item.id === "new-thread-t")!;
+    expect(short.winKeys).toEqual(["Ctrl", "T"]);
+    expect(short.macKeys).toEqual(["⌘", "T"]);
+    expect(shortcutDescription(short)).toBe(shortcutDescription(shifted));
+    setLocale("de");
+    try { expect(shortcutDescription(short)).toBe(shortcutDescription(shifted)); }
+    finally { setLocale("en"); }
+  });
+
   it("defines unique IDs and non-empty key lists for all shortcuts", () => {
     const ids = new Set<string>();
 

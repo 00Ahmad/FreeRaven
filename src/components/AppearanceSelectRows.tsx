@@ -5,7 +5,6 @@ import { CHAT_WIDTH_IDS, applyChatWidth, readChatWidth, type ChatWidthId } from 
 import { FONT_IDS, applyFont, readFont, type FontId } from "@/lib/fonts";
 import { setUsageIndicator, useComposerLayout } from "@/lib/composer-layout";
 import { USAGE_INDICATORS } from "../../shared/app-settings";
-import { parseSidebarToolsLayout, setSidebarToolsLayout, SIDEBAR_TOOLS_LAYOUTS, useSidebarToolsLayout } from "@/lib/sidebar-preferences";
 import { SettingRow } from "./SettingsPrimitives";
 import { Select } from "./Select";
 
@@ -69,23 +68,6 @@ export function ChatTextSizeRow() {
       >
         {CHAT_TEXT_SIZE_IDS.map((id) => (
           <option key={id} value={id}>{t(`settings.chatTextSize.${id}`)}</option>
-        ))}
-      </Select>
-    </SettingRow>
-  );
-}
-
-export function SidebarToolsLayoutRow() {
-  const layout = useSidebarToolsLayout();
-  return (
-    <SettingRow title={t("sidebar.toolsLayout.title")} subtitle={t("sidebar.toolsLayout.subtitle")}>
-      <Select size="sm" className="w-full max-w-[240px]"
-        value={layout}
-        aria-label={t("sidebar.toolsLayout.chooseAria")}
-        onChange={(event) => setSidebarToolsLayout(parseSidebarToolsLayout(event.target.value))}
-      >
-        {SIDEBAR_TOOLS_LAYOUTS.map((option) => (
-          <option key={option} value={option}>{t(`sidebar.toolsLayout.${option}`)}</option>
         ))}
       </Select>
     </SettingRow>

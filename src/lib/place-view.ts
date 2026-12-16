@@ -135,10 +135,7 @@ export function openPlaceAction(
     case "sign-in": appSettings("engines"); return true;
     case "manage-computers": appSettings("computer"); return true;
     case "add-boat-key": dispatch(openKeySettings("box")); return true;
-    case "open-vm-settings":
-      window.sessionStorage?.setItem("freeraven.settings.section", "computer");
-      appSettings("computer");
-      return true;
+    case "open-vm-settings": appSettings("computer"); return true;
     case "open-team-map": dispatch({ type: "showTeamMap" }); return true;
     case "see-plan": {
       const desktop = window.ogb?.remoteClient?.active ? undefined : window.ogb?.cloudAccount;

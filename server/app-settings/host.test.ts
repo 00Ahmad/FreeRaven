@@ -527,7 +527,6 @@ describe("Simple mode: a bot changes settings in the background and never switch
   });
 
   it.each([
-    ["appearance.toolsLayout", "toolbar", "toolbar", "Show the sidebar's tools as a toolbar of icons"],
     ["appearance.pinnedCircles", "true", true, "Show pinned bots as circles"],
     ["appearance.pinnedPages", JSON.stringify([{ name: "Docs", url: "https://example.com" }]), [{ name: "Docs", url: "https://example.com" }], "Pin these pages beside the chat: Docs (https://example.com)"],
   ])("saves %s in Simple, which keeps its own layout for it, and the card says it shows in Advanced mode", async (id, value, saved, line) => {

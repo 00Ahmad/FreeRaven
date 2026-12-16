@@ -1,4 +1,4 @@
-import { FolderOpen, Hamburger, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
+import { FolderOpen, Wand, LayoutGrid, Puzzle, Rocket, Search, UsersRound, X, Zap } from "lucide-react";
 
 import { useCloudFilesReady } from "@/lib/cloud-files";
 import { t } from "@/lib/i18n";
@@ -58,7 +58,7 @@ export function SidebarPhoneBar({ query, onQuery }: { query: string; onQuery: (q
     ...(skillBurger ? [{
       key: "skill-burgers",
       label: t("skillBurger.list.title"),
-      icon: <Hamburger size={18} />,
+      icon: <Wand size={18} />,
       active: activeView === "skill-burgers",
       onSelect: () => dispatch({ type: "showSkillBurgers" }),
     }] : []),

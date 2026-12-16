@@ -7,7 +7,7 @@ import { useStoreDispatch } from "@/state/store-select";
 import { AboutDialog } from "../../AboutDialog";
 import { askUpdateAllWhenShown } from "../../devices/UpdateAll";
 import { DailyCheckinRow, OffTheGridRow, UsageDataRow } from "../../PrivacyRows";
-import { ChatTextSizeRow, ChatWidthRow, FontRow, SidebarToolsLayoutRow, UsageIndicatorRow } from "../../AppearanceSelectRows";
+import { ChatTextSizeRow, ChatWidthRow, FontRow, UsageIndicatorRow } from "../../AppearanceSelectRows";
 import {
   ColorUserBubblesRow, FollowUpRow, LanguageRow, PinnedCirclesRow, ReplayTourRow, SendKeyRow, ShowThreadsRow,
   ToolCallsRow, UniversalPinsRow, UpdatesRow, AutoUpdatesRow,
@@ -195,7 +195,6 @@ export function AppearancePage() {
         <ChromeRailRow />
         <WindowFrameRow />
         <ShowThreadsRow />
-        <SidebarToolsLayoutRow />
         <PinnedCirclesRow />
         <UniversalPinsRow />
       </SettingsRows>

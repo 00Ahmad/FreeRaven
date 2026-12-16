@@ -21,8 +21,6 @@ export function windowEntries(windowPref: WindowPref, read: (id: WindowPrefId) =
       "Colour your messages with each bot's colour", "Show your messages in plain grey"),
     flag("appearance.showThreads", "Threads in the sidebar", "List each bot's conversations under it in the sidebar; Simple mode lists them under each bot row, not under the tiles at the top.", "layout", ["threads", "conversations", "sidebar"],
       "List each bot's threads in the sidebar", "Hide threads from the sidebar"),
-    windowPref("appearance.toolsLayout", "Sidebar tools layout", "How the sidebar shows its tools: rows, or a toolbar of icons. Simple mode's sidebar has no tools list, so it shows in Advanced mode.", "layout", ["tools layout", "toolbar", "rows"], "rows or toolbar",
-      { says: (layout: "rows" | "toolbar") => inAdvanced()(layout === "rows" ? "Show the sidebar's tools as rows" : "Show the sidebar's tools as a toolbar of icons") }),
     flag("appearance.pinnedCircles", "Pinned bots as circles", "Pinned bots show as a row of circles at the top of the sidebar. Simple mode keeps pinned bots as tiles in a wide window, so it shows in Advanced mode there.", "layout", ["pinned", "circles", "pins"],
       "Show pinned bots as circles", "Show pinned bots as rows", inAdvanced()),
     flag("appearance.universalPins", "Universal pins", "Pinned bots stay pinned in every place on the rail.", "layout", ["universal pins", "pins everywhere"],

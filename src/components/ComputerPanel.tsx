@@ -1049,10 +1049,7 @@ export function ComputerPanel({
     }
   };
 
-  const openVmSettings = () => {
-    window.sessionStorage.setItem("freeraven.settings.section", "computer");
-    dispatch({ type: "toggleAppSettings", open: true });
-  };
+  const openVmSettings = () => dispatch({ type: "toggleAppSettings", open: true, section: "computer" });
 
   const openConnectionSettings = () => dispatch(openKeySettings("vps"));
   const vpsPhase = computerStatusCurrent && (phase === "vps-unconfigured" || phase === "vps-stopped" || phase === "vps-incompatible");

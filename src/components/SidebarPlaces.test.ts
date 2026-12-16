@@ -16,11 +16,11 @@ const dispatch = vi.fn();
 function myCloud(phase: CloudFilesState["phase"]) {
   window.ogb = { cloudAccount: { files: { state: vi.fn().mockResolvedValue(files(phase)), onState: () => () => {} } } } as unknown as typeof window.ogb;
 }
-async function render(state: Partial<AppState> = {}) {
+async function render(state: Partial<AppState> = {}, { withFiles = true } = {}) {
   const store = { state: { ...initialState, ...state }, dispatch } as unknown as ReturnType<typeof useStore>;
   act(() => root.unmount());
   root = createRoot(host);
-  await act(async () => root.render(createElement(BotEditorStore, { value: store, children: createElement(SidebarPlaces) })));
+  await act(async () => root.render(createElement(BotEditorStore, { value: store, children: createElement(SidebarPlaces, { withFiles }) })));
 }
 const place = (id: string) => host.querySelector<HTMLButtonElement>(`[data-sidebar-nav="${id}"]`);
 const order = () => [...host.querySelectorAll("[data-sidebar-nav]")].map((row) => row.getAttribute("data-sidebar-nav"));
@@ -37,6 +37,12 @@ it("lists Work, then Files once My Cloud is Ready, as labelled rows; Automations
   await render();
   expect(order()).toEqual(["work", "files"]);
   expect([...host.querySelectorAll("[data-sidebar-nav]")].map((row) => row.textContent)).toEqual(["Work", "Files"]);
+});
+
+it("lists only Work in Simple mode, even with a Ready My Cloud", async () => {
+  myCloud("idle");
+  await render({}, { withFiles: false });
+  expect(order()).toEqual(["work"]);
 });
 
 it("lists only Work without a Ready My Cloud", async () => {

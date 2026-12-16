@@ -20,9 +20,9 @@ function PlaceRow({ id, view, action, Icon, label }: { id: string; view: AppStat
   );
 }
 
-/** Advanced mode's places under Inbox, lined up with it, ahead of the bots: Work, and Files once My Cloud is Ready. */
-export function SidebarPlaces() {
-  const files = useCloudFilesReady();
+/** The places under Inbox, lined up with it, ahead of the bots: Work, and in Advanced mode Files once My Cloud is Ready. */
+export function SidebarPlaces({ withFiles }: { withFiles: boolean }) {
+  const files = useCloudFilesReady() && withFiles;
   return (
     <div data-sidebar-places="" className="flex flex-col gap-0.5 px-1 pb-2">
       <PlaceRow id="work" view="work" action={{ type: "showWork" }} Icon={ListTodo} label={t("work.title")} />

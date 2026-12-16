@@ -1189,6 +1189,7 @@
   "chat.watchScreenHint": "Zusehen, was der Bot auf seinem Bildschirm macht",
   "chat.inspector": "Inspektor",
   "chat.inspectorHint": "Inspektor — Laufzeitereignisse und Rohprotokoll dieses Verlaufs",
+  "chat.more": "Mehr",
   "chat.conversationWith": "Unterhaltung mit {name}",
   "chat.showEarlier": "Frühere Nachrichten zeigen ({count} weitere)",
   "chat.showLater": "Spätere Nachrichten zeigen ({count} weitere)",

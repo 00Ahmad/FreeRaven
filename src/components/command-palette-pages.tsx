@@ -1,4 +1,4 @@
-import { Archive, Bot, Code2, FolderOpen, FolderTree, Hamburger, Inbox, Info, Keyboard, KeyRound, Library, LibraryBig, ListTodo, LogOut, Megaphone, MessageSquarePlus, Puzzle, Rocket, Settings, Sparkles, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { Archive, Bot, Code2, FolderOpen, FolderTree, Wand, Inbox, Info, Keyboard, KeyRound, Library, LibraryBig, ListTodo, LogOut, Megaphone, MessageSquarePlus, Puzzle, Rocket, Settings, Sparkles, UsersRound, Zap, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { productName } from "@/lib/brand";
@@ -18,7 +18,7 @@ import { signOutActiveAccount } from "./sign-out/sign-out-account";
 import { useSignOutChoice } from "./sign-out/use-sign-out-choice";
 
 export const PAGE_ICONS: Record<PalettePageId, LucideIcon> = {
-  inbox: Inbox, automations: Zap, apps: Puzzle, files: FolderOpen, skills: Sparkles, "skill-burgers": Hamburger,
+  inbox: Inbox, automations: Zap, apps: Puzzle, files: FolderOpen, skills: Sparkles, "skill-burgers": Wand,
   library: Library, builder: Bot, botLibrary: LibraryBig, vscode: Code2, keychain: KeyRound, "team-map": UsersRound, work: ListTodo, "published-apps": Rocket,
   "team-files": FolderTree, announcements: Megaphone, settings: Settings,
   "new-chat": MessageSquarePlus, archived: Archive, shortcuts: Keyboard, about: Info, "sign-out": LogOut,

@@ -1,21 +1,16 @@
 import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { SidebarDensity, SidebarToolsLayout } from "@/lib/sidebar-preferences";
+import type { SidebarDensity } from "@/lib/sidebar-preferences";
 
 const fixture = vi.hoisted(() => ({
   advanced: false,
   dispatch: vi.fn(),
   state: {} as Record<string, unknown>,
-  toolsLayout: "rows" as SidebarToolsLayout,
   panels: [] as { id: string; name: string; url: string }[],
 }));
 vi.mock("@/lib/interface-mode", () => ({ useAdvancedMode: () => fixture.advanced, setAdvancedMode: () => {} }));
 vi.mock("@/state/store", () => ({ useStore: () => ({ state: fixture.state, dispatch: fixture.dispatch }) }));
-vi.mock("@/lib/sidebar-preferences", async (importOriginal) => ({
-  ...await importOriginal<typeof import("@/lib/sidebar-preferences")>(),
-  useSidebarToolsLayout: () => fixture.toolsLayout,
-}));
 vi.mock("@/lib/web-panel-preferences", () => ({ useWebPanels: () => fixture.panels }));
 vi.mock("./UpdateIndicator", () => ({ UpdateIndicator: () => null }));
 import { SidebarBottomButtons, SidebarFooterNav } from "./SidebarFooterNav";
@@ -28,8 +23,7 @@ function nodes(value: ReactNode): ReactElement<Props>[] {
     return [node, ...nodes(node.props.children)];
   });
 }
-function render(density: SidebarDensity, { toolsLayout = "rows", rail = false }: { toolsLayout?: SidebarToolsLayout; rail?: boolean } = {}) {
-  fixture.toolsLayout = toolsLayout;
+function render(density: SidebarDensity, { rail = false }: { rail?: boolean } = {}) {
   let tree!: ReturnType<typeof SidebarFooterNav>;
   function Capture() { tree = SidebarFooterNav({ density, rail }); return tree; }
   const html = renderToStaticMarkup(createElement(Capture));
@@ -40,7 +34,6 @@ beforeEach(() => {
   fixture.advanced = false;
   fixture.dispatch.mockReset();
   fixture.state = { activeView: "chat", routines: [{ id: "daily", name: "Daily", botId: "scout", enabled: true }], webhooks: [], bots: [{ id: "scout" }], routineRuns: [], pluginsOpen: false };
-  fixture.toolsLayout = "rows";
   fixture.panels = [];
   vi.stubGlobal("window", {});
 });
@@ -49,13 +42,11 @@ afterEach(() => vi.unstubAllGlobals());
 describe("sidebar footer places", () => {
   it.each([false, true])("draws no Tools list in the footer at list density (advanced: %s): Advanced mode's tools are in the Tools popup above Inbox", (advanced) => {
     fixture.advanced = advanced;
-    for (const toolsLayout of ["rows", "toolbar"] as const) {
-      const { html } = render("comfortable", { toolsLayout });
-      expect(html).toBe("");
-      for (const id of ["automations", "apps", "files", "skills", "team-map", "routines", "triggers"]) expect(html).not.toContain(`data-sidebar-nav="${id}"`);
-      expect(html).not.toContain(">Tools<");
-      expect(html).not.toContain('data-tour="tools"');
-    }
+    const { html } = render("comfortable");
+    expect(html).toBe("");
+    for (const id of ["automations", "apps", "files", "skills", "team-map", "routines", "triggers"]) expect(html).not.toContain(`data-sidebar-nav="${id}"`);
+    expect(html).not.toContain(">Tools<");
+    expect(html).not.toContain('data-tour="tools"');
   });
 
   it.each([false, true])("puts Automations on the avatars-only density ahead of Apps, with Team map (advanced: %s)", (advanced) => {
@@ -179,14 +170,5 @@ describe("the bottom bar beside the profile", () => {
     const { html } = renderBottom();
     for (const id of ["apps", "automations", "team-map"]) expect(html).not.toContain(`data-sidebar-nav="${id}"`);
     expect(html).toContain("data-sidebar-bottom-buttons");
-  });
-});
-
-describe("the tools layout preference", () => {
-  it("changes nothing in the avatars-only column", () => {
-    fixture.advanced = true;
-    const rows = render("icons").html;
-    expect(render("icons", { toolsLayout: "toolbar" }).html).toBe(rows);
-    expect(rows).toContain('class="flex flex-col items-center gap-1"');
   });
 });

@@ -1,4 +1,4 @@
-import { AppWindow, Bot, Code2, FolderOpen, Hamburger, KeyRound, Library, LibraryBig, FolderTree, Globe, Puzzle, Rocket, Sparkles, UsersRound, Zap } from "lucide-react";
+import { AppWindow, Bot, Code2, FolderOpen, Wand, KeyRound, Library, LibraryBig, FolderTree, Globe, Puzzle, Rocket, Sparkles, UsersRound, Zap } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
 import { useAppTriggers } from "@/lib/app-triggers";
@@ -103,7 +103,7 @@ export function SidebarFooterNav({ density, rail = false }: { density: SidebarDe
           label={t("skillBurger.list.title")}
           iconsOnly
           active={activeView === "skill-burgers"}
-          icon={(active) => <Hamburger size={iconSize} className={tone(active)} />}
+          icon={(active) => <Wand size={iconSize} className={tone(active)} />}
           onClick={() => dispatch({ type: "showSkillBurgers" })}
         />
       )}

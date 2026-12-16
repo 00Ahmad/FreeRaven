@@ -5,6 +5,7 @@ import { en, type LocaleKey } from "@/locales";
 
 export interface ShortcutItem {
   id: string;
+  sharesTextWith?: string;
   description: string;
   macKeys: string[];
   winKeys: string[];
@@ -36,6 +37,13 @@ export const SHORTCUT_GROUPS: readonly ShortcutGroup[] = [
         description: "Start a new thread with the selected bot",
         macKeys: ["⌘", "⇧", "N"],
         winKeys: ["Ctrl", "Shift", "N"],
+      },
+      {
+        id: "new-thread-t",
+        sharesTextWith: "new-thread",
+        description: "Start a new thread with the selected bot",
+        macKeys: ["⌘", "T"],
+        winKeys: ["Ctrl", "T"],
       },
       {
         id: "jump-bot",
@@ -172,7 +180,7 @@ const CATEGORY_KEY: Record<string, LocaleKey> = {
 };
 
 export const shortcutDescription = (item: ShortcutItem): string => {
-  const key = `shortcuts.${item.id}`;
+  const key = `shortcuts.${item.sharesTextWith ?? item.id}`;
   return Object.hasOwn(en, key) ? t(key as LocaleKey) : item.description;
 };
 export const shortcutCategory = (group: ShortcutGroup): string => {
