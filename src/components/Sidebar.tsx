@@ -692,10 +692,12 @@ export const BotListItem = memo(function BotListItem(props: BotRowProps) {
   );
 }, sameBotRowProps);
 
-export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = false, besidePanel = false }: {
+export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = false, besidePanel = false, inboxInBar = false }: {
   open: boolean;
   onClose: () => void;
   collapseToIcons?: boolean; besidePanel?: boolean;
+  /** The activity bar carries the Inbox, so the sidebar's own row steps aside. */
+  inboxInBar?: boolean;
 }) {
   const state = useStoreSelector(sidebarState, sameFields), dispatch = useStoreDispatch();
   const cloudOwner = useCloudOwner(state.config?.cloudHome === true);
@@ -1072,7 +1074,7 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           />
         </div>
       </div>}
-      {!q && <TeamSideSwitch compact={density === "icons"} listOnly={phone} />}{!q && advanced && !phone && density !== "icons" && <SidebarToolsRow />}{!q && !simpleDesk && !rail && <SidebarInboxRow icons={density === "icons"} large={!advanced} running={inboxRunning} onOpened={phone ? onClose : undefined} />}
+      {!q && <TeamSideSwitch compact={density === "icons"} listOnly={phone} />}{!q && advanced && !phone && density !== "icons" && <SidebarToolsRow />}{!q && !simpleDesk && !rail && !inboxInBar && <SidebarInboxRow icons={density === "icons"} large={!advanced} running={inboxRunning} onOpened={phone ? onClose : undefined} />}
       {universalPins && pinnedBots.length > 0 && !simpleDesk && (
         <SidebarPinnedArea resizable={pinnedCircles && density !== "icons" && !phone}>
           {density !== "icons" && !pinnedCircles && (

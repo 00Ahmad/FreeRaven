@@ -4,6 +4,8 @@ export type ToolId =
   | "skills"
   | "skill-burgers"
   | "library"
+  | "cli"
+  | "ai"
   | "builder"
   | "botLibrary"
   | "vscode"

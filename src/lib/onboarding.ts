@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import { NEW_OFFICE_HINT, ONBOARDING_CLOUD_HINT, WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../shared/ai-ranking";
 
@@ -103,14 +104,20 @@ export function onboardingCloudOffered(record: OnboardingStatus | undefined): bo
 }
 
 let welcomeShown = 0;
+const welcomeListeners = new Set<() => void>();
+const tellWelcome = () => { for (const listener of welcomeListeners) listener(); };
 /** The welcome flow is on screen (WelcomeFlow, until it closes): a Cloud sheet over it never switches the window away. */
 export function showWelcome(): () => void {
   welcomeShown++;
+  tellWelcome();
   let gone = false;
-  return () => { if (!gone) { gone = true; welcomeShown--; } };
+  return () => { if (!gone) { gone = true; welcomeShown--; tellWelcome(); } };
 }
 export function welcomeOnScreen(): boolean {
   return welcomeShown > 0;
+}
+export function useWelcomeFlowOpen(): boolean {
+  return useSyncExternalStore((listener) => { welcomeListeners.add(listener); return () => { welcomeListeners.delete(listener); }; }, welcomeOnScreen, () => false);
 }
 
 const WELCOME_FINISHED_KEY = "fr.onboarding.welcomeFinished";

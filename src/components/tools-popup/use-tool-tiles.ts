@@ -19,7 +19,7 @@ export type ToolTileEntry = TileLook & {
   open: () => void;
 };
 
-const OVERLAYS: readonly ToolId[] = ["library", "builder", "botLibrary", "vscode", "keychain"] satisfies ToolsOverlay[];
+const OVERLAYS: readonly ToolId[] = ["library", "cli", "ai", "builder", "botLibrary", "vscode", "keychain"] satisfies ToolsOverlay[];
 const isOverlay = (id: ToolId): id is ToolsOverlay => OVERLAYS.includes(id);
 
 const TOUR_IDS: Partial<Record<ToolId, string>> = { automations: "nav-automations", apps: "nav-apps", "team-map": "team-tools" };

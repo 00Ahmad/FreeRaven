@@ -1,6 +1,9 @@
 import { CodeStudioPanel } from "@/components/CodeStudioPanel";
 import { useCodeStudio } from "@/lib/code-studio";
 import { ToolsOverlayGate } from "@/components/ToolsOverlayGate";
+import { ActivityBar } from "@/components/activity-bar/ActivityBar";
+import { activityBarShown } from "@/lib/activity-bar";
+import { useToolsOverlay } from "@/lib/tools-overlay";
 import { CodeApprovalPrompt } from "@/components/AuthenticatorPanel";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Loader2, Menu } from "lucide-react";
@@ -16,7 +19,7 @@ import {
 } from "@/components/lazy-overlays";
 import { NewBotNameHost } from "@/components/NewBotName";
 import { CloudTimeZoneSync } from "@/components/CloudTimeZone";
-import { cloudSignInDue, noEnginesDue, spotlightsQuiet, workedEarlier, type WelcomeViewer } from "@/lib/onboarding";
+import { cloudSignInDue, noEnginesDue, spotlightsQuiet, useWelcomeFlowOpen, workedEarlier, type WelcomeViewer } from "@/lib/onboarding";
 import { LiveCallHost } from "@/components/LiveCallHost";
 import { ThreadRefsProvider } from "@/components/ThreadRefs";
 import { initAnalytics } from "@/lib/analytics";
@@ -289,6 +292,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
   const welcome = useCloudWelcome();
   const welcomeOnScreen = cloudWelcomeVisible({ viewer, connected, enginesKnown: instances.length > 0, onboarding: config?.onboarding }, welcome)
     && activeView === "chat" && !(!remoteClient && localVmWorkspaceBotId);
+  const toolView = useToolsOverlay() !== null;
+  const welcomeFlowOpen = useWelcomeFlowOpen();
   const firstRun = cloudFirstRun({ welcome: welcomeOnScreen, intent: cloudAsk, signIn: cloudSignIn || cloudJobWaiting });
   const team = config?.team ?? null;
   const invited = invitedToTeam(viewer);
@@ -460,7 +465,10 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   const framed = windowFramed(capabilities);
   // The sidebar is on screen, so its update button is too. In Simple that button is the one; the top bar leaves its own out.
-  const sidebarShown = !calendarFocus && (sidebarInline || drawerOpen);
+  const activityBarOn = activityBarShown({ welcome: welcomeFlowOpen || welcomeOnScreen, firstRun: firstRun !== null, calendarFocus, cloudAdd: Boolean(cloudAdd) });
+  // Inbox, search, new chat and the bot list belong to the Bullpen alone; every other place of the activity bar has the room to itself.
+  const sidebarGone = sidebarInline && activityBarOn && (toolView || pluginsOpen || activeView !== "chat");
+  const sidebarShown = !calendarFocus && !sidebarGone && (sidebarInline || drawerOpen);
   const railInSidebar = sidebarShown && sidebarCorner({ framed, advanced, phone: phoneLayout, icons: collapseSidebar || sidebarDensity === "icons" });
   const strips = <>
     <UpdateBanner sidebarIndicator={framed || sidebarShown} />
@@ -499,14 +507,16 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         />
       )}
       {!calendarFocus && <PlacesRail />}
+      {activityBarOn && <ActivityBar />}
       {calendarFocus && <NewBotSheetHost />}
       <RailFootRelay />
       <NewLocalFromMenu />
       {/* A framed window: the sidebar sits on the frame with the top bar and the rail, one field in one colour, and the
           chat or page sits in a rounded card beside it. The sidebar and the frame share a colour, so a card around the
           sidebar too would round corners nobody can see. The card runs to the window's right and bottom edges. */}
-      {!calendarFocus && <Sidebar
+      {!calendarFocus && !sidebarGone && <Sidebar
         collapseToIcons={collapseSidebar}
+        inboxInBar={activityBarOn && sidebarInline}
         besidePanel={sidebarBesidePanel}
         open={drawerOpen}
         onClose={closeDrawer}
@@ -515,7 +525,9 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         data-look={framed ? "window" : undefined} className={framed ? "relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-t-[12px] rounded-bl-[12px] bg-app" : "contents"}>
       {framed && strips}
       <div className={framed ? "relative flex min-h-0 flex-1 overflow-x-clip" : "contents"}>
-      {activeView === "team-map" ? (
+      {toolView ? (
+        <ToolsOverlayGate />
+      ) : activeView === "team-map" ? (
         <TeamMapPage />
       ) : activeView === "work" ? (
         <WorkPage />
@@ -611,7 +623,6 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       {pluginsOpen && (team && viewer?.canSave === false ? <MemberApps /> : <PluginsPanel />)}
       <AppGrantNotice />
       <CodeApprovalPrompt />
-      <ToolsOverlayGate />
       {shortcutsOpen && (
         <KeyboardShortcutsModal
           open={shortcutsOpen}
