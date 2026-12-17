@@ -1,4 +1,4 @@
-import { AppWindow, Bot, Code2, FolderTree, Globe, Wand, KeyRound, Library, LibraryBig, Puzzle, Rocket, Sparkles, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { AppWindow, Bot, BrainCircuit, SquareTerminal, Code2, FolderTree, Globe, Wand, KeyRound, Library, LibraryBig, Puzzle, Rocket, Sparkles, UsersRound, Zap, type LucideIcon } from "lucide-react";
 
 import type { LocaleKey } from "@/locales";
 
@@ -12,6 +12,8 @@ export const TOOL_LOOKS: Record<ToolId, TileLook & { label: LocaleKey }> = {
   skills: { Icon: Sparkles, fill: "bg-(--tile-purple)", label: "sidebar.nav.skills" },
   "skill-burgers": { Icon: Wand, fill: "bg-(--tile-coral)", label: "skillBurger.list.title" },
   library: { Icon: Library, fill: "bg-(--tile-teal)", label: "sidebar.nav.library" },
+  cli: { Icon: SquareTerminal, fill: "bg-(--tile-silver)", label: "activityBar.cli" },
+  ai: { Icon: BrainCircuit, fill: "bg-(--tile-purple)", label: "activityBar.ai" },
   builder: { Icon: Bot, fill: "bg-(--tile-cyan)", label: "sidebar.nav.builder" },
   botLibrary: { Icon: LibraryBig, fill: "bg-(--tile-green)", label: "builder.shelfTitle" },
   vscode: { Icon: Code2, fill: "bg-(--tile-chrome)", label: "sidebar.nav.vscode" },
