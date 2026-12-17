@@ -256,11 +256,18 @@ const bridge = {
         : Promise.reject(new Error("Choose a change.")),
       nameThis: (name, color) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-name-this", String(name), color === null || color === undefined ? null : String(color)) : Promise.reject(new Error("Choose a name.")),
-      thisOne: () => isLocalPage ? ipcRenderer.invoke("workspaces:local-this") : Promise.resolve({ name: null, color: null }),
+      thisOne: () => isLocalPage ? ipcRenderer.invoke("workspaces:local-this") : Promise.resolve({ name: null, color: null, fresh: false }),
+      finishSetup: () => isLocalPage ? ipcRenderer.invoke("workspaces:local-setup-done") : Promise.resolve({ outcome: "gone" }),
       remove: (id) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-remove", String(id)) : Promise.reject(new Error("Choose Remove.")),
       stop: (id) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-stop", String(id)) : Promise.reject(new Error("Choose Shut down.")),
+    },
+    // A new office is being opened in this window: the page covers itself until the new one loads (or this says it did not).
+    onOpening: (cb) => {
+      const handler = (_event, on) => cb(on === true);
+      ipcRenderer.on("office:opening", handler);
+      return () => ipcRenderer.removeListener("office:opening", handler);
     },
     // The Server menu's New workspace on this computer, for this computer's own page to ask its name.
     onNewLocal: (cb) => {

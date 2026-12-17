@@ -784,7 +784,7 @@ it("a small cloud sits at the corner of every Cloud's tile, its own, a team's an
   expect(host.querySelector('[data-rail-place="profile:default"]')?.getAttribute("aria-label")).not.toContain("Cloud,");
   expect(host.querySelector('[data-rail-place="profile:work"] [data-rail-local]'), "a named workspace: a laptop at its corner").toBeTruthy();
   expect(host.querySelector('[data-rail-place="profile:work"]')?.textContent, "its initials, as a place with a name").toBe("W");
-  expect(host.querySelector('[data-rail-place="profile:work"]')?.getAttribute("aria-label")).toBe("Work: a separate place on this computer, with its own bots");
+  expect(host.querySelector('[data-rail-place="profile:work"]')?.getAttribute("aria-label")).toBe("Work: a separate office with its own bots");
   expect(host.querySelector('[data-rail-place="profile:default"] [data-rail-local]'), "This computer is the laptop itself").toBeNull();
   expect(host.querySelector('[data-rail-place="vps2"] [data-rail-server]'), "a server of the person's own keeps its server mark").toBeTruthy();
   const badge = host.querySelector('[data-rail-place="home"] [data-rail-cloud]')!;
@@ -801,8 +801,8 @@ it("a workspace that opens once a bot in the one running finishes: a waiting rin
   expect(host.querySelector('[data-rail-place="local"]')?.getAttribute("aria-label")).toBe("This computer opens once the work there finishes");
 });
 
-it("＋ offers a new workspace on this computer first, to Cloud owners too: a name (Work, then Personal, then Workspace 2) and a colour no place has, then main makes and opens it", async () => {
-  const create = vi.fn(async (_name: string, _color: unknown) => ({ outcome: "made" as const, id: "personal" }) as { outcome: "made"; id: string } | { outcome: "name" | "taken" | "failed" });
+it("＋ offers a new office on this computer first, to Cloud owners too; choosing it makes the office at once with a placeholder name (no name form: the wizard asks once)", async () => {
+  const create = vi.fn(async (_name: string, _color: unknown) => ({ outcome: "made" as const, id: "new-office" }) as { outcome: "made"; id: string } | { outcome: "name" | "taken" | "failed" });
   const mac = place("profile:default", "This computer", { kind: "computer", profile: "default", paint: { swatch: null } });
   rail = { places: [mac, place("profile:work", "Work", { kind: "computer", profile: "work", named: true, paint: { swatch: "blue" } }), ...PLACES], add: { cloud: true, link: true, address: false, local: true } };
   Object.assign(window, { ogb: { workspaces: { ...workspaces, local: { create, edit: vi.fn(), remove: vi.fn() } }, cloudAdd, platform: "darwin" } });
@@ -811,52 +811,24 @@ it("＋ offers a new workspace on this computer first, to Cloud owners too: a na
   await click(host.querySelector("[data-rail-add]"));
   const sheet = document.querySelector("[data-place-add-sheet]")!;
   expect([...sheet.querySelectorAll("[data-place-add-choice]")].map((choice) => choice.getAttribute("data-place-add-choice"))).toEqual(["local", "cloud", "server"]);
-  expect(sheet.querySelector('[data-place-add-choice="local"]')?.textContent).toContain("New workspace on this computer");
+  expect(sheet.querySelector('[data-place-add-choice="local"]')?.textContent).toContain("New office");
   await click(sheet.querySelector('[data-place-add-choice="local"]'));
-  let form = document.querySelector('[data-place-add="local"]')!;
-  const name = form.querySelector<HTMLInputElement>("[data-local-name]")!;
-  expect(name.value, "Work is taken here: the next first name").toBe("Personal");
-  expect(document.activeElement).toBe(name);
-  expect(form.querySelector('[role="radio"][aria-checked="true"]')?.getAttribute("data-swatch"), "a colour no place here has: My Cloud is violet, Client A green, Work blue").toBe("amber");
-  await click([...form.querySelectorAll("button")].find((button) => button.textContent === "Back") ?? null);
-  expect(document.querySelector('[data-place-add="choose"]'), "Back: the choices again").toBeTruthy();
-  await click(document.querySelector('[data-place-add-choice="local"]'));
-  form = document.querySelector('[data-place-add="local"]')!;
-  await type(form.querySelector("[data-local-name]"), "   ");
-  expect(form.querySelector<HTMLButtonElement>("[data-local-create]")!.disabled, "no name: nothing to create").toBe(true);
-  await type(form.querySelector("[data-local-name]"), " this computer ");
-  await submit(form);
-  expect(form.querySelector("[data-local-problem]")?.textContent, "a name a place here has, said at once").toBe("Another place here has that name. Choose another.");
-  expect(create).not.toHaveBeenCalled();
-  await type(form.querySelector("[data-local-name]"), " Side   project ");
-  await click(form.querySelector('[data-swatch="rose"]'));
-  await submit(form);
-  await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
-  expect(create.mock.calls).toEqual([["Side project", "rose"]]);
+  await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+  expect(document.querySelector("[data-local-name]"), "no name or colour form").toBeNull();
+  expect(create.mock.calls).toEqual([["New office", null]]);
   expect(document.querySelector("[data-place-add-sheet]"), "made: the sheet closes, and the rail shows it opening").toBeNull();
-  await click(host.querySelector("[data-rail-add]"));
-  await click(document.querySelector('[data-place-add-choice="local"]'));
-  create.mockResolvedValueOnce({ outcome: "taken" });
-  await submit(document.querySelector('[data-place-add="local"]'));
-  await act(async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); });
-  expect(document.querySelector("[data-local-problem]")?.textContent, "main's own no").toBe("Another place here has that name. Choose another.");
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-  expect(document.querySelector("[data-place-add-sheet]"), "Escape closes it, nothing made").toBeNull();
-  expect(create).toHaveBeenCalledTimes(2);
 });
 
-it("with only the new workspace to add, ＋ goes straight to its name, and Close leaves nothing behind", async () => {
-  const create = vi.fn();
+it("with only the new office to add, ＋ makes it at once, with nothing to go back to", async () => {
+  const create = vi.fn(async (_name: string, _color: unknown) => ({ outcome: "made" as const, id: "new-office" }));
   rail = { places: [place("local", "This computer", { kind: "computer", active: true }), place("vps", "Office", { kind: "server" })], add: { cloud: false, link: false, address: false, local: true } };
   Object.assign(window, { ogb: { workspaces: { ...workspaces, local: { create, edit: vi.fn(), remove: vi.fn() } }, cloudAdd } });
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
-  const form = document.querySelector('[data-place-add="local"]')!;
-  expect(form.querySelector<HTMLInputElement>("[data-local-name]")!.value).toBe("Work");
-  expect([...form.querySelectorAll("button")].some((button) => button.textContent === "Back"), "nothing to go back to").toBe(false);
-  await click(document.querySelector('[data-place-add-sheet] [aria-label="Close"]'));
+  await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
+  expect(document.querySelector("[data-local-name]"), "no name form").toBeNull();
+  expect(create.mock.calls).toEqual([["New office", null]]);
   expect(document.querySelector("[data-place-add-sheet]")).toBeNull();
-  expect(create).not.toHaveBeenCalled();
 });
 
 it("a workspace's menu: Rename (Enter saves, Escape leaves it), its colour, and Remove asked first in plain words; Cancel changes nothing", async () => {

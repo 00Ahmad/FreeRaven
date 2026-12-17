@@ -1,3 +1,4 @@
+import { t } from "@/lib/i18n";
 import { CLI_LIBRARY, type CliManager } from "../../../shared/cli-library";
 import { MCP_LIBRARY, type McpLibraryEntry } from "../../../shared/mcp-library";
 
@@ -29,6 +30,15 @@ export const previousStep = (current: WizardStepId): WizardStepId | null => WIZA
 
 /** The name as it will be saved: one line, trimmed, at most OFFICE_NAME_LIMIT characters. */
 export const cleanOfficeName = (value: string): string => Array.from(value.replace(/\s+/g, " ").trim()).slice(0, OFFICE_NAME_LIMIT).join("").trim();
+
+/** The name the rail's "+" gives a new office until the wizard's name step names it (src/lib/places.ts placeholderOfficeName),
+ * "New office" or "New office 2": the name step does not start from it, so it asks once and starts empty. */
+export function isPlaceholderOfficeName(name: string): boolean {
+  const base = t("rail.localPlaceholder").toLocaleLowerCase(), word = name.trim().toLocaleLowerCase();
+  if (word === base) return true;
+  if (!word.startsWith(`${base} `)) return false;
+  return /^\d+$/.test(word.slice(base.length + 1));
+}
 
 /** Whether Continue is open. Nothing is ever required: skipping is always allowed. */
 export function canContinue(_choices: WizardChoices, _step: WizardStepId): boolean {

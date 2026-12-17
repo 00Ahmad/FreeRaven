@@ -132,6 +132,17 @@ export function suggestedLocalName(taken: readonly string[]): string {
   for (let count = 2; ; count++) { const name = t("rail.localNumbered", { count }); if (free(name)) return name; }
 }
 
+/** The stand-in name a new office has until the setup wizard's "Name your office" step names it (once, there):
+ * New office, then New office 2, 3 and on, whichever no place here has yet. `skip` moves past names main refused. */
+export function placeholderOfficeName(taken: readonly string[], skip = 0): string {
+  const used = new Set(taken.map((name) => name.toLocaleLowerCase()));
+  let count = 1 + skip;
+  for (;; count++) {
+    const name = count === 1 ? t("rail.localPlaceholder") : t("rail.localPlaceholderNumbered", { count });
+    if (!used.has(name.toLocaleLowerCase())) return name;
+  }
+}
+
 /** A new workspace of this computer's own, from ＋: main makes it and opens it next. */
 export async function createLocal(name: string, color: CloudSwatch | null): Promise<"made" | "name" | "taken" | "failed"> {
   const answer = await bridge()?.local?.create(name, color).catch(() => null);

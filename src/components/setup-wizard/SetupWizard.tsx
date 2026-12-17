@@ -11,7 +11,7 @@ import { PickGrid } from "./PickGrid";
 import { PreparingScreen } from "./PreparingScreen";
 import { ReviewStep } from "./ReviewStep";
 import {
-  WIZARD_STEPS, canContinue, cleanOfficeName, initialChoices, nextStep, oneClickMcp, prepPlan, previousStep, toggle,
+  WIZARD_STEPS, canContinue, cleanOfficeName, initialChoices, isPlaceholderOfficeName, nextStep, oneClickMcp, prepPlan, previousStep, toggle,
   type WizardChoices, type WizardStepId,
 } from "./wizard-logic";
 import { PillButton, WizardFrame, useWizardKeys } from "./wizard-ui";
@@ -77,14 +77,18 @@ export function SetupWizard({ usageData, onUsageData, onFinished }: {
     let live = true;
     void window.ogb?.workspaces?.local?.thisOne?.().then((one) => {
       if (!live || !one) return;
-      const name = cleanOfficeName(one.name ?? "");
+      const typed = cleanOfficeName(one.name ?? ""), name = isPlaceholderOfficeName(typed) ? "" : typed;
       setChoices((now) => (now.name || now.color ? now : { ...now, ...(name ? { name } : {}), ...(one.color ? { color: one.color } : {}) }));
     }, () => {});
     return () => { live = false; };
   }, []);
 
   const go = (to: WizardStepId, way: "forward" | "back") => { setDirection(way); setStep(to); };
-  const finish = () => (prepPlan(choices).length === 0 ? onFinished() : setPreparing(true));
+  // Finish is chosen: the office is no longer a half-made one that leaving it would remove.
+  const finish = () => {
+    void Promise.resolve(window.ogb?.workspaces?.local?.finishSetup?.()).catch(() => {});
+    if (prepPlan(choices).length === 0) onFinished(); else setPreparing(true);
+  };
   const forward = nextStep(step);
   const back = aiView === "local" ? () => { setDirection("back"); setAiView("choose"); } : previousStep(step) ? () => go(previousStep(step)!, "back") : null;
   const last = forward === null;

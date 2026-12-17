@@ -1583,6 +1583,12 @@ async function switchLocalEnvironmentTo(targetDir, targetId, quiet = false, back
   };
   localSwitchInFlight = true;
   serverSupervisor.pause();
+  // An office a "+" just made: the page covers itself with a plain wizard-styled splash until the new one has loaded, so
+  // neither the old office, its refused requests, nor a sign-in page shows in between (the page learns again at boot).
+  const freshOffice = !background && (() => { try { return localProfiles.isFresh(officeIdOf(targetDir)); } catch { return false; } })();
+  let navigated = false;
+  const cover = (on) => { try { if (mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })) mainWindow.webContents.send("office:opening", on); } catch {} };
+  if (freshOffice) cover(true);
   try {
     const result = await switchLocalEnvironment({
       targetDir,
@@ -1657,12 +1663,13 @@ async function switchLocalEnvironmentTo(targetDir, targetId, quiet = false, back
     }
     switchSucceeded = true;
     // The office has its own port: the window's page is the local server's UI again only once main and its preload agree on that origin.
-    if (windowFollows() && mainWindow && !mainWindow.isDestroyed()) { setLocalOrigin(rendererOrigin()); navigateMainWindow(rendererOrigin()); }
+    if (windowFollows() && mainWindow && !mainWindow.isDestroyed()) { setLocalOrigin(rendererOrigin()); navigateMainWindow(rendererOrigin()); navigated = true; }
     return { ok: true };
   } catch (error) {
     slog(`environment switch to ${targetDir} failed (${error?.message ?? error})`);
     return failedSwitch();
   } finally {
+    if (freshOffice && !navigated) cover(false);
     serverSupervisor.resume();
     if (!switchSucceeded && (!serverProc || !serverSupervisor.isCurrent(serverProc))) {
       slog(`environment switch to ${targetDir} left no server child; restarting the active environment`);
@@ -2625,6 +2632,8 @@ const placeInbox = createPlaceInboxWatch({ parked: (port, route, init = {}) => f
 setInterval(() => { if (parkedServers.dirs().length) void placeInbox.lookOffices(); }, 15_000).unref?.();
 const localProfiles = createLocalProfiles({ registry: createProfileRegistry({ dataDir: desktopDataDir }), clean: cleanWorkspace, keeps: keepsOfficesRunning, background: () => parkedServers.dirs().map(officeIdOf), waiting: id => placeInbox.waiting(id), stopParked: id => parkedServers.stop(path.join(profilesDir(desktopDataDir()), id), stopUtilityServer), dataDir: desktopDataDir, allowed: () => (app.isPackaged || process.env.FR_DEV_OFFICES === "1") && !desktopRemoteAccess, home: () => (homeWindow.cloudOrigin() ? "cloud" : ownHome?.origin() ? "server" : cleanWorkspace.marker().frozen ? null : "local"), window: { openProfile: id => homeWindow.openProfile(id), profile: () => homeWindow.profile(), showCloud: () => showHome({ place: "cloud" }) }, showLocal: () => { homeWindow.cancel(); persistEnvironments(withActive(environmentsState, LOCAL_ID)); return navigateMainWindow(rendererOrigin()); }, showServer: () => { const place = ownHome?.home() ?? null; if (!place?.id || !place.origin) return; homeWindow.cancel(); homePlaces.remember({ server: place.id }); persistEnvironments(withActive(environmentsState, place.id)); return navigateMainWindow(place.origin); }, onLocal: () => Boolean(mainWindow && !mainWindow.isDestroyed() && senderIsLocal({ sender: mainWindow.webContents })), busy: async () => { const said = await (await localServerRequest("/api/move/freeze", { signal: AbortSignal.timeout(5_000) })).json(); return typeof said?.busy === "string" ? { name: said.busy, what: said.what } : null; }, trash: dir => shell.trashItem(dir), reserved: () => nativeT(process.platform === "darwin" ? "rail.thisMac" : "rail.thisPc"), remember: homePlaces.remember, changed: () => railChanged(), log: slog }); const railList = () => { ownHome?.refresh(); const settling = localProfiles.settling(); return railPlaces({ saved: environmentsState, waiting: placeInbox.waiting, reach: (id) => { try { return savedServerStatus.list().find((row) => row.id === id) ?? null; } catch { return null; } }, home: homeWindow.cloudOrigin() ?? ownHome?.origin() ?? null, mine: myCloud(), state: desktopRemoteAccess ? null : cloudAccount?.state(), offers: entry => !desktopRemoteAccess && ownHome?.offers(entry) === true, accounts: accountRing.waiting(), profiles: localProfiles.places({ activeLocal: environmentsState.activeId === LOCAL_ID }), computerSettling: settling && settling.id === null ? settling.name : null, together: placesTogether.offered() && { on: placesTogether.offered().on, profile: cleanWorkspace.profile() } }); };
 // The rail as the window's own chrome (chrome-rail.mjs): this app's page beside every place's page, the one that lists.
+// An office a "+" made whose wizard never finished (the app was closed in it) does not linger: swept once the app is up.
+setTimeout(() => { void localProfiles.sweep().then(gone => { if (gone.length) railChanged(); }).catch(() => {}); }, 20_000).unref?.();
 const placeSwitch = createPlaceSwitch({ changed: () => railChanged(), stop: () => homeWindow.stopOpening(), kept: () => homePlaces.remembered(), pageSettled: () => { const page = mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents : null; if (page?.isLoadingMainFrame()) return new Promise(done => { page.once("did-stop-loading", done); page.once("destroyed", done); }); } }); const openPlace = (id, stale) => workspaceMenuAction(async () => { if (id === LOCAL_ID) await cleanWorkspace.settled(); if (!stale()) await switchEnvironment(id, stale); }); const chromeRail = createChromeRail({ createView: options => new WebContentsView(options), preload: path.join(__dirname, "preload.cjs"), log: slog, prefs: () => desktopPrefs, changed: () => rail.changed(), openComputer: (page) => openComputerSettings({ window: () => mainWindow, onLocal: (win) => senderIsLocal({ sender: win.webContents }), showLocal: () => placeSwitch.ask(LOCAL_ID, stale => { localProfiles.cancel(); return openPlace(LOCAL_ID, stale); }) }, page),
   args: () => [...desktopCompanionRendererArguments(rendererOrigin(), desktopRemoteAccess), ...(app.isPackaged && !desktopRemoteAccess ? ["--fr-company-desktop=1"] : []), `--fr-app-version=${app.getVersion()}`],
   url: () => `${rendererOrigin()}${CHROME_RAIL_PATH}`, wanted: () => !desktopRemoteAccess && (serverReady || placeSwitch.target() !== null) && railList().length > 0 && !placesTogether.railCovered() });

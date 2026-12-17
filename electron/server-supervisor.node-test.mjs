@@ -474,7 +474,7 @@ function switchFixture(t, { startResults = [], releaseLeaseThrows = false, stopU
     mainWindow,
     navigateMainWindow: (url) => navigated.push(url),
     placeSwitch: { turn: () => 0 },
-    rendererOrigin: () => "http://127.0.0.1:8799",
+    rendererOrigin: () => "http://127.0.0.1:8799", setLocalOrigin: () => {}, localProfiles: { isFresh: () => false }, officeIdOf: () => "x",
     dialog: { showErrorBox: () => {} },
     slog: () => {},
     nativeT: englishText.t,

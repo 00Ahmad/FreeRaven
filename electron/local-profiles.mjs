@@ -52,6 +52,7 @@ export function createProfileRegistry({ dataDir, fs = nodeFs, now = Date.now, ra
     const seen = new Set();
     return saved.profiles.filter((entry) => typeof entry?.id === "string" && PROFILE_ID.test(entry.id) && !seen.has(entry.id) && seen.add(entry.id))
       .map((entry) => ({ id: entry.id, name: profileName(entry.name), color: swatch(entry.color), createdAt: Number.isSafeInteger(entry.createdAt) ? entry.createdAt : now(),
+        ...(entry.setup === true ? { setup: true } : {}),
         ...(typeof entry.shareFrom === "string" && (entry.shareFrom === MAIN_PLAN || PROFILE_ID.test(entry.shareFrom)) && entry.shareFrom !== entry.id ? { shareFrom: entry.shareFrom } : {}) }));
   }
   function write(profiles) {
@@ -82,14 +83,21 @@ export function createProfileRegistry({ dataDir, fs = nodeFs, now = Date.now, ra
     list,
     get: find,
     /** A new workspace's entry, last; its folder is made when it first opens. `reserved`: what This Mac is called here. */
-    create({ name, color = null, reserved = null }) {
+    create({ name, color = null, reserved = null, setup = false }) {
       const clean = profileName(name), profiles = list();
       if (!clean) return { ok: false, error: "name" };
       if (!free(profiles, clean, null, reserved)) return { ok: false, error: "taken" };
       if (profiles.length >= MAX_PROFILES) return { ok: false, error: "full" };
-      const profile = { id: idFor(clean, profiles), name: clean, color: swatch(color), createdAt: now() };
+      const profile = { id: idFor(clean, profiles), name: clean, color: swatch(color), createdAt: now(), ...(setup ? { setup: true } : {}) };
       write([...profiles, profile]);
       return { ok: true, profile };
+    },
+    /** The wizard is done with this office: it is no longer a half-made one a sweep may remove. */
+    finishSetup(id) {
+      const profiles = list();
+      if (!profiles.some((entry) => entry.id === id)) return { ok: false, error: "gone" };
+      write(profiles.map((entry) => { if (entry.id !== id) return entry; const { setup: _drop, ...rest } = entry; return rest; }));
+      return { ok: true };
     },
     rename(id, name, reserved = null) {
       const clean = profileName(name), profiles = list();
@@ -227,7 +235,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
       const mode = home();
       if (!allowed() || !mode) return [];
       const onScreen = activeLocal ? (mode === "cloud" ? shown.profile() : running()) : null;
-      return registry.list().filter((entry) => offered(entry.id)).map((entry) => ({ id: entry.id, name: entry.name, color: swatchColor(entry.color), swatch: entry.color, ...(entry.shareFrom ? { shareFrom: entry.shareFrom } : {}),
+      return registry.list().filter((entry) => offered(entry.id) && (entry.setup !== true || entry.id === onScreen || entry.id === running() || settling?.id === entry.id || background().includes(entry.id))).map((entry) => ({ id: entry.id, name: entry.name, color: swatchColor(entry.color), swatch: entry.color, ...(entry.shareFrom ? { shareFrom: entry.shareFrom } : {}),
         ...(entry.id === onScreen ? { active: true } : background().includes(entry.id) ? { background: true, ...(waiting(entry.id) ? { attention: true } : {}) } : {}), ...(settling?.id === entry.id ? { settling: settling.name } : {}) }));
     },
     /** `home()` as it stands: `"cloud"`, `"server"`, `"local"`, or `null`. */
@@ -252,7 +260,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
     /** A new workspace's entry; the rail opens it next (cloud-rail.mjs), so a switch that waits shows on its circle. */
     create({ name, color }) {
       if (!allowed() || home() === null) return { outcome: "failed" };
-      const made = registry.create({ name, color, reserved: reserved() });
+      const made = registry.create({ name, color, reserved: reserved(), setup: true });
       if (!made.ok) return { outcome: made.error === "full" ? "failed" : made.error };
       tell();
       return { outcome: "made", id: made.profile.id };
@@ -269,15 +277,33 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
       if (done.ok) tell();
       return { outcome: done.ok ? "saved" : done.error };
     },
-    /** The office that runs now, as the registry names it (the wizard's name step starts from what the "+" asked for). */
+    /** The office that runs now, as the registry names it (the wizard's name step starts from what the "+" asked for). `fresh`:
+     * it was made by the "+" and its setup wizard has not finished. */
     thisOne() {
       const entry = registry.get(running() ?? DEFAULT_PROFILE);
-      return { name: entry?.name ?? null, color: entry?.color ?? null };
+      return { name: entry?.name ?? null, color: entry?.color ?? null, fresh: entry?.setup === true };
     },
-    /** The office that runs now, as the registry names it (the wizard's name step starts from what the "+" asked for). */
-    thisOne() {
-      const entry = registry.get(running() ?? DEFAULT_PROFILE);
-      return { name: entry?.name ?? null, color: entry?.color ?? null };
+    /** Office `id` was made by the "+" and its wizard has not finished. */
+    isFresh: (id) => registry.get(id)?.setup === true,
+    /** The wizard finished for the office that runs now. */
+    finishSetup() {
+      const id = running();
+      if (id === null) return { outcome: "gone" };
+      const done = registry.finishSetup(id);
+      if (done.ok) tell();
+      return { outcome: done.ok ? "saved" : done.error };
+    },
+    /** Removes the offices a "+" made whose wizard never finished, unless one is on screen or runs now: an abandoned,
+     * empty office does not linger. Never moves the window. */
+    async sweep() {
+      const onScreen = home() === "cloud" ? shown.profile() : null;
+      const gone = [];
+      for (const entry of registry.list()) {
+        if (entry.setup !== true || entry.id === running() || entry.id === onScreen) continue;
+        const done = await this.remove(entry.id, { navigate: false });
+        if (done.outcome === "removed") gone.push(entry.id);
+      }
+      return gone;
     },
     /** The first-run wizard names the office that runs now (This Mac's own `default` when none runs), even where `default` is
      * not offered on the rail. Only its name and colour change. */
@@ -302,7 +328,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
     shareFrom: (id) => registry.get(id)?.shareFrom ?? null,
     /** Removes workspace `id` from this computer: its server stopped first (the window on another place), then its folder
      * to the Trash, then its entry. Under a server of the person's own, the window must go back to it first. */
-    async remove(id) {
+    async remove(id, { navigate = true } = {}) {
       if (!listed(id)) return { outcome: "gone" };
       turn++;
       if (running() === id) {
@@ -329,7 +355,7 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
       }
       registry.remove(id);
       tell();
-      if (home() === "local" && running() === null && !onLocal()) await showLocal();
+      if (navigate && home() === "local" && running() === null && !onLocal()) await showLocal();
       return { outcome: "removed" };
     },
     /** Shuts workspace `id`'s server down without touching its data: the window goes back to where it came from first if

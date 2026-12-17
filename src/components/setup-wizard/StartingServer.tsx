@@ -11,7 +11,7 @@ export const START_POLL_MS = 1_500;
 type Phase = "starting" | "waiting" | "signing" | "ready" | "failed";
 
 /** "On this computer": asks the desktop app for its own server, then waits until it answers and signs this window in. */
-export function StartingServer({ onBack, onReady }: { onBack: () => void; onReady: () => void }) {
+export function StartingServer({ onBack, onOther, onReady }: { onBack?: () => void; onOther?: () => void; onReady: () => void }) {
   const [phase, setPhase] = useState<Phase>("starting");
   const run = useRef(0);
 
@@ -54,19 +54,19 @@ export function StartingServer({ onBack, onReady }: { onBack: () => void; onRead
   const label = phase === "starting" ? t("setupWizard.start.starting") : phase === "waiting" ? t("setupWizard.start.waiting") : phase === "signing" ? t("setupWizard.start.signing") : t("setupWizard.start.ready");
   if (phase === "failed") {
     return (
-      <WizardFrame step="start-failed" onBack={onBack} mark footer={undefined}>
+      <WizardFrame step="start-failed" {...(onBack ? { onBack } : {})} mark footer={undefined}>
         <h1 className={WIZ_TITLE}>{t("setupWizard.start.failedTitle")}</h1>
         <p role="alert" className={WIZ_SUB}>{t("setupWizard.start.failedBody")}</p>
         <div className="mt-10 flex flex-col items-center gap-3">
           <PillButton data-start-retry="" onClick={() => void start()}>{t("setupWizard.start.retry")}</PillButton>
-          <QuietButton onClick={onBack}>{t("setupWizard.place.other")}</QuietButton>
+          {onOther ?? onBack ? <QuietButton onClick={onOther ?? onBack}>{t("setupWizard.place.other")}</QuietButton> : null}
         </div>
       </WizardFrame>
     );
   }
   const progress = (order.indexOf(phase) + 1) / order.length;
   return (
-    <WizardFrame step="starting" onBack={onBack}>
+    <WizardFrame step="starting" {...(onBack ? { onBack } : {})}>
       <div aria-busy={phase !== "ready"} className="flex flex-col items-center">
         <div className={phase === "ready" ? "wiz-pop" : "wiz-breathe"}><SetupMark /></div>
         <h1 className={`${WIZ_TITLE} mt-8`}>{t("setupWizard.start.title")}</h1>

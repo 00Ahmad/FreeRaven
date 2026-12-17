@@ -3,23 +3,20 @@
 // here, or the first one on this computer's own sheet), or connect to another computer of the person's own.
 import { useEffect, useEffectEvent, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Building2, Check, ChevronRight, CircleAlert, Cloud, Copy, Laptop, Loader2, Server, UserRound, X } from "lucide-react";
-import type { CloudSwatch } from "../../electron/cloud-list.mjs";
 import type { RailAddChoices, RailPlace } from "../../electron/cloud-rail.mjs";
 import { EXAMPLE_ADDRESS, parseServerInput } from "../../electron/server-address.mjs";
 import { CONNECT_PROBLEM_KEYS, type ServerProbe, type ServerProbeProblem } from "../../electron/server-probe.mjs";
 import { track } from "@/lib/analytics";
 import { cn } from "@/lib/cn";
 import { nameKey } from "@/lib/devices";
-import { CLOUD_LIST_NAME_LIMIT, CLOUD_SWATCH_ORDER, SWATCH_COLOR, swatchFill } from "@/lib/cloud-extra";
 import { useCopyFeedback } from "@/lib/copy-text";
 import { productName } from "@/lib/brand";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import { computerName, createLocal, placeInitials, suggestedLocalName } from "@/lib/places";
+import { computerName, createLocal, placeholderOfficeName } from "@/lib/places";
 import { lazyScreen } from "./lazy-screens";
-import { BackLink, FIELD, Heading, PRIMARY_WIDE } from "./cloud-buy/parts";
+import { BackLink, Heading, PRIMARY_WIDE } from "./cloud-buy/parts";
 import { Layer, useIsTopLayer } from "./Layer";
-import { SwatchRadios } from "./SwatchRadios";
 import { AddFormLendSwitch } from "./LendComputerSwitch";
 import { SETTINGS_INPUT } from "./SettingsPrimitives";
 import { useTailscalePeers } from "./devices/use-tailscale-peers";
@@ -256,56 +253,45 @@ function RailSheetCard({ wide = false, focusKey, onClose, children }: { wide?: b
   </div>;
 }
 
-/** The names and colours already on the rail: a new workspace's first name and colour are ones no place has yet. */
-function placesTaken(places: readonly RailPlace[]): { names: string[]; swatches: Set<CloudSwatch> } {
-  const names = places.map((place) => (place.kind === "computer" ? computerName(place) : place.name));
-  return { names, swatches: new Set(places.map((place) => place.paint?.swatch ?? CLOUD_SWATCH_ORDER.find((swatch) => place.color !== null && SWATCH_COLOR[swatch] === place.color)).filter((swatch): swatch is CloudSwatch => Boolean(swatch))) };
+/** The names already on the rail: a new office's stand-in name is one no place has yet. */
+function placesTaken(places: readonly RailPlace[]): { names: string[] } {
+  return { names: places.map((place) => (place.kind === "computer" ? computerName(place) : place.name)) };
 }
 
-/** A new workspace on this computer: its name (Work, Personal or Workspace 2 to start) and its colour, then main makes it
- * and opens it. A name another place here has is said at once; main says it too, for one the rail doesn't list. */
+/** A new workspace on this computer. Nothing is asked here: it is made at once under a stand-in name ("New office") and main
+ * opens it on the setup wizard, whose "Name your office" step is where it is named, once. */
 export function NewLocalWorkspace({ places, onBack, onDone }: { places: readonly RailPlace[]; onBack: (() => void) | null; onDone: () => void }) {
-  const [taken] = useState(() => placesTaken(places));
-  const [name, setName] = useState(() => suggestedLocalName(taken.names));
-  const [color, setColor] = useState<CloudSwatch>(() => CLOUD_SWATCH_ORDER.find((swatch) => swatch !== "slate" && !taken.swatches.has(swatch)) ?? "slate");
-  const [busy, setBusy] = useState(false), [problem, setProblem] = useState<"taken" | "failed" | null>(null);
-  const shown = name.trim().replace(/\s+/g, " ");
-  const clash = taken.names.some((other) => other.toLocaleLowerCase() === shown.toLocaleLowerCase());
-  const create = async () => {
-    if (!shown || busy) return;
-    if (clash) { setProblem("taken"); return; }
-    setBusy(true); setProblem(null);
-    const outcome = await createLocal(shown, color === "slate" ? null : color);
-    setBusy(false);
+  const [problem, setProblem] = useState<"failed" | null>(null);
+  const started = useRef(false);
+  const make = async () => {
+    setProblem(null);
+    const taken = placesTaken(places).names;
+    // A name main refuses (an office the rail does not list has it) moves on to the next one.
+    let outcome: Awaited<ReturnType<typeof createLocal>> = "failed";
+    for (let skip = 0; skip < 5; skip++) {
+      outcome = await createLocal(placeholderOfficeName(taken, skip), null);
+      if (outcome !== "taken") break;
+    }
     if (outcome === "made") { track("rail_add", { step: "local" }); onDone(); return; }
-    setProblem(outcome === "taken" ? "taken" : "failed");
+    setProblem("failed");
   };
-  return <form data-place-add="local" className="flex flex-col gap-4 px-[30px] pb-[26px] pt-7" onSubmit={(event) => { event.preventDefault(); void create(); }}>
-    {onBack && <div><BackLink label={t("rail.back")} onClick={onBack} /></div>}
-    <Heading title={t("rail.local")} sub={t("rail.localSub")} />
-    <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink">{t("rail.orgName")}
-      <input data-autofocus data-local-name value={name} maxLength={CLOUD_LIST_NAME_LIMIT} disabled={busy} aria-invalid={problem === "taken" || undefined}
-        onChange={(event) => { setName(event.target.value); setProblem(null); }} onFocus={(event) => event.currentTarget.select()} className={FIELD} />
-    </label>
-    <div className="flex flex-col gap-1.5">
-      <span aria-hidden="true" className="text-[13px] font-medium text-ink">{t("rail.orgColor")}</span>
-      <SwatchRadios value={color} onChange={setColor} label={t("rail.orgColor")} disabled={busy} none />
-    </div>
-    <div className="flex items-center gap-3 rounded-xl border border-hairline/70 bg-card/70 px-4 py-3">
-      <span aria-hidden="true" className={cn("relative grid size-10 shrink-0 place-items-center rounded-[12px] text-[14px] font-semibold", color === "slate" ? "bg-raised text-ink" : "text-white")}
-        style={color === "slate" ? undefined : { background: swatchFill(color) }}>{placeInitials(shown || t("rail.localWork"))}
-        <span className="absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full border border-hairline bg-panel text-ink-secondary"><Laptop size={9} strokeWidth={2.25} /></span>
-      </span>
-      <span className="min-w-0">
-        <span data-local-preview className="block truncate text-[14px] font-semibold text-ink">{shown || t("rail.localWork")}</span>
-        <span className="block text-[13px] text-ink-secondary">{t("rail.localPreview")}</span>
-      </span>
-    </div>
-    {problem && <p role="alert" data-local-problem className="text-[13px] leading-relaxed text-danger">{t(problem === "taken" ? "rail.localTaken" : "rail.localFailed")}</p>}
-    <button type="submit" data-local-create className={PRIMARY_WIDE} disabled={busy || !shown}>
-      {busy && <Loader2 size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}{t("rail.localCreate")}
-    </button>
-  </form>;
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    void make();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <div data-place-add="local" className="flex flex-col gap-4 px-[30px] pb-[26px] pt-7">
+    {problem && onBack && <div><BackLink label={t("rail.back")} onClick={onBack} /></div>}
+    {problem
+      ? <>
+        <p role="alert" data-local-problem className="text-[13px] leading-relaxed text-danger">{t("rail.localFailed")}</p>
+        <button type="button" data-local-create className={PRIMARY_WIDE} onClick={() => void make()}>{t("rail.localRetry")}</button>
+      </>
+      : <p role="status" data-local-opening className="flex items-center gap-3 py-6 text-[14px] text-ink-secondary">
+        <Loader2 size={16} className="animate-spin motion-reduce:animate-none" aria-hidden="true" />{t("rail.localOpening")}
+      </p>}
+  </div>;
 }
 
 /** The Server menu's New workspace on this computer, where no rail stands beside this computer's own page: the same step

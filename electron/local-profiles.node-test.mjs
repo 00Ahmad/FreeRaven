@@ -316,6 +316,7 @@ test("removing the workspace on screen with no home: back on This computer, and 
 test("renaming and recolouring a workspace the rail lists, and refusing one it doesn't", (t) => {
   const w = computer(t, { home: "local" });
   w.profiles.create({ name: "Work" });
+  w.registry.finishSetup("work");
   assert.deepEqual(w.profiles.rename("work", "Office"), { outcome: "saved" });
   assert.deepEqual(w.profiles.recolor("work", "amber"), { outcome: "saved" });
   assert.deepEqual(w.profiles.rename(DEFAULT_PROFILE, "Home"), { outcome: "gone" }, "This Mac isn't on this rail");
@@ -460,7 +461,41 @@ test("the first-run wizard names the office that runs now, even This Mac's own w
 
 test("the wizard's name step starts from the name the + asked for", (t) => {
   const w = computer(t, { home: "local", frozen: false });
-  assert.deepEqual(w.profiles.thisOne(), { name: null, color: null }, "This Mac's own, not yet named");
+  assert.deepEqual(w.profiles.thisOne(), { name: null, color: null, fresh: false }, "This Mac's own, not yet named");
   w.profiles.nameThis("Studio", "violet");
-  assert.deepEqual(w.profiles.thisOne(), { name: "Studio", color: "violet" });
+  assert.deepEqual(w.profiles.thisOne(), { name: "Studio", color: "violet", fresh: false });
+});
+
+test("an office a + made is half-made until its wizard finishes: hidden from the rail, never the one on screen, swept once left", async (t) => {
+  const w = computer(t, { home: "local", frozen: false });
+  const made = w.profiles.create({ name: "New office", color: null });
+  assert.equal(made.outcome, "made");
+  assert.equal(w.saved().profiles.find((row) => row.id === made.id).setup, true);
+  assert.equal(w.profiles.isFresh(made.id), true);
+  assert.deepEqual(w.profiles.places({ activeLocal: true }), [], "not on the rail while nothing runs it");
+  assert.equal(await w.profiles.open(made.id), true);
+  assert.deepEqual(w.profiles.thisOne(), { name: "New office", color: null, fresh: true });
+  assert.deepEqual(w.profiles.places({ activeLocal: true }).map((row) => row.id), [made.id], "shown while it runs");
+  assert.deepEqual(await w.profiles.sweep(), [], "never the one that runs");
+  assert.deepEqual(w.profiles.nameThis("Studio", "rose"), { outcome: "saved" });
+  assert.equal(w.profiles.isFresh(made.id), true, "naming it does not finish the wizard");
+  w.registry.create({ name: "Work" });
+  assert.equal(await w.profiles.open("work"), true);
+  assert.deepEqual(await w.profiles.sweep(), [made.id], "left unfinished: removed");
+  assert.equal(w.registry.get(made.id), null);
+  assert.equal(w.trashed.length, 1, "its (empty) folder went to the Trash");
+  assert.equal(w.showLocalCount, 0, "sweeping never moves the window");
+});
+
+test("finishing the wizard keeps the office for good", async (t) => {
+  const w = computer(t, { home: "local", frozen: false });
+  const made = w.profiles.create({ name: "New office" });
+  await w.profiles.open(made.id);
+  assert.deepEqual(w.profiles.finishSetup(), { outcome: "saved" });
+  assert.equal(w.registry.get(made.id).setup, undefined);
+  assert.equal(w.profiles.thisOne().fresh, false);
+  w.registry.create({ name: "Work" });
+  await w.profiles.open("work");
+  assert.deepEqual(await w.profiles.sweep(), []);
+  assert.ok(w.registry.get(made.id));
 });

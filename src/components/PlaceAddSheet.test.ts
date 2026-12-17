@@ -3,7 +3,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { setLocale } from "@/lib/i18n";
-import { suggestedLocalName } from "@/lib/places";
+import { placeholderOfficeName, suggestedLocalName } from "@/lib/places";
 
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
 vi.mock("./cloud-buy/CloudMascotScene", () => ({ CloudMascotScene: () => null }));
@@ -21,25 +21,35 @@ beforeEach(() => {
 });
 afterEach(async () => { await act(async () => root?.unmount()); root = null; host.remove(); document.body.innerHTML = ""; });
 
-it("a new workspace's first names: Work, Personal, then Workspace 2, 3 and on, whichever no place has", () => {
+it("a new workspace's first names: Work, Personal, then Office 2, 3 and on, whichever no place has", () => {
   expect(suggestedLocalName([])).toBe("Work");
   expect(suggestedLocalName(["work"])).toBe("Personal");
-  expect(suggestedLocalName(["Work", "Personal", "Workspace 2"])).toBe("Workspace 3");
+  expect(suggestedLocalName(["Work", "Personal", "Office 2"])).toBe("Office 3");
 });
 
-it("the Server menu's New workspace on this computer opens the same step on this computer's own page, where no rail stands yet", async () => {
+it("a new office's placeholder: New office, then New office 2, 3 and on, whichever no place has", () => {
+  expect(placeholderOfficeName([])).toBe("New office");
+  expect(placeholderOfficeName(["new office"])).toBe("New office 2");
+  expect(placeholderOfficeName(["New office", "New office 2"])).toBe("New office 3");
+  expect(placeholderOfficeName([], 1)).toBe("New office 2");
+});
+
+it("the Server menu's New workspace on this computer makes the office at once with a placeholder name: no name form, the wizard asks once", async () => {
   root = createRoot(host);
   await act(async () => { root!.render(createElement(NewLocalFromMenu)); });
   expect(document.querySelector("[data-place-add-sheet]")).toBeNull();
-  await act(async () => { ask!(); });
-  const form = document.querySelector('[data-place-add="local"]')!;
-  expect(form.querySelector<HTMLInputElement>("[data-local-name]")!.value).toBe("Work");
-  await act(async () => { (form as HTMLFormElement).requestSubmit(); for (let i = 0; i < 4; i++) await Promise.resolve(); });
-  expect(create.mock.calls).toEqual([["Work", "blue"]]);
-  expect(document.querySelector("[data-place-add-sheet]"), "made: main opens it, and the rail appears with two places").toBeNull();
-  await act(async () => { ask!(); });
-  await act(async () => { window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-  expect(document.querySelector("[data-place-add-sheet]"), "Escape: no dead end").toBeNull();
+  await act(async () => { ask!(); for (let i = 0; i < 6; i++) await Promise.resolve(); });
+  expect(document.querySelector("[data-local-name]"), "no name or colour form").toBeNull();
+  expect(create.mock.calls).toEqual([["New office", null]]);
+  expect(document.querySelector("[data-place-add-sheet]"), "made: main opens it, and the wizard follows").toBeNull();
+});
+
+it("a taken placeholder name is retried with the next one", async () => {
+  create.mockResolvedValueOnce({ outcome: "taken" as never, id: "" } as never);
+  root = createRoot(host);
+  await act(async () => { root!.render(createElement(NewLocalFromMenu)); });
+  await act(async () => { ask!(); for (let i = 0; i < 8; i++) await Promise.resolve(); });
+  expect(create.mock.calls.map((call) => call[0])).toEqual(["New office", "New office 2"]);
 });
 
 it("a parent re-render with a new onClose keeps focus inside the sheet instead of handing it back to the opener", async () => {
