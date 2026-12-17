@@ -1,33 +1,39 @@
 import { describe, expect, it } from "vitest";
-import { activityBarShown, activityLayout, nextActivityIndex, type ActivityContext } from "./activity-bar";
+import { activityBarShown, activityIds, activityLayout, nextActivityIndex, type ActivityContext } from "./activity-bar";
 
 const base: ActivityContext = { advanced: false, skillBurger: false, team: false, files: false, inbox: false, webPanels: [] };
 
+const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, ...bottom]); };
+
 describe("activityLayout", () => {
-  it("starts with the Bullpen and Team Map, then the libraries, and pins Settings alone at the bottom", () => {
-    const { top, bottom } = activityLayout(base);
-    expect(top.slice(0, 7)).toEqual(["bullpen", "team-map", "library", "cli", "ai", "botLibrary", "builder"]);
-    expect(bottom).toEqual(["settings"]);
-    expect(top).not.toContain("settings");
+  it("puts five core places on the bar, with Inbox and Settings pinned at the bottom", () => {
+    const { top, bottom } = activityLayout({ ...base, inbox: true });
+    expect(top.map((each) => each.id)).toEqual(["bullpen", "team-map", "bots", "tools", "automations", "workspace"]);
+    expect(bottom.map((each) => each.id)).toEqual(["inbox", "settings"]);
   });
 
-  it("keeps every tool the sidebar lists, adding the conditional ones only when they apply", () => {
-    const plain = activityLayout(base).top;
-    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "published-apps", "announcements"] as const) expect(plain).toContain(id);
+  it("keeps every tool the sidebar lists reachable, adding the conditional ones only when they apply", () => {
+    const plain = reach(base);
+    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "published-apps", "announcements", "library", "cli", "ai", "botLibrary", "builder"] as const) expect(plain).toContain(id);
     for (const id of ["skill-burgers", "files", "team-files", "inbox"] as const) expect(plain).not.toContain(id);
-    const full = activityLayout({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }] }).top;
+    const full = reach({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }] });
     for (const id of ["skill-burgers", "files", "team-files", "inbox", "web-panel:a"] as const) expect(full).toContain(id);
   });
 
   it("shows web panels and skill burgers in Advanced only", () => {
-    const top = activityLayout({ ...base, skillBurger: true, webPanels: [{ id: "a" }] }).top;
-    expect(top).not.toContain("skill-burgers");
-    expect(top).not.toContain("web-panel:a");
+    const ids = reach({ ...base, skillBurger: true, webPanels: [{ id: "a" }] });
+    expect(ids).not.toContain("skill-burgers");
+    expect(ids).not.toContain("web-panel:a");
   });
 
-  it("lists each icon once", () => {
-    const { top, bottom } = activityLayout({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }, { id: "b" }] });
-    expect(new Set([...top, ...bottom]).size).toBe(top.length + bottom.length);
+  it("never offers an empty section", () => {
+    const { top } = activityLayout(base);
+    for (const entry of top) if (entry.kind === "group") for (const section of entry.sections) expect(section.ids.length).toBeGreaterThan(0);
+  });
+
+  it("lists each place once", () => {
+    const ids = reach({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }, { id: "b" }] });
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
 

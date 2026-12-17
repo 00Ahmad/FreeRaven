@@ -14139,7 +14139,7 @@
   "extensions.loading": "Carregando…",
   "extensions.none": "Nada corresponde à busca.",
   "extensions.back": "Voltar",
-  "extensions.pick": "Escolha um item para ver os detalhes.",
+  "extensions.pick": "Escolha um item para ver o que ele faz e adicioná-lo.",
   "extensions.install": "Instalar",
   "extensions.installing": "Instalando…",
   "extensions.uninstall": "Desinstalar",
@@ -14159,5 +14159,17 @@
   "extensions.cli.command": "Comando",
   "extensions.cli.version": "Versão",
   "extensions.cli.installers": "Instaladores",
-  "extensions.ai.subtitle": "Conecte uma IA para dar vida aos seus bots."
+  "extensions.ai.subtitle": "Conecte uma IA para dar vida aos seus bots.",
+  "activityBar.group.bots": "Bots",
+  "activityBar.group.tools": "Biblioteca",
+  "activityBar.group.workspace": "Escritório",
+  "activityBar.section.connect": "Conectar",
+  "activityBar.section.build": "Criar",
+  "activityBar.section.develop": "Desenvolver",
+  "activityBar.section.work": "Trabalho",
+  "activityBar.section.updates": "Novidades",
+  "activityBar.section.web": "Painéis web",
+  "extensions.clearSearch": "Limpar busca",
+  "extensions.ai.connected.one": "1 IA conectada.",
+  "extensions.ai.connected.many": "{count} IAs conectadas."
 }

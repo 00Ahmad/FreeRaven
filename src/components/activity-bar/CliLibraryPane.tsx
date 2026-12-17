@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { ExternalLink, Loader2, RefreshCw, SquareTerminal } from "lucide-react";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
@@ -82,7 +82,7 @@ export function CliLibraryPane() {
     setState((now) => now && { ...now, statuses: now.statuses.some((each) => each.id === id) ? now.statuses.map((each) => (each.id === id ? next : each)) : [...now.statuses, next] });
   return (
     <ExtensionsView title={t("activityBar.cli")} subtitle={state ? t("cliLibrary.summary", { installed: state.statuses.filter((each) => each.installed).length, total: state.tools, managers: state.managers.join(", ") || "-" }) : t("cliLibrary.subtitle")}
-      searchLabel={t("cliLibrary.search")} items={items} loading={loading} error={error}
+      searchLabel={t("cliLibrary.search")} emptyIcon={SquareTerminal} items={items} loading={loading} error={error}
       toolbar={<button type="button" onClick={() => void refresh(true)} disabled={loading} aria-label={t("cliLibrary.refresh")} title={t("cliLibrary.refresh")}
         className="flex size-7 items-center justify-center rounded-full text-ink-secondary hover:bg-ink/[0.06] hover:text-ink disabled:opacity-40"><RefreshCw size={14} className={cn(loading && "animate-spin")} aria-hidden="true" /></button>}
       detail={(item) => <CliDetail key={item.id} item={item} managers={state?.managers ?? []} onResult={settle} />} />

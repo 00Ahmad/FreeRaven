@@ -222,6 +222,8 @@ export function createChromeRail({ createView, preload, args, url, wanted, prefs
       const was = expanded;
       expanded = on === true && shown;
       layout();
+      // The page beside learns a sheet covers it, so what floats over its edge (the activity bar) steps aside.
+      if (expanded !== was) page()?.send("rail:covered", expanded);
       // The keyboard goes with the sheet, and back to the page once it closes.
       if (expanded) view?.webContents.focus();
       else if (was) page()?.focus?.();

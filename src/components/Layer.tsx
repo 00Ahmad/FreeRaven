@@ -5,6 +5,15 @@ let opened = 0;
 const modals: number[] = [];
 const ModalLayer = createContext<number | null>(null);
 const never = () => () => {};
+const watchers = new Set<() => void>();
+const tellWatchers = () => watchers.forEach((watch) => watch());
+const watchModals = (watch: () => void) => { watchers.add(watch); return () => { watchers.delete(watch); }; };
+const anyModal = () => modals.length > 0;
+
+/** Whether a modal Layer (a sheet or dialog over the app) is mounted anywhere right now. */
+export function useModalOpen(): boolean {
+  return useSyncExternalStore(watchModals, anyModal, () => false);
+}
 
 /**
  * A dialog or sheet drawn with `position: fixed` renders through Layer, which mounts it on `<body>`. Rendered in place,
@@ -20,7 +29,8 @@ export function Layer({ modal = false, children }: { modal?: boolean; children: 
     if (!modal) return;
     modals.push(order);
     modals.sort((a, b) => a - b);
-    return () => { modals.splice(modals.indexOf(order), 1); };
+    tellWatchers();
+    return () => { modals.splice(modals.indexOf(order), 1); tellWatchers(); };
   }, [modal, order]);
   const outer = useContext(ModalLayer);
   const onServer = useSyncExternalStore(never, () => false, () => true);

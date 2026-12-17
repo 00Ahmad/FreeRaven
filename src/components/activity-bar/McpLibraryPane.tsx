@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ExternalLink, Loader2 } from "lucide-react";
+import { ExternalLink, Loader2, Plug } from "lucide-react";
 
 import { openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
@@ -100,12 +100,13 @@ export function McpLibraryPane() {
     const catalog = MCP_LIBRARY.map((entry): ExtensionItem => ({
       id: entry.id, name: entry.name, description: entry.description, group: GROUPS.get(entry.category) ?? entry.category, installed: have.has(entry.id.toLowerCase()),
       note: t("extensions.mcp.added"),
+      quickInstall: !entry.needs?.length && !mcpNeedsInput(entry, {}) ? async () => { await addMcpFromLibrary(entry.id, {}); await refresh(); } : undefined,
     }));
     const known = new Set(MCP_LIBRARY.map((entry) => entry.id.toLowerCase()));
     const own = (names ?? []).filter((name) => !known.has(name.toLowerCase()))
       .map((name): ExtensionItem => ({ id: name, name, description: t("extensions.mcp.custom"), group: t("extensions.mcp.yours"), installed: true, note: t("extensions.mcp.yours") }));
     return [...own, ...catalog];
-  }, [names]);
+  }, [names, refresh]);
   const switcher = (
     <div role="group" aria-label={t("activityBar.mcp")} className="flex shrink-0 rounded-full bg-inset p-0.5 text-[12px]">
       {(["library", "servers"] as const).map((id) => (
@@ -126,7 +127,7 @@ export function McpLibraryPane() {
   }
   return (
     <ExtensionsView title={t("activityBar.mcp")} subtitle={t("extensions.mcp.subtitle")} searchLabel={t("extensions.mcp.search")} items={items}
-      loading={names === null && !error} error={error} toolbar={switcher}
+      loading={names === null && !error} error={error} toolbar={switcher} emptyIcon={Plug}
       detail={(item) => <McpDetail key={item.id} item={item} installed={item.installed} onChanged={refresh} />} />
   );
 }
