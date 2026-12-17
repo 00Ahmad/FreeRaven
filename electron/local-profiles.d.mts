@@ -36,6 +36,8 @@ export interface LocalProfiles {
   create(input: { name: unknown; color?: unknown }): { outcome: "made"; id: string } | { outcome: "name" | "taken" | "failed" };
   rename(id: string, name: unknown): { outcome: "saved" | ProfileRefusal };
   recolor(id: string, color: unknown): { outcome: "saved" | ProfileRefusal };
+  /** Names (and colours) the office that runs now, This Mac's own default one included: the first-run wizard's step. */
+  nameThis(name: unknown, color?: unknown): { outcome: "saved" | ProfileRefusal | "failed" };
   remove(id: string): Promise<{ outcome: "removed" | "gone" | "failed" }>;
   stop(id: string): Promise<{ outcome: "stopped" | "gone" | "failed" }>;
   name(id: string): string | null;

@@ -243,6 +243,8 @@ const bridge = {
       edit: (id, changes) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-edit", String(id), typeof changes?.name === "string" ? { name: changes.name } : (changes && Object.hasOwn(changes, "shareFrom")) ? { shareFrom: changes.shareFrom === null ? null : String(changes.shareFrom) } : { color: changes?.color === null || changes?.color === undefined ? null : String(changes.color) })
         : Promise.reject(new Error("Choose a change.")),
+      nameThis: (name, color) => isLocalPage || navigator.userActivation?.isActive === true
+        ? ipcRenderer.invoke("workspaces:local-name-this", String(name), color === null || color === undefined ? null : String(color)) : Promise.reject(new Error("Choose a name.")),
       remove: (id) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-remove", String(id)) : Promise.reject(new Error("Choose Remove.")),
       stop: (id) => isLocalPage || navigator.userActivation?.isActive === true

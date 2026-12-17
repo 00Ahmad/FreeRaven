@@ -184,7 +184,7 @@ export function useSignInPill(instance: InstanceInfo | undefined, place: Connect
 
 type PillState = ReturnType<typeof useSignInPill>;
 
-function CodeSlot({ code }: { code: string }) {
+export function CodeSlot({ code }: { code: string }) {
   const { state, copy } = useCopyFeedback(code);
   return (
     <div data-sign-in="code" className="flex h-9 w-[288px] max-w-full items-center justify-between rounded-[18px] border-[0.5px] border-ink/10 bg-composer pl-4 pr-1">
@@ -197,7 +197,7 @@ function CodeSlot({ code }: { code: string }) {
   );
 }
 
-function PasteSlot({ name, onSubmit }: { name: string; onSubmit: (code: string) => void }) {
+export function PasteSlot({ name, onSubmit }: { name: string; onSubmit: (code: string) => void }) {
   const [code, setCode] = useState("");
   return (
     <form data-sign-in="paste" className="relative w-[288px] max-w-full" onSubmit={(event) => { event.preventDefault(); onSubmit(code); }}>

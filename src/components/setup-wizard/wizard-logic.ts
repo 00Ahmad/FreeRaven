@@ -1,52 +1,37 @@
 import { CLI_LIBRARY, type CliManager } from "../../../shared/cli-library";
 import { MCP_LIBRARY, type McpLibraryEntry } from "../../../shared/mcp-library";
 
-/** The wizard's steps, in order. `name` and `usage` are the small extras; every step can be skipped. */
-export type WizardStepId = "ai" | "login" | "mcp" | "cli" | "office";
-export const WIZARD_STEPS: readonly WizardStepId[] = ["ai", "login", "mcp", "cli", "office"];
+/** The wizard's steps, in order. Every one can be skipped. */
+export type WizardStepId = "name" | "ai" | "mcp" | "cli" | "review";
+export const WIZARD_STEPS: readonly WizardStepId[] = ["name", "ai", "mcp", "cli", "review"];
 
-/** Which kind of AI the person wants: a subscription they sign in to, a model on this computer, or nothing yet. */
-export type AiKind = "subscription" | "local" | "later";
+export const OFFICE_NAME_LIMIT = 40;
+/** The colours an office can have (electron/cloud-list.mjs CLOUD_SWATCHES). */
+export const OFFICE_COLORS = ["blue", "green", "amber", "rose", "violet", "slate"] as const;
+export type OfficeColor = (typeof OFFICE_COLORS)[number];
+export const OFFICE_SUGGESTIONS: readonly string[] = ["Home office", "Studio", "Side project", "The lab", "Headquarters"];
 
 export interface WizardChoices {
-  ai: AiKind;
-  /** The Ollama model to pull when `ai` is local. */
-  model: string;
+  /** What the office is called; empty keeps it as it is. */
+  name: string;
+  color: OfficeColor | null;
+  /** The models to run on this computer, by what Ollama pulls (`llama3.2:3b`, `hf.co/org/repo`). */
+  localModels: string[];
   mcp: string[];
   cli: string[];
   usageData: boolean;
 }
 
-export const DEFAULT_MODEL = "llama3.2";
-export const LOCAL_MODELS: readonly { id: string; size: string }[] = [
-  { id: "llama3.2", size: "2 GB" },
-  { id: "qwen2.5:7b", size: "4.7 GB" },
-  { id: "gemma2:2b", size: "1.6 GB" },
-];
+export const initialChoices = (usageData = true): WizardChoices => ({ name: "", color: null, localModels: [], mcp: [], cli: [], usageData });
 
+export const nextStep = (current: WizardStepId): WizardStepId | null => WIZARD_STEPS[WIZARD_STEPS.indexOf(current) + 1] ?? null;
+export const previousStep = (current: WizardStepId): WizardStepId | null => WIZARD_STEPS[WIZARD_STEPS.indexOf(current) - 1] ?? null;
 
-export const initialChoices = (usageData = true): WizardChoices => ({ ai: "later", model: DEFAULT_MODEL, mcp: [], cli: [], usageData });
+/** The name as it will be saved: one line, trimmed, at most OFFICE_NAME_LIMIT characters. */
+export const cleanOfficeName = (value: string): string => Array.from(value.replace(/\s+/g, " ").trim()).slice(0, OFFICE_NAME_LIMIT).join("").trim();
 
-/** The login step only exists for an AI that needs one; a skipped AI has nothing to sign in to. */
-export function stepsFor(choices: Pick<WizardChoices, "ai">): WizardStepId[] {
-  return WIZARD_STEPS.filter((id) => id !== "login" || choices.ai !== "later");
-}
-
-export function nextStep(choices: Pick<WizardChoices, "ai">, current: WizardStepId): WizardStepId | null {
-  const steps = stepsFor(choices);
-  const at = steps.indexOf(current);
-  return at === -1 ? (steps[0] ?? null) : (steps[at + 1] ?? null);
-}
-
-export function previousStep(choices: Pick<WizardChoices, "ai">, current: WizardStepId): WizardStepId | null {
-  const steps = stepsFor(choices);
-  const at = steps.indexOf(current);
-  return at > 0 ? steps[at - 1]! : null;
-}
-
-/** Whether Next is open. Nothing is ever required: skipping is always allowed, so only a half-typed local model blocks. */
-export function canContinue(choices: WizardChoices, step: WizardStepId): boolean {
-  if (step === "ai") return choices.ai !== "local" || choices.model.trim().length > 0;
+/** Whether Continue is open. Nothing is ever required: skipping is always allowed. */
+export function canContinue(_choices: WizardChoices, _step: WizardStepId): boolean {
   return true;
 }
 
@@ -65,12 +50,10 @@ export type PrepKind = "cli" | "mcp" | "model";
 export type PrepState = "waiting" | "installing" | "done" | "failed" | "skipped";
 export interface PrepItem { key: string; kind: PrepKind; id: string; label: string; state: PrepState; detail?: string }
 
-/** What the Preparing screen has to do for these choices, in order: tools first (a local model needs Ollama), then servers, and the big model download last so nothing waits behind it. */
+/** What the Preparing screen has to do for these choices, in order: tools first, then servers, and the big model downloads last so nothing waits behind them. */
 export function prepPlan(choices: WizardChoices, have: ReadonlySet<string> = new Set()): PrepItem[] {
   const items: PrepItem[] = [];
-  const cli = [...choices.cli];
-  if (choices.ai === "local" && !cli.includes("ollama")) cli.unshift("ollama");
-  for (const id of cli) {
+  for (const id of choices.cli) {
     const entry = CLI_LIBRARY.find((each) => each.id === id);
     if (!entry) continue;
     items.push({ key: `cli:${id}`, kind: "cli", id, label: entry.name, state: have.has(id) ? "done" : "waiting" });
@@ -79,8 +62,18 @@ export function prepPlan(choices: WizardChoices, have: ReadonlySet<string> = new
     const entry = MCP_LIBRARY.find((each) => each.id === id);
     if (entry) items.push({ key: `mcp:${id}`, kind: "mcp", id, label: entry.name, state: "waiting" });
   }
-  if (choices.ai === "local" && choices.model.trim()) items.push({ key: `model:${choices.model.trim()}`, kind: "model", id: choices.model.trim(), label: choices.model.trim(), state: "waiting" });
+  for (const id of choices.localModels) {
+    const model = id.trim();
+    if (model) items.push({ key: `model:${model}`, kind: "model", id: model, label: model.replace(/^hf\.co\//, ""), state: "waiting" });
+  }
   return items;
+}
+
+/** Overall progress, 0 to 100: each finished or skipped item counts whole, the one in flight by its own percent. */
+export function prepPercent(items: readonly PrepItem[], inFlight: ReadonlyMap<string, number | null> = new Map()): number {
+  if (items.length === 0) return 100;
+  const sum = items.reduce((total, item) => total + (item.state === "done" || item.state === "skipped" || item.state === "failed" ? 1 : item.state === "installing" ? (inFlight.get(item.key) ?? 0) / 100 : 0), 0);
+  return Math.round((sum / items.length) * 100);
 }
 
 export function setItem(items: readonly PrepItem[], key: string, state: PrepState, detail?: string): PrepItem[] {

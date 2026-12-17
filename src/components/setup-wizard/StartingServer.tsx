@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, LoaderCircle } from "lucide-react";
-import { SETUP_BUTTON, SETUP_QUIET, SETUP_SECONDARY, SETUP_TITLE, SETUP_BODY, SetupPage } from "@/components/onboarding/setup-look";
+import { SetupMark } from "@/components/onboarding/setup-look";
 import { t } from "@/lib/i18n";
 import { isConnected, readSessionState } from "@/lib/session";
+import { PillButton, QuietButton, WIZ_SUB, WIZ_TITLE, WizardFrame } from "./wizard-ui";
 
 /** How long the server gets to answer, and how often it is asked. */
 export const START_TIMEOUT_MS = 60_000;
@@ -50,42 +50,31 @@ export function StartingServer({ onBack, onReady }: { onBack: () => void; onRead
     return () => { run.current += 1; };
   }, [start]);
 
+  const order: Phase[] = ["starting", "waiting", "signing", "ready"];
+  const label = phase === "starting" ? t("setupWizard.start.starting") : phase === "waiting" ? t("setupWizard.start.waiting") : phase === "signing" ? t("setupWizard.start.signing") : t("setupWizard.start.ready");
   if (phase === "failed") {
     return (
-      <SetupPage data-setup-wizard="start-failed">
-        <AlertTriangle size={28} aria-hidden="true" className="text-danger" />
-        <h1 className={`${SETUP_TITLE} mt-4`}>{t("setupWizard.start.failedTitle")}</h1>
-        <p role="alert" className={`${SETUP_BODY} mt-2`}>{t("setupWizard.start.failedBody")}</p>
-        <div className="mt-6 flex w-full flex-col gap-2">
-          <button type="button" className={SETUP_BUTTON} data-start-retry="" onClick={() => void start()}>{t("setupWizard.start.retry")}</button>
-          <button type="button" className={SETUP_SECONDARY} onClick={onBack}>{t("setupWizard.place.other")}</button>
+      <WizardFrame step="start-failed" onBack={onBack} mark footer={undefined}>
+        <h1 className={WIZ_TITLE}>{t("setupWizard.start.failedTitle")}</h1>
+        <p role="alert" className={WIZ_SUB}>{t("setupWizard.start.failedBody")}</p>
+        <div className="mt-10 flex flex-col items-center gap-3">
+          <PillButton data-start-retry="" onClick={() => void start()}>{t("setupWizard.start.retry")}</PillButton>
+          <QuietButton onClick={onBack}>{t("setupWizard.place.other")}</QuietButton>
         </div>
-      </SetupPage>
+      </WizardFrame>
     );
   }
-  const rows: { id: Phase; label: string }[] = [
-    { id: "starting", label: t("setupWizard.start.starting") },
-    { id: "waiting", label: t("setupWizard.start.waiting") },
-    { id: "signing", label: t("setupWizard.start.signing") },
-  ];
-  const order: Phase[] = ["starting", "waiting", "signing", "ready"];
+  const progress = (order.indexOf(phase) + 1) / order.length;
   return (
-    <SetupPage data-setup-wizard="starting" aria-busy={phase !== "ready"}>
-      <h1 className={SETUP_TITLE}>{t("setupWizard.start.title")}</h1>
-      <ul role="status" className="mt-6 flex w-full flex-col gap-2 text-left">
-        {rows.map((row) => {
-          const done = order.indexOf(phase) > order.indexOf(row.id);
-          const here = phase === row.id;
-          return (
-            <li key={row.id} data-start-step={row.id} data-state={done ? "done" : here ? "busy" : "todo"} className="flex items-center gap-2 text-[14px] text-ink-secondary">
-              {done ? <Check size={15} className="text-success" aria-hidden="true" /> : here ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <span className="size-[15px]" />}
-              <span className={here || done ? "text-ink" : undefined}>{row.label}</span>
-            </li>
-          );
-        })}
-      </ul>
-      {phase === "ready" && <p className={`${SETUP_BODY} mt-4`}>{t("setupWizard.start.ready")}</p>}
-      <button type="button" className={`${SETUP_QUIET} mt-6`} onClick={onBack}>{t("setupWizard.place.back")}</button>
-    </SetupPage>
+    <WizardFrame step="starting" onBack={onBack}>
+      <div aria-busy={phase !== "ready"} className="flex flex-col items-center">
+        <div className={phase === "ready" ? "wiz-pop" : "wiz-breathe"}><SetupMark /></div>
+        <h1 className={`${WIZ_TITLE} mt-8`}>{t("setupWizard.start.title")}</h1>
+        <p role="status" data-start-phase={phase} className={`${WIZ_SUB} h-6`}>{label}</p>
+        <div className="mt-8 h-1 w-48 overflow-hidden rounded-full bg-ink/10" aria-hidden="true">
+          <div className="h-full rounded-full bg-accent transition-[width] duration-700 ease-out motion-reduce:transition-none" style={{ width: `${Math.round(progress * 100)}%` }} />
+        </div>
+      </div>
+    </WizardFrame>
   );
 }

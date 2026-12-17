@@ -444,3 +444,16 @@ test("a background office with something waiting for the person says so; one tha
   w.waits_for = [];
   assert.equal(w.profiles.places({ activeLocal: true }).find((row) => row.id === "work").attention, undefined);
 });
+
+test("the first-run wizard names the office that runs now, even This Mac's own which the rail does not offer", (t) => {
+  const w = computer(t, { home: "local", frozen: false });
+  assert.deepEqual(w.profiles.places({ activeLocal: true }), [], "This Mac is not offered before a home, so the rail cannot rename it");
+  assert.deepEqual(w.profiles.nameThis("Studio", "violet"), { outcome: "saved" });
+  assert.deepEqual(w.saved().profiles.map(({ id, name, color }) => ({ id, name, color })), [{ id: "default", name: "Studio", color: "violet" }]);
+  assert.ok(w.changes > 0, "the window hears of it");
+  assert.deepEqual(w.profiles.nameThis("   ", "rose"), { outcome: "saved" }, "a colour alone is kept");
+  assert.equal(w.saved().profiles[0].name, "Studio");
+  assert.equal(w.saved().profiles[0].color, "rose");
+  w.registry.create({ name: "Work" });
+  assert.deepEqual(w.profiles.nameThis("work"), { outcome: "taken" }, "not another office's name");
+});

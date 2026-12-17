@@ -270,6 +270,11 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, act
     if (changes && Object.hasOwn(changes, "color")) return local.recolor(profile, changes.color === null ? null : plain(changes.color));
     throw new Error(t("native.places.noLongerHere"));
   });
+  // The first-run wizard names the office that runs now (its default one included), which the rail may not list.
+  handle("workspaces:local-name-this", (_event, name, color) => {
+    if (!local) throw new Error(t("native.places.noLongerHere"));
+    return local.nameThis(plain(name), plain(color) || null);
+  });
   acted("workspaces:local-stop", (_event, id) => local.stop(profileListed(id)));
   acted("workspaces:local-remove", (_event, id) => local.remove(profileListed(id)));
   // The Connect sheet's address (a link, or an address with the code typed apart): main finds the server there first,

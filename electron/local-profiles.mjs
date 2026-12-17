@@ -269,6 +269,19 @@ export function createLocalProfiles({ registry, clean, dataDir, home, window: sh
       if (done.ok) tell();
       return { outcome: done.ok ? "saved" : done.error };
     },
+    /** The first-run wizard names the office that runs now (This Mac's own `default` when none runs), even where `default` is
+     * not offered on the rail. Only its name and colour change. */
+    nameThis(name, color) {
+      if (!allowed()) return { outcome: "failed" };
+      const id = running() ?? DEFAULT_PROFILE;
+      if (profileName(name)) {
+        const done = registry.rename(id, name, reserved());
+        if (!done.ok) return { outcome: done.error };
+      }
+      if (color !== undefined) registry.recolor(id, color);
+      tell();
+      return { outcome: "saved" };
+    },
     setPlan(id, shareFrom) {
       if (!listed(id)) return { outcome: "gone" };
       const done = registry.setPlan(id, shareFrom);
