@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { ChevronRight, Cpu } from "lucide-react";
-import { ConnectAiDialog } from "@/components/onboarding/ConnectAi";
+import type { InstanceInfo } from "@/state/store";
 import { t } from "@/lib/i18n";
 import { sameFields, useStoreSelector } from "@/state/store-select";
+import { MoreWays } from "./MoreWays";
 import { ProviderTile, offeredProviders, providerConnected, tileName } from "./ProviderTiles";
 import { useDownloads } from "./model-downloads";
 import type { WizardChoices } from "./wizard-logic";
@@ -20,7 +21,8 @@ export function AiStep({ choices, onLocal }: { choices: WizardChoices; onLocal: 
   const instances = useStoreSelector((s) => s.instances, sameFields);
   const providers = offeredProviders(instances);
   const downloads = useDownloads();
-  const [dialog, setDialog] = useState(false);
+  /** "More ways to connect" (open: the list, or the one AI a tile handed over to). */
+  const [more, setMore] = useState<{ open: boolean; instanceId?: string }>({ open: false });
   const [late, setLate] = useState(false);
   useEffect(() => { const timer = window.setTimeout(() => setLate(true), 6_000); return () => window.clearTimeout(timer); }, []);
   const chosen = choices.localModels.length;
@@ -31,7 +33,7 @@ export function AiStep({ choices, onLocal }: { choices: WizardChoices; onLocal: 
       <p className={WIZ_SUB}>{t("setupWizard.ai.body")}</p>
       {providers.length > 0 ? (
         <div className="mt-7 grid w-full grid-cols-2 gap-3 sm:grid-cols-3" data-provider-grid="">
-          {providers.map((instance) => <ProviderTile key={instance.instanceId} instance={instance} onDialog={() => setDialog(true)} />)}
+          {providers.map((instance) => <ProviderTile key={instance.instanceId} instance={instance} onSetup={(one: InstanceInfo) => setMore({ open: true, instanceId: one.instanceId })} />)}
         </div>
       ) : instances.length === 0 && !late ? (
         <div className="mt-9 grid w-full grid-cols-2 gap-3 sm:grid-cols-3" aria-busy="true" aria-label={t("setupWizard.ai.looking")}>
@@ -50,8 +52,8 @@ export function AiStep({ choices, onLocal }: { choices: WizardChoices; onLocal: 
         </span>
         <ChevronRight size={20} className="shrink-0 text-ink-tertiary" aria-hidden="true" />
       </button>
-      <QuietButton className="mt-4" data-ai-more="" onClick={() => setDialog(true)}>{t("setupWizard.ai.more")}</QuietButton>
-      {dialog && <ConnectAiDialog tested={null} onClose={() => setDialog(false)} />}
+      <QuietButton className="mt-4" data-ai-more="" onClick={() => setMore({ open: true })}>{t("setupWizard.ai.more")}</QuietButton>
+      {more.open && <MoreWays first={more.instanceId} onClose={() => setMore({ open: false })} />}
     </>
   );
 }

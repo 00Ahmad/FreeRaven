@@ -33,12 +33,12 @@ type Slot =
 
 /** How the first screen's pill connects `instance`: in place for a website sign-in or an install the app does itself,
  * else through the Connect an AI dialog. */
-export function pillWay(instance: InstanceInfo | undefined, way: ClaudeSignInWay = "in-app"): "install" | "sign-in" | "dialog" {
+export function pillWay(instance: InstanceInfo | undefined, way: ClaudeSignInWay = "in-app", pasteBack = false): "install" | "sign-in" | "dialog" {
   if (instance && needsSignIn(instance) && claudeTerminal(instance, way)) return "sign-in";
   if (!instance || !plainSignIn(instance)) return "dialog";
   if (!needsSignIn(instance)) return "install";
-  // A sign-in that may need its redirect pasted back has no room in the pill.
-  return instance.authentication?.method === "callback-url" ? "dialog" : "sign-in";
+  // A sign-in that may need its redirect pasted back has no room in the pill, unless the caller has a field for it (`pasteBack`).
+  return instance.authentication?.method === "callback-url" && !pasteBack ? "dialog" : "sign-in";
 }
 
 function claudeTerminal(instance: InstanceInfo | undefined, way: ClaudeSignInWay): boolean {
@@ -103,6 +103,11 @@ export function useSignInPill(instance: InstanceInfo | undefined, place: Connect
         const link = claudeSignInLink(auth.authorizationUrl);
         if (link) await openExternalLink(link).catch(() => {});
         setSlot({ kind: "paste", flowId: auth.flowId });
+      } else if (method === "callback-url") {
+        // Antigravity: the page may finish by itself, or hand back a redirect to paste here.
+        const link = auth.authorizationUrl;
+        if (link) await openExternalLink(link).catch(() => {});
+        setSlot((auth as { kind?: string }).kind === "pasted-code" ? { kind: "paste", flowId: auth.flowId } : { kind: "waiting", flowId: auth.flowId, link: link ?? null });
       } else if (method === "browser-pkce") {
         const link = chatgptPlanLink(auth.authorizationUrl);
         if (link) await openExternalLink(link).catch(() => {});
@@ -129,6 +134,14 @@ export function useSignInPill(instance: InstanceInfo | undefined, place: Connect
     }
   };
 
+  /** Gives up the sign-in in progress: the provider's page is left open, nothing is signed in. */
+  const cancel = async () => {
+    const flowId = "flowId" in slot ? slot.flowId : "";
+    setSlot({ kind: "start" });
+    setError(null);
+    try { await api(`${base}/auth/cancel`, { method: "POST", body: JSON.stringify({ flowId }) }); } catch {}
+  };
+
   const inTerminal = slot.kind === "terminal";
   useEffect(() => {
     if (!inTerminal) return;
@@ -152,7 +165,7 @@ export function useSignInPill(instance: InstanceInfo | undefined, place: Connect
         .then(({ auth }: { auth: DeviceSignInStatus }) => {
           if (cancelled) return;
           if (auth.phase === "succeeded") return void done();
-          if (auth.phase !== "waiting") return fail(new Error(auth.message ?? t("engineSetup.device.failed")));
+          if (auth.phase !== "waiting" && (auth.phase as string) !== "verifying") return fail(new Error(auth.message ?? t("engineSetup.device.failed")));
           stalls = 0;
           if (isDeviceSignInCode(provider, auth.userCode)) {
             const code = auth.userCode;
@@ -179,7 +192,7 @@ export function useSignInPill(instance: InstanceInfo | undefined, place: Connect
     };
   }, [polling, base, done, provider]);
 
-  return { slot, error, install, start, submit, way };
+  return { slot, error, install, start, submit, cancel, way };
 }
 
 type PillState = ReturnType<typeof useSignInPill>;
