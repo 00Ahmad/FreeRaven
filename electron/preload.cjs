@@ -62,7 +62,18 @@ ipcRenderer.on("app:open-settings", (_event, section) => {
 });
 
 // The full bridge goes only to the local server's UI; a remote page gets the safe subset, and main enforces the same rule.
-const localOrigin = process.argv.find((arg) => arg.startsWith("--fr-local-origin="))?.slice("--fr-local-origin=".length) ?? null;
+// Each office runs on its own port and the window follows it, so the launch argument goes stale: main knows the origin the window
+// follows now (setLocalOrigin), and a page loaded after a switch asks for it. Without the answer the argument stands.
+function currentLocalOrigin() {
+  try {
+    const told = typeof ipcRenderer.sendSync === "function" ? ipcRenderer.sendSync("local-origin:get") : null;
+    if (typeof told === "string" && told) return told;
+  } catch {}
+  return null;
+}
+const localOrigin = process.argv.some((arg) => arg.startsWith("--fr-local-origin="))
+  ? currentLocalOrigin() ?? process.argv.find((arg) => arg.startsWith("--fr-local-origin="))?.slice("--fr-local-origin=".length) ?? null
+  : null;
 const isLocalPage = !localOrigin || location.origin === localOrigin;
 // The look of the page beside the window's rail, kept for the rail's page if it listens after main told it.
 const railLookOf = (look) => (look && typeof look === "object" && typeof look.skin === "string" ? look : null);
@@ -245,6 +256,7 @@ const bridge = {
         : Promise.reject(new Error("Choose a change.")),
       nameThis: (name, color) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-name-this", String(name), color === null || color === undefined ? null : String(color)) : Promise.reject(new Error("Choose a name.")),
+      thisOne: () => isLocalPage ? ipcRenderer.invoke("workspaces:local-this") : Promise.resolve({ name: null, color: null }),
       remove: (id) => isLocalPage || navigator.userActivation?.isActive === true
         ? ipcRenderer.invoke("workspaces:local-remove", String(id)) : Promise.reject(new Error("Choose Remove.")),
       stop: (id) => isLocalPage || navigator.userActivation?.isActive === true

@@ -457,3 +457,10 @@ test("the first-run wizard names the office that runs now, even This Mac's own w
   w.registry.create({ name: "Work" });
   assert.deepEqual(w.profiles.nameThis("work"), { outcome: "taken" }, "not another office's name");
 });
+
+test("the wizard's name step starts from the name the + asked for", (t) => {
+  const w = computer(t, { home: "local", frozen: false });
+  assert.deepEqual(w.profiles.thisOne(), { name: null, color: null }, "This Mac's own, not yet named");
+  w.profiles.nameThis("Studio", "violet");
+  assert.deepEqual(w.profiles.thisOne(), { name: "Studio", color: "violet" });
+});

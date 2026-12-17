@@ -4,3 +4,5 @@ export declare const WELCOME_VERSION: number;
 export declare const ONBOARDING_CLOUD_HINT: string;
 /** The hints a workspace's `onboarding` record in its config.json keeps, read by main too; anything malformed reads as none. */
 export declare function onboardingHints(config: unknown): string[];
+/** The hint a new office made from the rail keeps until its setup wizard has run (src/lib/onboarding.ts). */
+export declare const NEW_OFFICE_HINT: string;

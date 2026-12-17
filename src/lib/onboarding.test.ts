@@ -25,6 +25,7 @@ import {
   welcomeDue,
   welcomeViewer,
   WELCOME_VERSION,
+  NEW_OFFICE_HINT,
   markWelcomeFinished,
   welcomeFinishedThisLaunch,
 } from "./onboarding";
@@ -57,6 +58,12 @@ describe("welcomeDue", () => {
   it("honours the old localStorage gate for one release", () => {
     expect(welcomeDue({}, { remoteClient: false, legacyDone: true })).toBe(false);
     expect(welcomeDue({ onboarding: { ...done, version: 0 } }, { remoteClient: false, legacyDone: true })).toBe(true);
+  });
+
+  it("an office made from the + ignores the old gate, which every office on this address shares", () => {
+    const made = { onboarding: { ...EMPTY_ONBOARDING, hintsSeen: [NEW_OFFICE_HINT] } };
+    expect(welcomeDue(made, { remoteClient: false, legacyDone: true })).toBe(true);
+    expect(welcomeDue({ onboarding: { ...done, hintsSeen: [NEW_OFFICE_HINT] } }, { remoteClient: false, legacyDone: true })).toBe(false);
   });
 
   it("decides who gets the tour on a fresh workspace", () => {

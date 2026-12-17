@@ -6,6 +6,8 @@ export declare const DEFAULT_PROFILE: "default";
 export declare const PROFILE_ID: RegExp;
 export declare const HOLD_WAIT_MS: number;
 export declare const BUSY_WAITS_MS: readonly number[];
+/** A new office's first config: the setup wizard still to run. */
+export function newOfficeConfig(language?: string | null): { language?: string; onboarding: { hintsSeen: string[] } };
 export function cleanWorkspaceConfig(language?: string | null, now?: Date): { language?: string; onboarding: { completedAt: string; version: number; hintsSeen: string[] } };
 export interface CleanWorkspace {
   active(): boolean;

@@ -20,7 +20,7 @@
 import nodeFs from "node:fs";
 import path from "node:path";
 
-import { WELCOME_VERSION } from "./onboarding-record.mjs";
+import { NEW_OFFICE_HINT, WELCOME_VERSION } from "./onboarding-record.mjs";
 import nativeText from "./native-text.cjs";
 
 /** This first conversation stays quiet: no corner notices until a reply, no spotlights (src/lib/onboarding.ts MET_CHIEF_HINT). */
@@ -46,6 +46,11 @@ const pause = (ms) => new Promise((resolve) => { const timer = setTimeout(resolv
  * an AI isn't part of this: the page's line offers it while none works (HomeLine). */
 export function cleanWorkspaceConfig(language = null, now = new Date()) {
   return { ...(typeof language === "string" && language ? { language } : {}), onboarding: { completedAt: now.toISOString(), version: WELCOME_VERSION, hintsSeen: [QUIET_HINT, NO_MOVE_POPUP] } };
+}
+
+/** A new office's first config (made from the rail's "+"): no finished welcome, so its setup wizard runs (src/components/setup-wizard). */
+export function newOfficeConfig(language = null) {
+  return { ...(typeof language === "string" && language ? { language } : {}), onboarding: { hintsSeen: [NEW_OFFICE_HINT] } };
 }
 
 /**
@@ -91,11 +96,11 @@ export function createCleanWorkspace({ dataDir, running, swap, allowed = () => t
   };
   const readOwn = (name) => { try { return fs.readFileSync(path.join(dataDir(), name), "utf8"); } catch { return null; } };
 
-  function seed(dir) {
+  function seed(dir, config = cleanWorkspaceConfig) {
     fs.mkdirSync(dir, { recursive: true });
     let language = null;
     try { language = JSON.parse(readOwn("config.json") ?? "{}")?.language ?? null; } catch {}
-    try { fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify(cleanWorkspaceConfig(language)), { mode: 0o600, flag: "wx" }); }
+    try { fs.writeFileSync(path.join(dir, "config.json"), JSON.stringify(config(language)), { mode: 0o600, flag: "wx" }); }
     catch (error) { if (error?.code !== "EEXIST") throw error; }
   }
   async function swapTo(dir, how) {
@@ -155,7 +160,7 @@ export function createCleanWorkspace({ dataDir, running, swap, allowed = () => t
       if (held > 0) { log(`profile ${id}: not opened (this computer's own copy is held: its freeze is being lifted, or it is being forgotten)`); return false; }
       const dir = profileDir(dataDir(), id);
       if (background && !fs.existsSync(dir)) { log(`profile ${id}: not started in the background (it has no folder yet)`); return false; }
-      try { seed(dir); } catch (error) { log(`profile ${id}: could not set it up (${error?.message ?? error})`); return false; }
+      try { seed(dir, id === DEFAULT_PROFILE ? cleanWorkspaceConfig : newOfficeConfig); } catch (error) { log(`profile ${id}: could not set it up (${error?.message ?? error})`); return false; }
       return swapTo(dir, background ? { background: true } : undefined);
     }),
     leave,

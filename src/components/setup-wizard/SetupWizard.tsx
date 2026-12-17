@@ -72,6 +72,17 @@ export function SetupWizard({ usageData, onUsageData, onFinished }: {
     if (next.usageData !== undefined) onUsageData(next.usageData);
   }, [onUsageData]);
 
+  // An office made from the rail's "+" already has the name typed there: the name step starts from it, unless typing began first.
+  useEffect(() => {
+    let live = true;
+    void window.ogb?.workspaces?.local?.thisOne?.().then((one) => {
+      if (!live || !one) return;
+      const name = cleanOfficeName(one.name ?? "");
+      setChoices((now) => (now.name || now.color ? now : { ...now, ...(name ? { name } : {}), ...(one.color ? { color: one.color } : {}) }));
+    }, () => {});
+    return () => { live = false; };
+  }, []);
+
   const go = (to: WizardStepId, way: "forward" | "back") => { setDirection(way); setStep(to); };
   const finish = () => (prepPlan(choices).length === 0 ? onFinished() : setPreparing(true));
   const forward = nextStep(step);

@@ -462,7 +462,7 @@ import { CREDENTIAL_PATCH, credentialSaveError, serveCredentialSaves } from "./c
 
 /** Second wall after preload's reduced bridge: computer-controlling IPC answers only the local server's UI.
  * Declared before any handler registration (temporal dead zone). */
-const { isLocalSender: senderIsLocal, localOnly, localOnlySync, setLocalOrigin } = localOriginModule;
+const { isLocalSender: senderIsLocal, localOnly, localOnlySync, setLocalOrigin, getLocalOrigin } = localOriginModule;
 /** This computer's page, or My Cloud's own page once it is home (home-window.mjs). */
 const localOrHome = (channel, handler) => (event, ...args) => (homeWindow.homePage(event) ? handler : localOnly(channel, handler))(event, ...args);
 
@@ -1394,6 +1394,7 @@ function desktopWorkspaceForEvent(event, create = false) {
   return create ? ensureDesktopWorkspace(owner) : desktopWorkspaceManager;
 }
 
+ipcMain.on("local-origin:get", (event) => { event.returnValue = getLocalOrigin(); });
 ipcMain.on("screen:preview-intent", localOnlySync("screen:preview-intent", (event) => {
   event.returnValue = displayMediaGuard.begin(event.senderFrame);
 }));
@@ -1655,7 +1656,8 @@ async function switchLocalEnvironmentTo(targetDir, targetId, quiet = false, back
       return failedSwitch();
     }
     switchSucceeded = true;
-    if (windowFollows() && mainWindow && !mainWindow.isDestroyed()) navigateMainWindow(rendererOrigin());
+    // The office has its own port: the window's page is the local server's UI again only once main and its preload agree on that origin.
+    if (windowFollows() && mainWindow && !mainWindow.isDestroyed()) { setLocalOrigin(rendererOrigin()); navigateMainWindow(rendererOrigin()); }
     return { ok: true };
   } catch (error) {
     slog(`environment switch to ${targetDir} failed (${error?.message ?? error})`);
