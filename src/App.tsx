@@ -465,8 +465,11 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
 
   const framed = windowFramed(capabilities);
   // The sidebar is on screen, so its update button is too. In Simple that button is the one; the top bar leaves its own out.
-  const sidebarShown = !calendarFocus && (sidebarInline || drawerOpen);
-  const railInSidebar = sidebarShown && sidebarCorner({ framed, advanced, phone: phoneLayout, icons: collapseSidebar || toolView || sidebarDensity === "icons" });
+  const activityBarOn = activityBarShown({ welcome: welcomeFlowOpen || welcomeOnScreen, firstRun: firstRun !== null, calendarFocus, cloudAdd: Boolean(cloudAdd) });
+  // Inbox, search, new chat and the bot list belong to the Bullpen alone; every other place of the activity bar has the room to itself.
+  const sidebarGone = sidebarInline && activityBarOn && (toolView || pluginsOpen || activeView !== "chat");
+  const sidebarShown = !calendarFocus && !sidebarGone && (sidebarInline || drawerOpen);
+  const railInSidebar = sidebarShown && sidebarCorner({ framed, advanced, phone: phoneLayout, icons: collapseSidebar || sidebarDensity === "icons" });
   const strips = <>
     <UpdateBanner sidebarIndicator={framed || sidebarShown} />
     <CloudAsleepStrip />
@@ -504,15 +507,16 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
         />
       )}
       {!calendarFocus && <PlacesRail />}
-      {activityBarShown({ welcome: welcomeFlowOpen || welcomeOnScreen, firstRun: firstRun !== null, calendarFocus, cloudAdd: Boolean(cloudAdd) }) && <ActivityBar />}
+      {activityBarOn && <ActivityBar />}
       {calendarFocus && <NewBotSheetHost />}
       <RailFootRelay />
       <NewLocalFromMenu />
       {/* A framed window: the sidebar sits on the frame with the top bar and the rail, one field in one colour, and the
           chat or page sits in a rounded card beside it. The sidebar and the frame share a colour, so a card around the
           sidebar too would round corners nobody can see. The card runs to the window's right and bottom edges. */}
-      {!calendarFocus && <Sidebar
-        collapseToIcons={collapseSidebar || toolView}
+      {!calendarFocus && !sidebarGone && <Sidebar
+        collapseToIcons={collapseSidebar}
+        inboxInBar={activityBarOn && sidebarInline}
         besidePanel={sidebarBesidePanel}
         open={drawerOpen}
         onClose={closeDrawer}

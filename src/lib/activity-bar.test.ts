@@ -3,13 +3,15 @@ import { activityBarShown, activityIds, activityLayout, nextActivityIndex, type 
 
 const base: ActivityContext = { advanced: false, skillBurger: false, team: false, files: false, inbox: false, webPanels: [] };
 
-const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, ...bottom]); };
+const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, bottom]); };
 
 describe("activityLayout", () => {
-  it("puts five core places on the bar, with Inbox and Settings pinned at the bottom", () => {
+  it("groups the icons in runs, with Inbox, Settings, Extensions and the account at the foot", () => {
     const { top, bottom } = activityLayout({ ...base, inbox: true });
-    expect(top.map((each) => each.id)).toEqual(["bullpen", "team-map", "bots", "tools", "automations", "workspace"]);
-    expect(bottom.map((each) => each.id)).toEqual(["inbox", "settings"]);
+    expect(top[0]).toEqual(["bullpen", "team-map"]);
+    expect(top[1]).toEqual(["library", "cli", "ai"]);
+    expect(top).toHaveLength(4);
+    expect(bottom).toEqual(["inbox", "settings", "extensions", "account"]);
   });
 
   it("keeps every tool the sidebar lists reachable, adding the conditional ones only when they apply", () => {
@@ -26,9 +28,8 @@ describe("activityLayout", () => {
     expect(ids).not.toContain("web-panel:a");
   });
 
-  it("never offers an empty section", () => {
-    const { top } = activityLayout(base);
-    for (const entry of top) if (entry.kind === "group") for (const section of entry.sections) expect(section.ids.length).toBeGreaterThan(0);
+  it("never offers an empty run", () => {
+    for (const run of activityLayout(base).top) expect(run.length).toBeGreaterThan(0);
   });
 
   it("lists each place once", () => {

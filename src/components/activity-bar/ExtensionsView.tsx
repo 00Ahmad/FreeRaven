@@ -52,16 +52,16 @@ export function ExtensionsView({ title, subtitle, searchLabel, items, loading, e
   const row = (item: ExtensionItem) => {
     const current = item.id === pickedId;
     return (
-      <li key={item.id} className={cn("group/row relative flex items-center gap-1 rounded-xl transition-colors duration-150 motion-reduce:transition-none", current ? "bg-accent/[0.12]" : "hover:bg-ink/[0.05]")}>
+      <li key={item.id} className={cn("flex items-center gap-1 rounded-lg", current ? "bg-raised" : "hover:bg-ink/[0.05]")}>
         <button type="button" data-extension={item.id} aria-current={current ? "true" : undefined} onClick={() => setPickedId(item.id)}
-          className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-2 py-2 text-left outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-focus">
           <Monogram name={item.name} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[14px] font-medium leading-5 text-ink">{item.name}</span>
-            <span className="line-clamp-2 text-[12px] leading-4 text-ink-secondary">{item.installed && item.note ? item.note : item.description}</span>
+            <span className="block truncate text-[13px] font-medium leading-[18px] text-ink">{item.name}</span>
+            <span className="block truncate text-[12px] leading-4 text-ink-tertiary">{item.installed && item.note ? item.note : item.description}</span>
           </span>
         </button>
-        <span className="shrink-0 pe-2.5">
+        <span className="shrink-0 pe-2">
           {item.installed ? (
             <span className="inline-flex h-7 items-center gap-1 rounded-full bg-success/[0.14] px-2.5 text-[12px] font-medium text-success"><Check size={12} strokeWidth={2.25} aria-hidden="true" />{t("extensions.installed")}</span>
           ) : (
@@ -76,38 +76,38 @@ export function ExtensionsView({ title, subtitle, searchLabel, items, loading, e
   };
   const section = (label: string, list: ExtensionItem[], testId: string) => list.length > 0 && (
     <section aria-label={label} data-extensions-section={testId}>
-      <h3 className="sticky top-0 z-10 bg-app/90 px-3 pb-1 pt-4 text-[11px] font-semibold uppercase leading-4 tracking-[0.04em] text-ink-tertiary backdrop-blur">{label} <span className="tabular-nums">{list.length}</span></h3>
-      <ul className="flex flex-col gap-0.5">{list.map(row)}</ul>
+      <h3 className="px-2 pb-1 pt-3 text-[11px] font-medium uppercase leading-4 tracking-[0.04em] text-ink-tertiary">{label} <span className="tabular-nums">{list.length}</span></h3>
+      <ul>{list.map(row)}</ul>
     </section>
   );
   const Empty = EmptyIcon ?? Search;
 
   return (
     <div data-extensions-view className="flex h-full min-h-0 min-w-0 flex-1 bg-app">
-      <div className={cn("flex min-h-0 w-full flex-col border-r-[0.5px] border-edge md:w-[400px] md:shrink-0", picked && "max-md:hidden")}>
-        <div className="shrink-0 px-5 pb-3 pt-5">
+      <div className={cn("flex min-h-0 w-full flex-col border-r-[0.5px] border-edge md:w-[340px] md:shrink-0", picked && "max-md:hidden")}>
+        <div className="shrink-0 px-4 pb-2 pt-4">
           <div className="flex items-center gap-2">
-            <h1 className="min-w-0 flex-1 truncate text-[22px] font-semibold leading-7 tracking-[-0.02em] text-ink">{title}</h1>
+            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold leading-6 tracking-[-0.01em] text-ink">{title}</h1>
             {toolbar}
           </div>
-          {subtitle && <p className="mt-1 text-[13px] leading-[18px] text-ink-secondary">{subtitle}</p>}
-          <label className="relative mt-4 block">
-            <Search size={15} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" />
+          {subtitle && <p className="mt-0.5 text-[12px] leading-4 text-ink-tertiary">{subtitle}</p>}
+          <label className="relative mt-3 block">
+            <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-tertiary" />
             <input type="text" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel}
               onKeyDown={(event) => { if (event.key === "Escape" && query) { event.preventDefault(); event.stopPropagation(); setQuery(""); } }}
-              className="h-9 w-full rounded-xl bg-inset pl-9 pr-9 text-[14px] text-ink outline-none placeholder:text-ink-tertiary transition-shadow duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none" />
+              className="h-8 w-full rounded-full bg-inset pl-8 pr-8 text-[13px] text-ink outline-none placeholder:text-ink-tertiary transition-shadow duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus motion-reduce:transition-none" />
             {query && (
               <button type="button" data-search-clear="" aria-label={t("extensions.clearSearch")} onClick={() => setQuery("")}
                 className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full bg-ink/10 text-ink-secondary outline-none hover:bg-ink/20 hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-focus"><X size={12} strokeWidth={2.25} aria-hidden="true" /></button>
             )}
           </label>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 [scrollbar-width:thin]">
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-4 [scrollbar-width:thin]">
           {(error || rowError) && <p role="alert" className="mx-2 mt-1 rounded-xl bg-danger/10 px-3 py-2 text-[12px] text-danger">{error ?? rowError}</p>}
           {loading && items.length === 0 ? (
             <p className="flex items-center gap-2 px-3 py-6 text-[13px] text-ink-secondary" role="status"><Loader2 size={14} className="animate-spin" aria-hidden="true" />{t("extensions.loading")}</p>
           ) : shown.length === 0 ? (
-            <p className="px-3 py-8 text-center text-[13px] text-ink-secondary" role="status">{t("extensions.none")}</p>
+            <p className="px-2 py-6 text-[13px] text-ink-secondary" role="status">{t("extensions.none")}</p>
           ) : (
             <>
               {section(t("extensions.installed"), installed, "installed")}
@@ -127,7 +127,7 @@ export function ExtensionsView({ title, subtitle, searchLabel, items, loading, e
         ) : (
           <div data-extensions-empty="" className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
             <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-2xl bg-inset text-ink-tertiary"><Empty size={26} strokeWidth={1.5} /></span>
-            <p className="max-w-[260px] text-[14px] leading-5 text-ink-secondary">{t("extensions.pick")}</p>
+            <p className="max-w-[260px] text-[13px] leading-5 text-ink-tertiary">{t("extensions.pick")}</p>
           </div>
         )}
       </div>
