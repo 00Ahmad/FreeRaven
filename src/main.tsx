@@ -15,6 +15,7 @@ import { loadTheme, startTheme } from "./lib/theme/runtime";
 import { settleInterfaceMode } from "./lib/new-look";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage, TeamLeftPage } from "./pair/PairPage";
+import { PlaceChoice } from "./components/setup-wizard/PlaceChoice";
 import { TEAM_LEFT_REFUSAL } from "../shared/cloud-hints";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
 import { PageBoundary } from "./components/PageBoundary";
@@ -79,7 +80,11 @@ async function chooseRoot(): Promise<React.ReactNode> {
         reasonKey={ended ? undefined : session.errorKey}
       />
     );
-    return home ? <SignedOutAtHome bridge={home} fallback={pair} /> : pair;
+    // The desktop app's own page, never signed in before this run: ask where the office runs instead of the pairing code.
+    // A saved server's page, an ended session or a Cloud home keeps its sign-in.
+    const asksPlace = !ended && !home && window.ogb?.app?.ownPage === true && Boolean(window.ogb?.workspaces);
+    const first = asksPlace ? <PlaceChoice other={pair} /> : pair;
+    return home ? <SignedOutAtHome bridge={home} fallback={first} /> : first;
   }
   forgetEndedSession();
   if (session.kind === "session") rememberTeamSignIn(session.teamSignIn);

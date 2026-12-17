@@ -5,6 +5,8 @@ import { hostedMember, welcomeDue, type WelcomeViewer } from "@/lib/onboarding";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { SharedWorkspaceHint } from "./SharedWorkspaceHint";
 import { WelcomeFlow } from "./WelcomeFlow";
+import { localDesktopPage } from "./welcome-viewer";
+import { wizardDue } from "@/components/setup-wizard/wizard-logic";
 
 export { localDesktopPage, useWelcomeViewer } from "./welcome-viewer";
 
@@ -51,6 +53,7 @@ export function WelcomeGate({ viewer }: { viewer: WelcomeViewer | null }) {
   return (
     <WelcomeFlow
       hosted={viewer.hosted}
+      wizard={wizardDue({ onboardedAt: state.config?.onboarding?.completedAt, hosted: viewer.hosted, remoteClient, localPage: localDesktopPage() })}
       onDone={(botId) => {
         setDismissed(true);
         // A first run ends in the chat with its FreeRaven, else its Chief; the app tour starts only from Settings.
