@@ -15,6 +15,8 @@ import { loadTheme, startTheme } from "./lib/theme/runtime";
 import { settleInterfaceMode } from "./lib/new-look";
 import { BrowserSignInPage } from "./pair/BrowserSignInPage";
 import { PairPage, TeamLeftPage } from "./pair/PairPage";
+import { OwnOfficeOpening } from "./components/setup-wizard/OwnOfficeOpening";
+import { mountOpeningCover } from "./components/setup-wizard/opening-cover";
 import { TEAM_LEFT_REFUSAL } from "../shared/cloud-hints";
 import { HomeScreen, SignedOutAtHome } from "./components/HomeScreen";
 import { PageBoundary } from "./components/PageBoundary";
@@ -35,6 +37,8 @@ applyChatWidth(readChatWidth());
 applyChatTextSize(readChatTextSize());
 startTheme();
 const pageLanguage = loadPageLanguage();
+// A new office the "+" just made: covered from the first paint until its wizard shows.
+void mountOpeningCover();
 
 // The app is its own chunk, so these pages don't parse it. Everywhere else its fetch starts now, alongside the session
 // read, instead of after it. A failed fetch renders as a throw, so PageBoundary offers a reload.
@@ -71,7 +75,7 @@ async function chooseRoot(): Promise<React.ReactNode> {
       return <TeamLeftPage team={await teamName()} />;
     }
     const ended = endedBeforeReload();
-    signInGateShown(ended ? "session_ended" : "signed_out");
+    if (!(!home && window.ogb?.app?.ownPage === true && window.ogb?.workspaces)) signInGateShown(ended ? "session_ended" : "signed_out");
     const pair = (
       <PairPage
         initialCode={null}
@@ -79,7 +83,12 @@ async function chooseRoot(): Promise<React.ReactNode> {
         reasonKey={ended ? undefined : session.errorKey}
       />
     );
-    return home ? <SignedOutAtHome bridge={home} fallback={pair} /> : pair;
+    // The desktop app's own page (an office of this computer, its server still starting and signing in): never the pairing
+    // page, not even for an ended session, which is only the old page's requests refused while the office swapped.
+    // A saved server's page or a Cloud home keeps its sign-in.
+    const ownOffice = !home && window.ogb?.app?.ownPage === true && Boolean(window.ogb?.workspaces);
+    const first = ownOffice ? <OwnOfficeOpening other={pair} /> : pair;
+    return home ? <SignedOutAtHome bridge={home} fallback={first} /> : first;
   }
   forgetEndedSession();
   if (session.kind === "session") rememberTeamSignIn(session.teamSignIn);

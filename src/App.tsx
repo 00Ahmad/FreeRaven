@@ -104,6 +104,7 @@ import { SETUP_TITLE, SetupMark } from "@/components/onboarding/setup-look";
 import { useAiSwitchKeeper } from "@/lib/ai-switch";
 import { useSessionEnded } from "@/lib/session-ended";
 import { PairPage } from "./pair/PairPage";
+import { OwnOfficeOpening } from "./components/setup-wizard/OwnOfficeOpening";
 import { AppPreviewPanel } from "@/components/published-apps/AppPreviewPanel";
 import { FilePreviewPanel } from "@/components/FilePreviewPanel";
 import { refreshPublishedApps } from "@/lib/own-published-apps";
@@ -679,6 +680,10 @@ function Application() {
 
 export default function App() {
   const ended = useSessionEnded();
-  if (ended) return <PairPage initialCode={null} reason={t("pair.sessionEnded")} />;
+  if (ended) {
+    const pair = <PairPage initialCode={null} reason={t("pair.sessionEnded")} />;
+    // The desktop app's own office: its requests refused while the office swapped is not a session a person ended.
+    return window.ogb?.app?.ownPage === true && window.ogb?.workspaces ? <OwnOfficeOpening other={pair} /> : pair;
+  }
   return <WorkspaceBackupRecovery><Application /></WorkspaceBackupRecovery>;
 }

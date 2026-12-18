@@ -34,3 +34,7 @@ it("signs Claude in from the pill through Terminal at the computer itself, and t
   expect(pillWay(claude, "in-app")).toBe("dialog");
   expect(pillWay(claude)).toBe("dialog");
 });
+
+it("signs in from a tile that has a field for the pasted redirect", () => {
+  expect(pillWay(signedOut("callback-url"), "in-app", true)).toBe("sign-in");
+});

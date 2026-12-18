@@ -253,9 +253,17 @@ const __APP_VERSION__: string;
         local?: {
           create(name: string, color: import("../../electron/cloud-list.mjs").CloudSwatch | null): Promise<{ outcome: "made"; id: string } | { outcome: "name" | "taken" | "failed" }>;
           edit(id: string, changes: { name: string } | { color: import("../../electron/cloud-list.mjs").CloudSwatch | null } | { shareFrom: string | null }): Promise<{ outcome: "saved" | "name" | "taken" | "full" | "gone" | "self" | "chain" }>;
+          /** Names the office that runs now (the first-run wizard); works for This Mac's own default office too. */
+          nameThis(name: string, color: import("../../electron/cloud-list.mjs").CloudSwatch | null): Promise<{ outcome: "saved" | "name" | "taken" | "failed" }>;
+          /** The office that runs now as the desktop app names it (the wizard's name step starts from it). */
+          thisOne?(): Promise<{ name: string | null; color: import("../../electron/cloud-list.mjs").CloudSwatch | null; fresh?: boolean }>;
+          /** The wizard finished for the office that runs now: it is no longer a half-made office. */
+          finishSetup?(): Promise<{ outcome: string }>;
           remove(id: string): Promise<{ outcome: "removed" | "gone" | "failed" }>;
           stop(id: string): Promise<{ outcome: "stopped" | "gone" | "failed" }>;
         };
+        /** A new office is opening in this window (true), or did not after all (false). */
+        onOpening?: (callback: (on: boolean) => void) => () => void;
         /** The Server menu's New workspace on this computer: this computer's own page asks its name. */
         onNewLocal?: (callback: () => void) => () => void;
       };

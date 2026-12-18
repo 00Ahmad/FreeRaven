@@ -369,7 +369,7 @@ function preload(origin, { activation = false } = {}) {
 
 test("a Cloud's page gets the rail and the add sheet's narrow bridges; a circle, ＋ and checkout open only from the person's click", async () => {
   const page = preload(HOME);
-  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "probe", "tailscalePeers", "thisComputer", "look", "color", "recolor", "remove", "rename", "makeHome", "homeOffers", "settingsPlaces", "settingsMenu", "together", "onChanged", "local", "onNewLocal"]);
+  assert.deepEqual(Object.keys(page.bridge.workspaces), ["state", "menu", "line", "places", "open", "add", "probe", "tailscalePeers", "thisComputer", "look", "color", "recolor", "remove", "rename", "makeHome", "homeOffers", "settingsPlaces", "settingsMenu", "together", "onChanged", "local", "onOpening", "onNewLocal"]);
   assert.deepEqual(Object.keys(page.bridge.cloudAdd), ["state", "start", "reopen", "copyLink", "open", "interest", "sheet", "organization"]);
   await page.bridge.workspaces.places();
   await page.bridge.cloudAdd.state();
@@ -523,7 +523,8 @@ test("＋'s new workspace and a workspace's menu: only while main offers it, onl
   const made = [], opened = [], cancels = [], edits = [], removed = [];
   let creatable = true;
   const rows = () => [{ id: "default", name: null, color: null, swatch: null }, { id: "work", name: "Work", color: null, swatch: null }];
-  const local = { creatable: () => creatable, cancel: () => cancels.push(true),
+  const swept = [], finished = [];
+  const local = { creatable: () => creatable, cancel: () => cancels.push(true), sweep: async () => { swept.push(true); return []; }, finishSetup: () => { finished.push(true); return { outcome: "saved" }; },
     create: (input) => { made.push(input); return input.name === "Work" ? { outcome: "taken" } : { outcome: "made", id: "lab" }; },
     rename: (id, name) => { edits.push(["rename", id, name]); return { outcome: "saved" }; }, recolor: (id, color) => { edits.push(["recolor", id, color]); return { outcome: "saved" }; },
     remove: async (id) => { removed.push(id); return { outcome: "removed" }; } };
@@ -546,6 +547,9 @@ test("＋'s new workspace and a workspace's menu: only while main offers it, onl
   }
   await r.call("workspaces:open", "a");
   assert.equal(cancels.length, 1, "another place clicked: a switch still waiting ends");
+  assert.equal(swept.length, 1, "having gone to another place, an office a + made whose wizard never finished is swept");
+  assert.deepEqual(await r.call("workspaces:local-setup-done"), { outcome: "saved" });
+  assert.equal(finished.length, 1);
   r.w.lists = false;
   assert.throws(() => r.call("workspaces:local-edit", "profile:work", { name: "X" }), /only available/, "a place's page never renames one");
   assert.deepEqual(await r.call("workspaces:local-new", "Notes", null), { outcome: "made", id: "lab" }, "this computer's own page names one from the Server menu");

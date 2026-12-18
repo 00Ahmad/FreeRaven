@@ -214,16 +214,22 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, act
     if (arrived) await opening(arrived, stale);
     return { outcome: "switched" };
   };
+  // Once the person has gone to another place, an office a "+" made whose wizard never finished is removed (never one on screen).
+  const afterwards = async work => {
+    const result = await work;
+    try { await local?.sweep?.(); } catch {}
+    return result;
+  };
   listed("workspaces:open", (_event, id) => {
     const place = places().find(entry => entry.id === plain(id) && entry.opens);
     if (!place) throw new Error(t("native.places.noLongerHere"));
-    return ask(place.id, stale => (place.account ? switchingTo(place, stale) : opening(place, stale)));
+    return afterwards(ask(place.id, stale => (place.account ? switchingTo(place, stale) : opening(place, stale))));
   });
   // Back to this computer, from a saved server's sign-in page in this window (`guard`: the window's own page, whichever
   // place it shows): one fixed place the page can't name, This computer as the rail lists it, else the Server menu's.
   ipcMain.handle("workspaces:this-computer", guard(() => {
     const computer = places().find(entry => entry.kind === "computer" && entry.opens && !entry.account && !entry.named) ?? null;
-    return ask(computer?.id ?? environments.LOCAL_ID, stale => (computer ? opening(computer, stale) : open(environments.LOCAL_ID, stale)));
+    return afterwards(ask(computer?.id ?? environments.LOCAL_ID, stale => (computer ? opening(computer, stale) : open(environments.LOCAL_ID, stale))));
   }));
   // Remove from list, from a circle's menu (the page asked the person first): only a Cloud or a server saved by hand that
   // main listed as removable. A server is forgotten here; a Cloud is taken off the person's list at the Admin.
@@ -270,6 +276,14 @@ export function installCloudRail({ ipcMain, guard, trusted, lists = trusted, act
     if (changes && Object.hasOwn(changes, "color")) return local.recolor(profile, changes.color === null ? null : plain(changes.color));
     throw new Error(t("native.places.noLongerHere"));
   });
+  // The first-run wizard names the office that runs now (its default one included), which the rail may not list.
+  handle("workspaces:local-name-this", (_event, name, color) => {
+    if (!local) throw new Error(t("native.places.noLongerHere"));
+    return local.nameThis(plain(name), plain(color) || null);
+  });
+  handle("workspaces:local-this", () => (local?.thisOne ? local.thisOne() : { name: null, color: null, fresh: false }));
+  // The wizard finished: the office is no longer a half-made one that leaving it would sweep away.
+  handle("workspaces:local-setup-done", () => (local?.finishSetup ? local.finishSetup() : { outcome: "gone" }));
   acted("workspaces:local-stop", (_event, id) => local.stop(profileListed(id)));
   acted("workspaces:local-remove", (_event, id) => local.remove(profileListed(id)));
   // The Connect sheet's address (a link, or an address with the code typed apart): main finds the server there first,

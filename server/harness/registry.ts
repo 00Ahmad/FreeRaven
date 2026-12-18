@@ -1,5 +1,5 @@
 // Provider instance registry — port of upstream's ProviderInstanceRegistryLive behavior, minus Effect.
-import { findCliCandidates } from "../env-path.ts";
+import { findCliCandidates, resetPathCache } from "../env-path.ts";
 import { installNpmEngine, npmAvailable, serverInstallFor, standaloneLookupPath } from "../engine-install.ts";
 import { installStandaloneEngine, isAppStandaloneCopy, type StandaloneInstalled } from "../engine-standalone.ts";
 import { pinnedNpmVersion } from "../engine-versions.ts";
@@ -504,6 +504,8 @@ export class ProviderRegistry {
       await installNpmEngine(server.package, { baseDir: this.enginesBaseDir, cli: cliDefaultOf(driver), version: driver ? pinnedNpmVersion(driver.driverKind) : undefined });
       return true;
     } finally {
+      // Windows never pushes a PATH change into a live process: look for the new CLI again, not on the PATH read at start-up.
+      resetPathCache();
       this.forgetSnapshots();
     }
   }

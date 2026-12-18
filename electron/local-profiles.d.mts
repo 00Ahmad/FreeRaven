@@ -36,6 +36,12 @@ export interface LocalProfiles {
   create(input: { name: unknown; color?: unknown }): { outcome: "made"; id: string } | { outcome: "name" | "taken" | "failed" };
   rename(id: string, name: unknown): { outcome: "saved" | ProfileRefusal };
   recolor(id: string, color: unknown): { outcome: "saved" | ProfileRefusal };
+  /** The office that runs now as the registry names it: `name` null for This Mac's own, until it is named. */
+  thisOne(): { name: string | null; color: CloudSwatch | null };
+  /** The office that runs now as the registry names it: `name` null for This Mac's own, until it is named. */
+  thisOne(): { name: string | null; color: CloudSwatch | null };
+  /** Names (and colours) the office that runs now, This Mac's own default one included: the first-run wizard's step. */
+  nameThis(name: unknown, color?: unknown): { outcome: "saved" | ProfileRefusal | "failed" };
   remove(id: string): Promise<{ outcome: "removed" | "gone" | "failed" }>;
   stop(id: string): Promise<{ outcome: "stopped" | "gone" | "failed" }>;
   name(id: string): string | null;

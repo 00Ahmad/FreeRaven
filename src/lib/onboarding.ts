@@ -1,4 +1,4 @@
-import { ONBOARDING_CLOUD_HINT, WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
+import { NEW_OFFICE_HINT, ONBOARDING_CLOUD_HINT, WELCOME_VERSION } from "../../electron/onboarding-record.mjs";
 import { freeFallback, rankAis, type AiTestState, type RankableAi } from "../../shared/ai-ranking";
 
 export interface OnboardingStatus {
@@ -9,7 +9,7 @@ export interface OnboardingStatus {
   firstTurnAt?: string;
 }
 
-export { ONBOARDING_CLOUD_HINT, WELCOME_VERSION };
+export { NEW_OFFICE_HINT, ONBOARDING_CLOUD_HINT, WELCOME_VERSION };
 
 export const EMPTY_ONBOARDING: OnboardingStatus = {
   completedAt: "",
@@ -62,7 +62,8 @@ export function welcomeDue(
   if (!config) return false;
   const record = config.onboarding ?? EMPTY_ONBOARDING;
   if (record.completedAt && record.version >= WELCOME_VERSION) return false;
-  if (!record.completedAt && options.legacyDone) return false;
+  // The browser's "welcome done" mark is shared by every office on this address, so an office made from the rail's "+" ignores it.
+  if (!record.completedAt && options.legacyDone && !record.hintsSeen?.includes(NEW_OFFICE_HINT)) return false;
   return true;
 }
 

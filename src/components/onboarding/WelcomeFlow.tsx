@@ -11,6 +11,7 @@ import { api } from "@/state/store";
 import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { aiReadyForChat, FirstAiScreen } from "./FirstAiScreen";
 import { localDesktopPage } from "./welcome-viewer";
+import { SetupWizard } from "@/components/setup-wizard/SetupWizard";
 
 /** A genuine first run on this computer's own page names the person after its account, where their profile has none
  * (never on a Cloud, a Team Cloud or a remote page). The name stays theirs to change in Settings. */
@@ -47,10 +48,12 @@ function trapTab(event: ReactKeyboardEvent<HTMLElement>, root: HTMLElement | nul
 /** The first run lands in the chat with FreeRaven, the person's Chief of Staff, whose greeting arrives there. Only a
  * computer with no AI working yet first shows one screen to connect one (FirstAiScreen). A hosted place's admin goes
  * straight to the chat: their organization provides the AI. `onDone` gets the bot to open. */
-export function WelcomeFlow({ onDone, embedded = false, hosted = false }: {
+export function WelcomeFlow({ onDone, embedded = false, hosted = false, wizard = false }: {
   onDone: (botId: string | null) => void;
   embedded?: boolean;
   hosted?: boolean;
+  /** A never-set-up office on this computer: the setup wizard (AI, tools, connections, Preparing) comes before the chat. */
+  wizard?: boolean;
 }) {
   const state = useStoreSelector((s) => ({
     bots: s.bots, instances: s.instances, config: s.config, hydrated: s.hydrated === true, firstReply: firstReplyPending(s),
@@ -59,11 +62,12 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false }: {
   const viewer = useViewerEmail();
   const root = useRef<HTMLDivElement>(null);
   const finishing = useRef(false);
-  const [screen, setScreen] = useState<"chat" | "connect" | null>(null);
+  const [screen, setScreen] = useState<"chat" | "connect" | "wizard" | null>(null);
+  const ranWizard = useRef(false);
   // Ticked, unless this page or the server already turned it off: showing the welcome again never undoes an opt-out.
   const [usageData, setUsageData] = useState(() => usageDataOn());
-  const settled = state.hydrated && viewer !== undefined && (hosted || state.instances.length > 0);
-  if (settled && screen === null) setScreen(hosted || state.instances.some(aiReadyForChat) ? "chat" : "connect");
+  const settled = state.hydrated && viewer !== undefined && (hosted || wizard || state.instances.length > 0);
+  if (settled && screen === null) setScreen(hosted ? "chat" : wizard ? "wizard" : state.instances.some(aiReadyForChat) ? "chat" : "connect");
 
   // A Cloud sheet opened over the welcome never switches the window away from it (CloudAddDialog).
   useEffect(() => (embedded ? undefined : showWelcome()), [embedded]);
@@ -79,7 +83,7 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false }: {
     if (finishing.current || !settled) return;
     finishing.current = true;
     // Every way out keeps an answer: the box's where it was shown, else the choice so far.
-    if (screen === "connect" && !usageDataForcedBy() && !offTheGrid()) void saveUsageData(usageData, true).then((config) => { if (config) dispatch({ type: "configStatus", config }); }, () => {});
+    if ((screen === "connect" || ranWizard.current) && !usageDataForcedBy() && !offTheGrid()) void saveUsageData(usageData, true).then((config) => { if (config) dispatch({ type: "configStatus", config }); }, () => {});
     else settleAnalyticsChoice();
     track("onboarding_completed", { reason, at: screen === "connect" ? "meet" : "chat", replay: false });
     setEmailGateDone("submitted");
@@ -126,14 +130,17 @@ export function WelcomeFlow({ onDone, embedded = false, hosted = false }: {
   return (
     <div
       ref={root}
-      role={screen === "connect" ? "dialog" : undefined}
-      aria-modal={screen === "connect" ? true : undefined}
+      role={screen === "connect" || screen === "wizard" ? "dialog" : undefined}
+      aria-modal={screen === "connect" || screen === "wizard" ? true : undefined}
       aria-labelledby={screen === "connect" ? "welcome-title" : undefined}
+      aria-label={screen === "wizard" ? "FreeRaven setup" : undefined}
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-welcome={screen ?? "waiting"}
       className={embedded ? "relative h-full w-full overflow-y-auto bg-app outline-none" : "welcome-screen fixed inset-0 z-50 overflow-y-auto bg-app outline-none"}
     >
+      {screen === "wizard" && <SetupWizard usageData={usageDataForcedBy() || offTheGrid() ? null : usageData} onUsageData={setUsageData}
+        onFinished={() => { ranWizard.current = true; setScreen("chat"); }} />}
       {screen === "connect" && <FirstAiScreen onConnected={connected} onLater={later} usageData={usageDataForcedBy() || offTheGrid() ? null : usageData} onUsageData={setUsageData} />}
     </div>
   );

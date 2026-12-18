@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import test from "node:test";
 
-import { cleanWorkspaceConfig, cleanWorkspaceDir, createCleanWorkspace, DEFAULT_PROFILE, profileDir, profilesDir } from "./clean-workspace.mjs";
+import { cleanWorkspaceConfig, cleanWorkspaceDir, createCleanWorkspace, DEFAULT_PROFILE, newOfficeConfig, profileDir, profilesDir } from "./clean-workspace.mjs";
 import { cloudLendingVerdict } from "./computer-sharing.mjs";
 import { createLendingTarget } from "./lending-target.mjs";
 import { installOneHome } from "./one-home-main.mjs";
-import { WELCOME_VERSION } from "./onboarding-record.mjs";
+import { NEW_OFFICE_HINT, WELCOME_VERSION } from "./onboarding-record.mjs";
 
 const CLOUD = "https://fr-t-1.fly.dev";
 const json = (value, status = 200) => new Response(JSON.stringify(value), { status });
@@ -422,4 +422,16 @@ test("a workspace opened in the background (together with My Cloud) starts only 
   assert.equal(w.clean.profile(), "default");
   assert.equal(await w.clean.open("default"), true, "a click on This Mac afterwards finds it running");
   assert.equal(w.swaps.length, 1);
+});
+
+test("an office made from the rail's + opens with no finished welcome, so its setup wizard runs; This Mac's own profile keeps the quiet seed", async (t) => {
+  const w = computer(t);
+  w.write("config.json", JSON.stringify({ language: "de" }));
+  assert.equal(await w.clean.open("studio-1"), true);
+  const made = JSON.parse(readFileSync(join(profileDir(w.dataDir, "studio-1"), "config.json"), "utf8"));
+  assert.deepEqual(made, newOfficeConfig("de"));
+  assert.equal(made.onboarding.completedAt, undefined, "never onboarded");
+  assert.deepEqual(made.onboarding.hintsSeen, [NEW_OFFICE_HINT]);
+  assert.equal(await w.clean.open(DEFAULT_PROFILE), true);
+  assert.ok(JSON.parse(readFileSync(join(profileDir(w.dataDir, DEFAULT_PROFILE), "config.json"), "utf8")).onboarding.completedAt);
 });
