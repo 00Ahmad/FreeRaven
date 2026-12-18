@@ -16,3 +16,11 @@ export async function installCliTool(id: string, manager?: CliManager): Promise<
     return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
   }
 }
+
+export async function uninstallCliTool(id: string, manager?: CliManager): Promise<CliInstallAnswer> {
+  try {
+    return await api<CliInstallAnswer>("/api/cli-library/uninstall", { method: "POST", body: JSON.stringify({ id, manager }) });
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) };
+  }
+}

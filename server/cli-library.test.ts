@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { availableManagers, detectClis, installCli } from "./cli-library.ts";
+import { findCli, uninstallCommand } from "../shared/cli-library.ts";
+import { availableManagers, detectClis, installCli, uninstallCli } from "./cli-library.ts";
 
 describe("CLI detection", () => {
   it("finds node on the machine running the tests and reports a version", async () => {
@@ -16,5 +17,17 @@ describe("CLI detection", () => {
 
   it("refuses a tool that is not in the library", async () => {
     expect(await installCli("rm -rf /")).toMatchObject({ ok: false });
+  });
+});
+
+describe("CLI removal", () => {
+  it("refuses a tool that is not in the library", async () => {
+    expect(await uninstallCli("rm -rf /")).toMatchObject({ ok: false });
+  });
+
+  it("builds the removal from the same catalog package, never from request text", () => {
+    const git = findCli("git")!;
+    expect(uninstallCommand(git, "winget")).toEqual({ command: "winget", args: ["uninstall", "-e", "--id", "Git.Git", "--accept-source-agreements"] });
+    expect(uninstallCommand(git, "npm")).toBeNull();
   });
 });

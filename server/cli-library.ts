@@ -1,7 +1,7 @@
 // Detects which catalog CLIs are on this computer and installs one the person picked. Only tools in the shared catalog
 // can be installed, and the command is built from an argument list (shared/cli-library.ts), never from request text.
 import { execFile } from "node:child_process";
-import { CLI_LIBRARY, findCli, installCommand, type CliLibraryEntry, type CliManager } from "../shared/cli-library.ts";
+import { CLI_LIBRARY, findCli, installCommand, uninstallCommand, type CliLibraryEntry, type CliManager } from "../shared/cli-library.ts";
 
 export interface CliStatus {
   id: string;
@@ -67,4 +67,26 @@ export async function installCli(id: string, wanted?: string): Promise<InstallRe
   if (!done.ok) return { ok: false, error: `The install with ${manager} did not finish.`, output: done.out.slice(-2000) };
   const status = await detectOne(entry);
   return { ok: true, manager, output: done.out.slice(-2000), status };
+}
+
+export type UninstallResult = { ok: true; manager: CliManager; output: string; status: CliStatus } | { ok: false; error: string; output?: string };
+
+/** Removes a catalog tool with a package manager that has a package for it; the first that succeeds wins. */
+export async function uninstallCli(id: string, wanted?: string): Promise<UninstallResult> {
+  const entry = findCli(id);
+  if (!entry) return { ok: false, error: "That tool is not in the library." };
+  const managers = await availableManagers();
+  const candidates = (wanted ? managers.filter((manager) => manager === wanted) : managers).filter((manager) => entry.install[manager]);
+  if (!candidates.length) return { ok: false, error: `No package manager on this computer can remove ${entry.name}. See ${entry.homepage}.` };
+  let last = "";
+  for (const manager of candidates) {
+    const plan = uninstallCommand(entry, manager);
+    if (!plan) continue;
+    const done = await run(plan.command, plan.args, INSTALL_TIMEOUT_MS);
+    cache = null;
+    const status = await detectOne(entry);
+    if (done.ok || !status.installed) return { ok: true, manager, output: done.out.slice(-2000), status };
+    last = done.out.slice(-2000);
+  }
+  return { ok: false, error: `${entry.name} was not removed. It may have been installed some other way.`, output: last };
 }

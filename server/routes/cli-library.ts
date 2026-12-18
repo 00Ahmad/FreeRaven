@@ -1,11 +1,12 @@
-// GET /api/cli-library: the catalog with what is installed here. POST /api/cli-library/install {id, manager?}: installs one
+// GET /api/cli-library: the catalog with what is installed here. POST /api/cli-library/install and /api/cli-library/uninstall {id, manager?}: installs or removes one
 // catalog tool. Admin scope (request-auth's default), so a bot's shell never reaches either.
 import { CLI_LIBRARY } from "../../shared/cli-library.ts";
-import { availableManagers, detectClis, installCli } from "../cli-library.ts";
+import { availableManagers, detectClis, installCli, uninstallCli } from "../cli-library.ts";
 import { PASS, type RouteHandler } from "./pass.ts";
 
 export const CLI_LIBRARY_PATH = "/api/cli-library";
 export const CLI_LIBRARY_INSTALL_PATH = "/api/cli-library/install";
+export const CLI_LIBRARY_UNINSTALL_PATH = "/api/cli-library/uninstall";
 
 export const cliLibraryRoutes: RouteHandler = async ({ req, res, path, method, url, json, readBody }) => {
   if (path === CLI_LIBRARY_PATH && method === "GET") {
@@ -17,6 +18,12 @@ export const cliLibraryRoutes: RouteHandler = async ({ req, res, path, method, u
     const body = await readBody(req, 4096).catch(() => null) as { id?: unknown; manager?: unknown } | null;
     if (!body || typeof body.id !== "string") return json(res, 400, { error: "Say which tool to install." });
     const result = await installCli(body.id, typeof body.manager === "string" ? body.manager : undefined);
+    return json(res, result.ok ? 200 : 422, result);
+  }
+  if (path === CLI_LIBRARY_UNINSTALL_PATH && method === "POST") {
+    const body = await readBody(req, 4096).catch(() => null) as { id?: unknown; manager?: unknown } | null;
+    if (!body || typeof body.id !== "string") return json(res, 400, { error: "Say which tool to remove." });
+    const result = await uninstallCli(body.id, typeof body.manager === "string" ? body.manager : undefined);
     return json(res, result.ok ? 200 : 422, result);
   }
   return PASS;

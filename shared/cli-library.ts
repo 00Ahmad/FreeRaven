@@ -138,3 +138,17 @@ export function installCommand(entry: CliLibraryEntry, manager: CliManager): { c
     case "cargo": return { command: "cargo", args: ["install", pkg] };
   }
 }
+
+/** The argument list that removes what `installCommand` installs with `manager`, or null when that manager has no package for it. */
+export function uninstallCommand(entry: CliLibraryEntry, manager: CliManager): { command: string; args: string[] } | null {
+  const pkg = entry.install[manager];
+  if (!pkg || !SAFE_PACKAGE_ID.test(pkg)) return null;
+  switch (manager) {
+    case "winget": return { command: "winget", args: ["uninstall", "-e", "--id", pkg, "--accept-source-agreements"] };
+    case "brew": return { command: "brew", args: ["uninstall", pkg] };
+    case "apt": return { command: "sudo", args: ["-n", "apt-get", "remove", "-y", pkg] };
+    case "npm": return { command: "npm", args: ["uninstall", "-g", pkg] };
+    case "pip": return { command: "pip", args: ["uninstall", "-y", pkg] };
+    case "cargo": return { command: "cargo", args: ["uninstall", pkg] };
+  }
+}
