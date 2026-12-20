@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CreditCard, LifeBuoy, Megaphone, UsersRound } from "lucide-react";
+import { CreditCard, LifeBuoy } from "lucide-react";
 
 import { FEEDBACK_URL, HELP_CENTER_URL, RELEASES_URL, openExternalLink } from "@/lib/app-links";
 import { cn } from "@/lib/cn";
@@ -43,24 +43,15 @@ interface FootView {
 }
 
 function FootButtons({ view }: { view: FootView }) {
-  const { plan, unread, help } = view;
+  const { plan, help } = view;
   const planLabel = plan?.line ? `${t("settings.page.plan")} · ${plan.line}` : t("settings.page.plan");
-  const newsLabel = unread ? `${t("announcements.title")} · ${t("announcements.new")}` : t("announcements.title");
   const helpLabel = t("sidebar.menu.helpShort");
-  const mapLabel = t("sidebar.nav.teamMap");
   return (
     <div data-rail-shortcuts="" className="flex shrink-0 flex-col items-center gap-2">
-      <button type="button" data-sidebar-shortcut="team-map" aria-label={mapLabel} title={mapLabel} onClick={() => railAct("team-map")} className={buttonClass()}>
-        <UsersRound size={16} aria-hidden="true" />
-      </button>
       {plan && <button type="button" data-sidebar-shortcut="plan" aria-label={planLabel} title={planLabel} onClick={() => railAct("plan")} className={buttonClass()}>
         <CreditCard size={16} aria-hidden="true" />
         {plan.percent !== null && <UsageDial percent={plan.percent} size={28} />}
       </button>}
-      <button type="button" data-sidebar-shortcut="announcements" aria-label={newsLabel} title={newsLabel} onClick={() => railAct("announcements")} className={buttonClass()}>
-        <Megaphone size={16} aria-hidden="true" />
-        {unread && <span aria-hidden="true" data-shortcut-dot="" className="absolute end-0.5 top-0.5 size-2 rounded-full bg-danger ring-2 ring-(--rail-surface)" />}
-      </button>
       <SidebarPopoverMenu
         items={help}
         ariaLabel={helpLabel}

@@ -1,6 +1,6 @@
 import { groupDisplayName } from "@/lib/group-name";
 import type { ReactNode, RefObject } from "react";
-import { ChevronRight, Info, Pause, Plus, Search } from "lucide-react";
+import { ChevronRight, Info, Pause, Plus, Search, UsersRound } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { roomContextWarnings } from "@/lib/context-warning";
@@ -217,6 +217,17 @@ export function RoomHeader({
             {!feed && <ThreadPresenceFaces threadId={group.threadId} />}
             {!feed && pinned}
             <button
+            type="button"
+            data-room-team-map
+            onClick={() => dispatch({ type: "showTeamMap" })}
+            style={headerNoDragStyle}
+            title={t("sidebar.nav.teamMap")}
+            aria-label={t("sidebar.nav.teamMap")}
+            className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+          >
+            <UsersRound size={16} aria-hidden="true" />
+          </button>
+            <button
               ref={membersTriggerRef}
               type="button"
               data-room-faces
@@ -277,6 +288,16 @@ export function RoomHeader({
         >
           {!feed && <ThreadPresenceFaces threadId={group.threadId} />}
           {!feed && pinned}
+          <button
+            type="button"
+            data-room-team-map
+            onClick={() => dispatch({ type: "showTeamMap" })}
+            title={t("sidebar.nav.teamMap")}
+            aria-label={t("sidebar.nav.teamMap")}
+            className="flex size-9 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"
+          >
+            <UsersRound size={16} aria-hidden="true" />
+          </button>
           {!feed && <button
             type="button"
             onClick={onToggleFind}
