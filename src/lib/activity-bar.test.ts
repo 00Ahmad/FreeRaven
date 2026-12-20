@@ -22,9 +22,9 @@ describe("activityLayout", () => {
     for (const id of ["skill-burgers", "files", "team-files", "inbox", "web-panel:a"] as const) expect(full).toContain(id);
   });
 
-  it("shows web panels and skill burgers in Advanced only", () => {
+  it("shows web panels in Advanced only, and skill burgers whenever the feature is on", () => {
     const ids = reach({ ...base, skillBurger: true, webPanels: [{ id: "a" }] });
-    expect(ids).not.toContain("skill-burgers");
+    expect(ids).toContain("skill-burgers");
     expect(ids).not.toContain("web-panel:a");
   });
 
