@@ -75,7 +75,7 @@ function readViewPref(): FinderViewMode {
 }
 
 export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | null }) {
-  const { bots, sections } = useStoreSelector((s) => ({ bots: s.bots, sections: s.sections }), sameFields);
+  const { bots, sections, selectedId } = useStoreSelector((s) => ({ bots: s.bots, sections: s.sections, selectedId: s.selectedId }), sameFields);
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
   const visibleBots = useMemo(() => bots.filter((b) => !b.hidden), [bots]);
@@ -84,7 +84,9 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     [bots, sections],
   );
 
-  const initialLoc: FinderLocation = initialBotId ? { kind: "bot", botId: initialBotId } : { kind: "all-bots" };
+  // "All bots" only holds skills shared with every bot, so it is empty at first. Open on the chosen bot's own skills instead.
+  const startBotId = initialBotId ?? (visibleBots.some((b) => b.id === selectedId) ? selectedId : (visibleBots[0]?.id ?? null));
+  const initialLoc: FinderLocation = startBotId ? { kind: "bot", botId: startBotId } : { kind: "all-bots" };
   const [history, setHistory] = useState<FinderLocation[]>([initialLoc]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const location = history[historyIndex] ?? { kind: "all-bots" };
