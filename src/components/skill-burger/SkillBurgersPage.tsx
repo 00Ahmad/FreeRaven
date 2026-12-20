@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 
 import { t } from "@/lib/i18n";
 import { useAdvancedMode } from "@/lib/interface-mode";
 import { renameBurger, runBurgerIn, useSavedBurgers, type SavedWorkflow } from "@/lib/skill-burger";
 import { useStoreDispatch, useStoreSelector } from "@/state/store-select";
 import { SidebarPopoverMenu } from "../SidebarPopoverMenu";
-import { TOOL_PAGE_TITLE, ToolPage, ToolPageHeader } from "../ToolPageShell";
+import { TOOL_PAGE_TITLE, ToolPage, ToolPageActions, ToolPageHeader } from "../ToolPageShell";
 import { MiniBurger } from "./MiniBurger";
 import { RunWithInputs } from "./RunInputs";
 import { useBurgerRemoval } from "./SavedWorkflowsCard";
@@ -96,11 +96,22 @@ export function SkillBurgersPage() {
   const { removed, problem, remove, undo } = useBurgerRemoval();
   const back = useRef<HTMLButtonElement>(null);
   useEffect(() => { back.current?.focus({ preventScroll: true }); }, []);
+  /** Where "Make a new skill" starts: the first bot's chat, asking what the skill should do. */
+  const maker = useStoreSelector((state) => state.bots.find((candidate) => !candidate.hidden));
+  const make = () => {
+    if (!maker) return;
+    dispatch({ type: "select", id: maker.id });
+    dispatch({ type: "send", botId: maker.id, text: t("skillBurger.make.prompt"), threadId: maker.threadId });
+  };
+  const makeButton = maker ? (
+    <button type="button" onClick={make} data-skill-burger-make className="ui-button ui-button-md inline-flex items-center gap-1.5"><Plus size={16} aria-hidden="true" />{t("skillBurger.make.button")}</button>
+  ) : null;
 
   return (
     <ToolPage label={t("skillBurger.list.title")}>
       <ToolPageHeader backLabel={t("automations.back")} onBack={() => dispatch({ type: "showChat" })} backRef={back}>
         <h1 className={TOOL_PAGE_TITLE}>{t("skillBurger.list.title")}</h1>
+        {makeButton && <ToolPageActions>{makeButton}</ToolPageActions>}
       </ToolPageHeader>
       <div className="min-h-0 flex-1 overflow-y-auto" data-skill-burgers={skills ? skills.length : "loading"}>
         <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
@@ -121,6 +132,7 @@ export function SkillBurgersPage() {
               <MiniBurger skill={{ layers: [{ kind: "app", app: "googlesheets", label: "" }, { kind: "ai", label: "" }, { kind: "app", app: "gmail", label: "" }] }} />
               <h2 className="mt-4 text-[17px] font-semibold text-ink">{t("skillBurger.page.empty")}</h2>
               <p className="mx-auto mt-2 max-w-sm text-[14px] leading-relaxed text-ink-secondary">{t("skillBurger.list.empty")}</p>
+              {makeButton && <div className="mt-5">{makeButton}</div>}
             </section>
           ) : skills ? (
             <ul aria-label={t("skillBurger.list.title")} className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
