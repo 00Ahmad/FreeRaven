@@ -6,20 +6,25 @@ const base: ActivityContext = { advanced: false, skillBurger: false, team: false
 const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, bottom]); };
 
 describe("activityLayout", () => {
-  it("groups the icons in runs, with Inbox, Settings, Extensions and the account at the foot", () => {
+  it("puts Work under the Bullpen and Apps beside MCP and CLI, with nothing at the foot", () => {
     const { top, bottom } = activityLayout({ ...base, inbox: true });
-    expect(top[0]).toEqual(["bullpen", "team-map"]);
-    expect(top[1]).toEqual(["library", "cli", "ai"]);
+    expect(top[0]).toEqual(["bullpen", "work"]);
+    expect(top[1]).toEqual(["library", "cli", "apps", "ai"]);
     expect(top).toHaveLength(4);
-    expect(bottom).toEqual(["inbox", "settings", "extensions", "account"]);
+    expect(bottom).toEqual([]);
+  });
+
+  it("leaves out Team map, Announcements, Inbox, Settings, Extensions and the account", () => {
+    const ids = reach({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [] });
+    for (const id of ["team-map", "announcements", "inbox", "settings", "extensions", "account"] as const) expect(ids).not.toContain(id);
   });
 
   it("keeps every tool the sidebar lists reachable, adding the conditional ones only when they apply", () => {
     const plain = reach(base);
-    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "published-apps", "announcements", "library", "cli", "ai", "botLibrary", "builder"] as const) expect(plain).toContain(id);
-    for (const id of ["skill-burgers", "files", "team-files", "inbox"] as const) expect(plain).not.toContain(id);
+    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "published-apps", "library", "cli", "ai", "botLibrary", "builder"] as const) expect(plain).toContain(id);
+    for (const id of ["skill-burgers", "files", "team-files"] as const) expect(plain).not.toContain(id);
     const full = reach({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }] });
-    for (const id of ["skill-burgers", "files", "team-files", "inbox", "web-panel:a"] as const) expect(full).toContain(id);
+    for (const id of ["skill-burgers", "files", "team-files", "web-panel:a"] as const) expect(full).toContain(id);
   });
 
   it("shows web panels in Advanced only, and skill burgers whenever the feature is on", () => {

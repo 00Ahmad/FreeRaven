@@ -16,20 +16,17 @@ export interface ActivityContext {
 /** The bar, as runs of icons: a thin divider sits between runs. */
 export type ActivityRun = ActivityId[];
 
-/** The bar's icons in runs (chat and map, libraries, bot tools, office tools), with Inbox, Settings, Extensions and the account
- * in a run of their own at the foot. Every place the sidebar's tools list opens is one icon; nothing hides in a flyout. */
+/** The bar's icons in runs (chat and work, libraries and apps, bot tools, office tools). Team map is a button inside the Bullpen;
+ * Announcements, Inbox, Settings, Extensions and the account are reached from the account menu, not from the bar. */
 export function activityLayout(context: ActivityContext): { top: ActivityRun[]; bottom: ActivityRun } {
   const web: ActivityId[] = context.advanced ? context.webPanels.map((panel) => `web-panel:${panel.id}` as const) : [];
   const runs: ActivityRun[] = [
-    ["bullpen", "team-map"],
-    ["library", "cli", "ai"],
-    ["botLibrary", "builder", "automations", "skills", ...(context.skillBurger ? ["skill-burgers" as const] : []), "apps", "vscode", "keychain"],
-    ["work", ...(context.files ? ["files" as const] : []), "published-apps", ...(context.team ? ["team-files" as const] : []), "announcements", ...web],
+    ["bullpen", "work"],
+    ["library", "cli", "apps", "ai"],
+    ["botLibrary", "builder", "automations", "skills", ...(context.skillBurger ? ["skill-burgers" as const] : []), "vscode", "keychain"],
+    [...(context.files ? ["files" as const] : []), "published-apps", ...(context.team ? ["team-files" as const] : []), ...web],
   ];
-  return {
-    top: runs.filter((run) => run.length > 0),
-    bottom: [...(context.inbox ? ["inbox" as const] : []), "settings", "extensions", "account"],
-  };
+  return { top: runs.filter((run) => run.length > 0), bottom: [] };
 }
 
 /** Every place the bar reaches, in order. */

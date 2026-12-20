@@ -199,10 +199,10 @@ export function ActivityBar() {
           </Fragment>
         ))}
       </div>
-      <div className="flex w-full shrink-0 flex-col items-center gap-1 px-2 pt-1">
+      {bottom.length > 0 && <div className="flex w-full shrink-0 flex-col items-center gap-1 px-2 pt-1">
         {divider}
         {bottom.map((id) => entryButton(id, at++))}
-      </div>
+      </div>}
       {tip && <span role="tooltip" data-activity-tip="" style={{ top: tip.y, left: tip.x }}
         className="pointer-events-none fixed z-[70] flex -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-lg bg-ink px-2.5 py-1.5 text-[12px] font-medium leading-4 text-app shadow-lg">
         {tip.label}{tip.shortcut && <kbd className="rounded bg-app/20 px-1 font-sans text-[11px] opacity-80">{tip.shortcut}</kbd>}
