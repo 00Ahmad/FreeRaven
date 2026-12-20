@@ -1,26 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, CircleDashed, LoaderCircle, TriangleAlert } from "lucide-react";
-import { draftBody, draftFromPaste } from "@/components/mcp-draft";
 import { t } from "@/lib/i18n";
 import { installCliTool, loadCliLibrary } from "@/lib/cli-library";
-import { readMcpPaste } from "@/lib/mcp-paste";
-import { api } from "@/state/store";
+import { addMcpFromLibrary } from "@/lib/mcp-library-install";
 import { useStoreActions } from "@/state/store-select";
-import { MCP_LIBRARY } from "../../../shared/mcp-library";
 import { forgetDownload, startDownload, useDownloads, downloadsNow } from "./model-downloads";
 import { pickManager, prepFinished, prepPercent, prepPlan, prepProblems, setItem, type PrepItem, type WizardChoices } from "./wizard-logic";
 import { PillButton, ProgressRing, QuietButton, WIZ_SUB, WIZ_TITLE } from "./wizard-ui";
 
-async function addMcp(id: string): Promise<void> {
-  const entry = MCP_LIBRARY.find((each) => each.id === id);
-  const paste = entry ? readMcpPaste(entry.paste) : null;
-  if (!entry || !paste?.ok || !paste.servers[0]) throw new Error(entry?.name ?? id);
-  const draft = draftFromPaste(paste.servers[0]);
-  const body = draftBody({ ...draft, name: entry.id }, undefined);
-  if (!body.ok) throw new Error(entry.name);
-  await api("/api/mcp/servers", { method: "POST", body: JSON.stringify({ name: entry.id, ...body.body }) });
-  await api(`/api/mcp/servers/${encodeURIComponent(entry.id)}`, { method: "PATCH", body: JSON.stringify({ enabled: true }) }).catch(() => {});
-}
+const addMcp = (id: string): Promise<void> => addMcpFromLibrary(id);
 
 const message = (cause: unknown): string => (cause instanceof Error ? cause.message : String(cause));
 

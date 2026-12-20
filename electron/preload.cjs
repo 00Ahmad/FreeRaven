@@ -115,6 +115,13 @@ ipcRenderer.on("rail:beside", (_event, width, framed) => {
   railFramed = framed !== false;
   leaveRailRoom();
 });
+// A sheet of the rail's covers the window: the page beside it is told through an attribute on its root, which the page's
+// own chrome watches, so no new method joins the bridge.
+ipcRenderer.on("rail:covered", (_event, covered) => {
+  if (typeof document === "undefined" || !document.documentElement) return;
+  if (covered === true) document.documentElement.dataset.railCovered = "true";
+  else delete document.documentElement.dataset.railCovered;
+});
 // The rail's own page keeps its size whatever the zoom of this app's page: Chromium gives every page of a host the same
 // zoom, the rail's included, so the rail takes it back out and stays as wide as its strip.
 function railKeepsItsSize() {

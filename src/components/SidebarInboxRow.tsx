@@ -8,9 +8,9 @@ import { useNoticeWaiting } from "@/state/inbox-notices";
 import { activityUnread, forYouCount, inboxFixes } from "./inbox/inbox-view";
 import { inboxAttentionEntries, unreadConversations } from "./inbox/InboxActive";
 
-type InboxEntry = { count: number; activity: boolean; shown: string; label: string; open: boolean; toggle: () => void };
+export type InboxEntry = { count: number; activity: boolean; shown: string; label: string; open: boolean; toggle: () => void };
 
-function useInboxEntry(onOpened?: () => void): InboxEntry | null {
+export function useInboxEntry(onOpened?: () => void): InboxEntry | null {
   const support = useInboxSupport();
   const view = useInboxView();
   const team = useTeamPeople();

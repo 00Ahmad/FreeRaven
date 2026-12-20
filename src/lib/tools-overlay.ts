@@ -1,11 +1,11 @@
 import { useSyncExternalStore } from "react";
 
-export type ToolsOverlay = "library" | "vscode" | "keychain" | "builder" | "botLibrary";
+export type ToolsOverlay = "library" | "cli" | "ai" | "vscode" | "keychain" | "builder" | "botLibrary";
 
 let current: ToolsOverlay | null = null;
 const listeners = new Set<() => void>();
 
-/** Which full-size tools panel (Library, VS Code, Keychain) is open from the left rail, if any. */
+/** Which tool fills the main view in place of the chat (the libraries, AI subscriptions, builder, VS Code, Keychain), if any. */
 export function showToolsOverlay(next: ToolsOverlay | null): void {
   if (current === next) return;
   current = next;
