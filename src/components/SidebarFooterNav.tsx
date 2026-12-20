@@ -97,7 +97,7 @@ export function SidebarFooterNav({ density, rail = false }: { density: SidebarDe
         icon={(active) => <Sparkles size={iconSize} className={tone(active)} />}
         onClick={() => dispatch({ type: "showSkills" })}
       />
-      {advanced && skillBurger && (
+      {skillBurger && (
         <NavRow
           id="skill-burgers"
           label={t("skillBurger.list.title")}

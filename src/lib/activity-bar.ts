@@ -23,7 +23,7 @@ export function activityLayout(context: ActivityContext): { top: ActivityRun[]; 
   const runs: ActivityRun[] = [
     ["bullpen", "team-map"],
     ["library", "cli", "ai"],
-    ["botLibrary", "builder", "automations", "skills", ...(context.advanced && context.skillBurger ? ["skill-burgers" as const] : []), "apps", "vscode", "keychain"],
+    ["botLibrary", "builder", "automations", "skills", ...(context.skillBurger ? ["skill-burgers" as const] : []), "apps", "vscode", "keychain"],
     ["work", ...(context.files ? ["files" as const] : []), "published-apps", ...(context.team ? ["team-files" as const] : []), "announcements", ...web],
   ];
   return {
