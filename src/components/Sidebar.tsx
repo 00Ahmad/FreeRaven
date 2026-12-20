@@ -2,7 +2,7 @@ import { groupDisplayName } from "@/lib/group-name";
 import { OrganizationIdentity } from "./OrganizationIdentity";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type Dispatch } from "react";
 import { createPortal } from "react-dom";
-import { ChevronRight, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Phone, Pin, Plus, Search, SquarePen, Trash2, Users } from "lucide-react";
+import { ChevronRight, Crown, FolderInput, FolderPlus, LayoutTemplate, Loader2, MessageSquarePlus, MoreHorizontal, Phone, Pin, Plus, Search, SquarePen, Trash2, Users, UsersRound } from "lucide-react";
 import { botPendingQueued, botRoutineRuns, sameBotRowProps, sidebarState } from "./sidebar-state"; import { sameFields, useStoreDispatch, useStoreSelector } from "@/state/store-select"; import { useStoreRef } from "@/state/store-ref"; import { sameDrawnBots } from "@/lib/drawn-bots";
 import { api, formatTime, visibleMessages, currentTaskBot, botOpensTo, openBot, openThread, type Action, type AppState, type Bot, type BotProject, type Group, type InstanceInfo, type Message } from "@/state/store";
 import { approvalModeFor } from "../../shared/approval-mode";
@@ -1055,6 +1055,10 @@ export const Sidebar = memo(function Sidebar({ open, onClose, collapseToIcons = 
           {simpleDesk && <SidebarSearchToggle ref={searchToggleRef} corner={corner} open={searchShown} onToggle={() => (searchShown ? closeSearch() : setSearchOpen(true))} />}
           {density === "icons" && <SidebarIconsSearch onClick={openCommandPalette} />}
           {advanced && inboxSupport === "no" && <SidebarActiveThreads entries={attention} icons={density === "icons"} phone={phone} dispatch={dispatch} />}
+          <button type="button" data-sidebar-team-map title={t("sidebar.nav.teamMap")} aria-label={t("sidebar.nav.teamMap")} onClick={() => dispatch({ type: "showTeamMap" })}
+            className={simpleDesk ? (corner ? SIMPLE_CORNER_BUTTON : SIMPLE_TOP_BUTTON) : "flex size-8 shrink-0 items-center justify-center rounded-full text-ink-secondary transition-colors hover:bg-ink/[0.06] hover:text-ink"}>
+            <UsersRound size={corner ? 18 : 16} aria-hidden="true" />
+          </button>
           {plusControl}
         </div>}
       </div>

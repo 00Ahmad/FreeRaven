@@ -128,7 +128,7 @@ describe("sidebar top row", () => {
     expect(spacer).toBeGreaterThan(slot);
     expect(switcher).toBeGreaterThan(spacer);
     expect(buttons).toBeGreaterThan(switcher);
-    expect(row.slice(buttons).match(/<button/g)).toHaveLength(1);
+    expect(row.slice(buttons).match(/<button/g)).toHaveLength(2);
     const rowClasses = classesOf(row, "data-sidebar-top-row");
     expect(rowClasses).toEqual(expect.arrayContaining(["relative", "pl-4", "pr-2"]));
     expect(rowClasses).not.toContain("px-4");
@@ -159,7 +159,7 @@ describe("sidebar top row", () => {
     expect(lights).toBe(-1);
     expect(buttons).toBeGreaterThan(slot);
     expect(classesOf(row, "data-sidebar-top-buttons")).toEqual(expect.arrayContaining(["shrink-0", "pointer-events-auto", "gap-1"]));
-    expect(row.slice(buttons).match(/<button/g)).toHaveLength(3);
+    expect(row.slice(buttons).match(/<button/g)).toHaveLength(4);
     expect(row.slice(buttons).indexOf("data-sidebar-inbox"), "Inbox first").toBeLessThan(row.slice(buttons).indexOf("data-sidebar-search-toggle"));
     expect(row).toMatch(/data-sidebar-inbox="0" aria-label="Inbox" title="Inbox" aria-pressed="false" class="[^"]*\bsize-8\b[^"]*\brounded-lg\b[^"]*\btext-ink-secondary\b/);
     expect(html.match(/data-sidebar-inbox=/g), "no Inbox row under the corner").toHaveLength(1);
@@ -224,7 +224,7 @@ describe("sidebar top row", () => {
     expect(row.indexOf("data-sidebar-top-slot")).toBeLessThan(row.indexOf('data-workspace-switcher="inline"'));
     expect(row.indexOf('data-workspace-switcher="inline"')).toBeLessThan(row.indexOf("data-sidebar-top-buttons"));
     const round = buttons.filter((match) => !isSwitcher(match)).map((match) => match[2].split(" "));
-    expect(round.length, "the rail's button, inbox, search and +").toBe(4);
+    expect(round.length, "the rail's button, inbox, search, team map and +").toBe(5);
     for (const classes of round) expect(classes).toContain("size-9");
     expect(row).toMatch(/data-rail-toggle/);
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "..", "styles.css"), "utf8").replace(/\r\n/g, "\n");
