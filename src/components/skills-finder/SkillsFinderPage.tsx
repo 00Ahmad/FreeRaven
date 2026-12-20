@@ -47,7 +47,6 @@ import { FinderInspector } from "./FinderInspector";
 import { SkillAvailability } from "./SkillAvailability";
 import { FinderPathBar } from "./FinderPathBar";
 import { FinderQuickPrompt, type QuickPromptKind } from "./FinderQuickPrompt";
-import { FinderSidebar } from "./FinderSidebar";
 import { FinderToolbar } from "./FinderToolbar";
 import { useFinderKeyboard } from "./useFinderKeyboard";
 
@@ -209,7 +208,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
       botSubtitle: t("skillsFinder.botSubtitle"),
       deviceSubtitle: t("skillsFinder.deviceSubtitle"),
     });
-    // "All skills" lists skills only; the bots are in the sidebar.
+    // "All skills" lists skills only; bots and sources are in the filter menu.
     if (location.kind === "root") return [];
     const q = query.trim().toLowerCase();
     return q ? all.filter((f) => f.label.toLowerCase().includes(q) || f.subtitle.toLowerCase().includes(q)) : all;
@@ -706,6 +705,12 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     setContextMenu({ kind: "empty", x: rect.left - 180, y: rect.bottom + 6 });
   };
 
+  // Where skills come from: shown as a filter, not a second sidebar.
+  const sources = useMemo(() => [
+    ...snapshot.computerLocations.filter((c) => c.exists).map((c) => ({ value: `computer:${c.id}`, label: c.label })),
+    ...snapshot.linkedFolders.map((f) => ({ value: `linked:${f.id}`, label: f.label })),
+  ], [snapshot.computerLocations, snapshot.linkedFolders]);
+
   const narrowLocationValue = location.kind === "all-bots" ? "all-bots"
     : location.kind === "root" ? "root"
       : location.kind === "department" ? `dept:${location.department}`
@@ -738,6 +743,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           breadcrumbs={breadcrumbs}
           departments={departments}
           bots={visibleBots}
+          sources={sources}
           narrowLocationValue={narrowLocationValue}
           query={query}
           searchRef={searchRef}
@@ -757,18 +763,6 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          <FinderSidebar
-            location={location}
-            snapshot={snapshot}
-            departments={departments}
-            bots={visibleBots}
-            onNavigate={navigate}
-            onDropOnLocation={(target, e) => void handleDropOnTarget(target, e)}
-            onDropBotOnDepartment={handleMoveBotToDepartment}
-            onLinkFolder={() => void handleLinkFolder()}
-            onUnlinkFolder={(folder) => void handleUnlinkFolder(folder)}
-          />
-
           <FinderCanvas
             location={location}
             viewMode={viewMode}
@@ -892,6 +886,10 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           onImportFolder={nativeSkillFolderPicker ? () => void handleImportFolder() : undefined}
           onImportFiles={handleImportPickedFiles}
           onLinkFolder={() => void handleLinkFolder()}
+          onUnlinkFolder={(() => {
+            const linked = location.kind === "linked" ? snapshot.linkedFolders.find((f) => f.id === location.folderId) : undefined;
+            return linked ? () => { setContextMenu(null); void handleUnlinkFolder(linked); } : undefined;
+          })()}
           onOpenSkill={openSkill}
           onCopySkill={(skill) => {
             const ids = selectedIds.has(skill.id) ? [...selectedIds] : [skill.id];

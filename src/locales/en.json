@@ -13870,6 +13870,7 @@
   "skillsFinder.section.onThisDevice": "On this device",
   "skillsFinder.section.sharedWorkspace": "Shared library",
   "skillsFinder.linkFolder": "Link local folder…",
+  "skillsFinder.action.unlinkFolder": "Unlink this folder",
   "skillsFinder.unlinkFolder": "Unlink {name}",
   "skillsFinder.nav.back": "Back",
   "skillsFinder.nav.forward": "Forward",
