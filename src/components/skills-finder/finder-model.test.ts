@@ -79,6 +79,7 @@ describe("Skills Finder model", () => {
   });
 
   it("filters skills by workspace, department, and bot folder", () => {
+    expect(skillsForLocation({ kind: "root" }, SNAPSHOT, BOTS)).toEqual(SNAPSHOT.skills);
     expect(skillsForLocation({ kind: "all-bots" }, SNAPSHOT, BOTS).map((s) => s.name)).toEqual(["code-review"]);
     expect(skillsForLocation({ kind: "department", department: "Sales" }, SNAPSHOT, BOTS).map((s) => s.name)).toEqual(["code-review", "sales-pitch"]);
     expect(skillsForLocation({ kind: "bot", botId: "b-eng" }, SNAPSHOT, BOTS).map((s) => s.name)).toEqual(["code-review"]);

@@ -75,7 +75,7 @@ function readViewPref(): FinderViewMode {
 }
 
 export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | null }) {
-  const { bots, sections, selectedId } = useStoreSelector((s) => ({ bots: s.bots, sections: s.sections, selectedId: s.selectedId }), sameFields);
+  const { bots, sections } = useStoreSelector((s) => ({ bots: s.bots, sections: s.sections }), sameFields);
   const dispatch = useStoreDispatch();
   const advanced = useAdvancedMode();
   const visibleBots = useMemo(() => bots.filter((b) => !b.hidden), [bots]);
@@ -84,9 +84,8 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     [bots, sections],
   );
 
-  // "All bots" only holds skills shared with every bot, so it is empty at first. Open on the chosen bot's own skills instead.
-  const startBotId = initialBotId ?? (visibleBots.some((b) => b.id === selectedId) ? selectedId : (visibleBots[0]?.id ?? null));
-  const initialLoc: FinderLocation = startBotId ? { kind: "bot", botId: startBotId } : { kind: "all-bots" };
+  // Open on "All skills" so the page lists skills, not bots. A bot's folder is only a filter, opened on request.
+  const initialLoc: FinderLocation = initialBotId ? { kind: "bot", botId: initialBotId } : { kind: "root" };
   const [history, setHistory] = useState<FinderLocation[]>([initialLoc]);
   const [historyIndex, setHistoryIndex] = useState(0);
   const location = history[historyIndex] ?? { kind: "all-bots" };
@@ -210,6 +209,8 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
       botSubtitle: t("skillsFinder.botSubtitle"),
       deviceSubtitle: t("skillsFinder.deviceSubtitle"),
     });
+    // "All skills" lists skills only; the bots are in the sidebar.
+    if (location.kind === "root") return [];
     const q = query.trim().toLowerCase();
     return q ? all.filter((f) => f.label.toLowerCase().includes(q) || f.subtitle.toLowerCase().includes(q)) : all;
   }, [location, snapshot, departments, visibleBots, query]);
