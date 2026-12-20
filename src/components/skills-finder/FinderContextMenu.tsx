@@ -25,6 +25,7 @@ export function FinderContextMenu({
   onImportFolder,
   onImportFiles,
   onLinkFolder,
+  onUnlinkFolder,
   onOpenSkill,
   onCopySkill,
   onCutSkill,
@@ -46,6 +47,7 @@ export function FinderContextMenu({
   onImportFolder?: () => void;
   onImportFiles: () => void;
   onLinkFolder: () => void;
+  onUnlinkFolder?: () => void;
   onOpenSkill: (skill: WorkspaceSkillItem) => void;
   onCopySkill: (skill: WorkspaceSkillItem) => void;
   onCutSkill: (skill: WorkspaceSkillItem) => void;
@@ -112,6 +114,7 @@ export function FinderContextMenu({
           {onImportFolder && row(t("skillsFinder.action.importFolder"), <FolderOpen size={14} aria-hidden="true" />, onImportFolder)}
           {row(t("skillsFinder.action.importFiles"), <Upload size={14} aria-hidden="true" />, onImportFiles)}
           {canLinkLocal && row(t("skillsFinder.linkFolder"), <FolderPlus size={14} aria-hidden="true" />, onLinkFolder)}
+          {onUnlinkFolder && row(t("skillsFinder.action.unlinkFolder"), <FolderPlus size={14} aria-hidden="true" />, onUnlinkFolder)}
         </>
       )}
 

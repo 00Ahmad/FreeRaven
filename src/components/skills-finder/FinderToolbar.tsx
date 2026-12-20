@@ -14,6 +14,7 @@ export function FinderToolbar({
   breadcrumbs,
   departments,
   bots,
+  sources,
   narrowLocationValue,
   query,
   searchRef,
@@ -37,6 +38,7 @@ export function FinderToolbar({
   breadcrumbs: readonly FinderBreadcrumb[];
   departments: readonly string[];
   bots: readonly Bot[];
+  sources: readonly { value: string; label: string }[];
   narrowLocationValue: string;
   query: string;
   searchRef: RefObject<HTMLInputElement | null>;
@@ -98,7 +100,7 @@ export function FinderToolbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <div className="md:hidden">
+        <div>
           <Select
             size="sm"
             aria-label={t("skillsFinder.sidebarAria")}
@@ -109,6 +111,7 @@ export function FinderToolbar({
             <option value="root">{t("skillsFinder.allFolders")}</option>
             {departments.map((d) => <option key={d} value={`dept:${d}`}>{d}</option>)}
             {bots.map((b) => <option key={b.id} value={`bot:${b.id}`}>{b.name}</option>)}
+            {sources.map((src) => <option key={src.value} value={src.value}>{src.label}</option>)}
           </Select>
         </div>
 
