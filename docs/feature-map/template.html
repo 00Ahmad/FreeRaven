@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FreeRaven feature map</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#1c2230;--mute:#6a7385;--line:#e2e6ee;--acc:#3b5bdb;--accbg:#e7ecff;--pass:#2f9e44;--fail:#e03131;--unt:#c9cfdb;--hl:#fff3bf;--code:#f1f3f7}
+@media (prefers-color-scheme:dark){:root{--bg:#12151c;--panel:#1a1f2a;--ink:#e6e9f0;--mute:#8e98ad;--line:#2b3242;--acc:#8ea2ff;--accbg:#262e4d;--pass:#51cf66;--fail:#ff6b6b;--unt:#434b5e;--hl:#4a4310;--code:#232937}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:16px;margin:0 8px 0 0}
+header .meta{color:var(--mute);font-size:12px}
+input[type=search]{flex:1;min-width:200px;max-width:460px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);font:inherit}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.primary{background:var(--acc);color:var(--bg);border-color:var(--acc)}
+main{flex:1;display:flex;min-height:0}
+#tree{width:46%;min-width:320px;overflow:auto;padding:10px 8px 40px;border-right:1px solid var(--line)}
+#side{flex:1;overflow:auto;padding:18px 24px 60px;background:var(--panel)}
+ul{list-style:none;margin:0;padding-left:16px}
+#tree>ul{padding-left:0}
+.row{display:flex;align-items:center;gap:6px;padding:3px 6px;border-radius:7px;cursor:pointer}
+.row:hover{background:var(--accbg)}
+.row.sel{background:var(--accbg);outline:1px solid var(--acc)}
+.tw{width:16px;text-align:center;color:var(--mute);flex:none;user-select:none}
+.nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.area>.row .nm{font-weight:600}
+.kind{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);flex:none}
+.bar{flex:none;width:70px;height:6px;border-radius:3px;background:var(--unt);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}.bar .p{background:var(--pass)}.bar .f{background:var(--fail)}
+.cnt{flex:none;font-size:11px;color:var(--mute);min-width:38px;text-align:right}
+mark{background:var(--hl);color:inherit;border-radius:2px}
+.hidden{display:none}
+h2{margin:0 0 4px;font-size:20px}
+.sub{color:var(--mute);margin:0 0 14px}
+.kv{display:grid;grid-template-columns:90px 1fr;gap:6px 12px;margin:10px 0 16px}
+.kv b{color:var(--mute);font-weight:500}
+code,.path{font:12px ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+.files{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:6px 10px;margin:6px 0 12px;background:var(--bg)}
+.files div{font:12px ui-monospace,Consolas,monospace;padding:1px 0;word-break:break-all}
+.sec{display:flex;align-items:center;gap:10px;margin:18px 0 6px}
+.sec h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mute)}
+.qa{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--line)}
+.qa .t{flex:1}
+.seg{display:flex;flex:none;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg label{padding:3px 8px;font-size:12px;cursor:pointer;color:var(--mute);user-select:none}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){color:#fff}
+.seg label.l-pass:has(input:checked){background:var(--pass)}.seg label.l-fail:has(input:checked){background:var(--fail)}.seg label.l-untested:has(input:checked){background:var(--unt);color:var(--ink)}
+.seg label:has(input:focus-visible){outline:2px solid var(--acc)}
+.big{height:9px;width:100%;max-width:340px}
+.empty{color:var(--mute);padding:40px 0;text-align:center}
+.kids{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.kids button{font-size:12px}
+.deps{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.deps ul{padding:0;margin:0}
+.deps li{display:flex;gap:8px;align-items:baseline;padding:2px 0}
+.deps a{color:var(--acc);cursor:pointer;text-decoration:none;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.deps a:hover,.deps a:focus-visible{text-decoration:underline}
+.deps .n{color:var(--mute);font-size:12px;font-variant-numeric:tabular-nums}
+.deps h4{margin:0 0 4px;font-size:12px;color:var(--mute);font-weight:500}
+@media (max-width:1100px){.deps{grid-template-columns:1fr}}
+@media (max-width:800px){main{flex-direction:column}#tree{width:100%;max-height:45vh}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="ttl">Feature map</h1>
+  <input id="q" type="search" placeholder="Search nodes, summaries, entry points, file paths…" aria-label="Search">
+  <button id="expand">Expand all</button><button id="collapse">Collapse all</button>
+  <button id="export" class="primary">Export QA results (JSON)</button>
+  <button id="reset" title="Clear every saved QA status">Reset QA</button>
+  <span class="meta" id="meta"></span>
+</header>
+<main>
+  <nav id="tree" aria-label="Feature tree"></nav>
+  <section id="side"><div class="empty">Select a node to see its summary, entry point, files and QA checklist.</div></section>
+</main>
+<script>
+"use strict";
+const DATA = /*__MAP_DATA__*/null;
+(function () {
+  const P = DATA.paths, LS = "freeraven-feature-map-qa-v1";
+  const $ = (id) => document.getElementById(id);
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const k in props) { if (k === "class") e.className = props[k]; else if (k.startsWith("on")) e.addEventListener(k.slice(2), props[k]); else e.setAttribute(k, props[k]); }
+    for (const k of kids) if (k != null) e.append(k.nodeType ? k : document.createTextNode(String(k)));
+    return e;
+  }
+  const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { saved = {}; }
+  const persist = () => { try { localStorage.setItem(LS, JSON.stringify(saved)); } catch (e) { /* storage may be blocked */ } };
+  const byId = new Map(), parentOf = new Map();
+  (function index(list, parent) { for (const n of list) { byId.set(n.id, n); parentOf.set(n.id, parent); n.qaKeys = n.qa.map((q) => n.id + "#" + hash(q)); index(n.children, n); } })(DATA.areas, null);
+  const status = (key) => saved[key] || "untested";
+  function tally(n) { // pass/fail/total across a node's whole subtree
+    let pass = 0, fail = 0, total = 0;
+    (function go(x) { x.qaKeys.forEach((k) => { total++; const s = status(k); if (s === "pass") pass++; else if (s === "fail") fail++; }); x.children.forEach(go); })(n);
+    return { pass, fail, total };
+  }
+  function subtreeFiles(n, key) { const set = new Set(); (function go(x) { x[key].forEach((i) => set.add(i)); x.children.forEach(go); })(n); return [...set].sort((a, b) => P[a] < P[b] ? -1 : 1); }
+  // Dependencies (optional): DATA.deps.deps = { fromNodeId: { toNodeId: fileEdgeCount } } from graph-deps.mjs.
+  const DEPS = DATA.deps && DATA.deps.deps ? DATA.deps.deps : null;
+  const subtreeIds = (n) => { const set = new Set(); (function go(x) { set.add(x.id); x.children.forEach(go); })(n); return set; };
+  const chainOf = (id) => { const c = []; for (let x = byId.get(id); x; x = parentOf.get(x.id)) c.push(x.id); return c; }; // node, parent, ..., area
+  function depLists(n) { // aggregate over the subtree; a counterpart is shown as the highest node that is not n, an ancestor of n, or inside n
+    if (!DEPS) return null;
+    const mine = subtreeIds(n), anc = new Set(chainOf(n.id));
+    const unit = (id) => { const c = chainOf(id); let u = null; for (let i = c.length - 1; i >= 0; i--) { if (!anc.has(c[i])) { u = c[i]; break; } } return u; };
+    const out = new Map(), inn = new Map(), bump = (m, k, v) => m.set(k, (m.get(k) || 0) + v);
+    for (const a in DEPS) for (const b in DEPS[a]) {
+      const ai = mine.has(a), bi = mine.has(b); if (ai === bi || !byId.has(a) || !byId.has(b)) continue;
+      if (ai) { const u = unit(b); if (u) bump(out, u, DEPS[a][b]); } else { const u = unit(a); if (u) bump(inn, u, DEPS[a][b]); }
+    }
+    const top = (m) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 8);
+    return { out: top(out), inn: top(inn) };
+  }
+  let selected = null, query = "";
+  const collapsed = new Set();
+  DATA.areas.forEach((a) => a.children.length && collapsed.add(a.id));
+  function haystack(n) { return n._h || (n._h = (n.name + " " + n.id + " " + n.summary + " " + (n.entry || "") + " " + n.patterns.join(" ")).toLowerCase()); }
+  function fileHit(n, q) { return n.files.some((i) => P[i].toLowerCase().includes(q)) || n.tests.some((i) => P[i].toLowerCase().includes(q)); }
+  function matches(n, q) { return !q || haystack(n).includes(q) || fileHit(n, q); }
+  function visible(n, q) { return matches(n, q) || n.children.some((c) => visible(c, q)); }
+  function hl(text, q) {
+    if (!q) return document.createTextNode(text);
+    const i = text.toLowerCase().indexOf(q); if (i < 0) return document.createTextNode(text);
+    const f = document.createDocumentFragment(); f.append(text.slice(0, i), el("mark", null, text.slice(i, i + q.length)), text.slice(i + q.length)); return f;
+  }
+  function renderTree() {
+    const root = $("tree"); root.textContent = "";
+    const q = query;
+    const build = (list, top) => {
+      const ul = el("ul");
+      for (const n of list) {
+        if (!visible(n, q)) continue;
+        const open = q ? true : !collapsed.has(n.id);
+        const t = tally(n);
+        const row = el("div", { class: "row" + (selected === n.id ? " sel" : ""), role: "treeitem", tabindex: "0", "data-id": n.id, "aria-expanded": n.children.length ? String(open) : null },
+          el("span", { class: "tw" }, n.children.length ? (open ? "▾" : "▸") : "·"),
+          el("span", { class: "nm", title: n.name }, hl(n.name, q)),
+          top ? el("span", { class: "kind" }, "area") : null,
+          el("span", { class: "bar", title: t.pass + " pass, " + t.fail + " fail, " + (t.total - t.pass - t.fail) + " untested" }, el("i", { class: "p", style: "width:" + (t.total ? 100 * t.pass / t.total : 0) + "%" }), el("i", { class: "f", style: "width:" + (t.total ? 100 * t.fail / t.total : 0) + "%" })),
+          el("span", { class: "cnt" }, t.pass + "/" + t.total));
+        row.addEventListener("click", (ev) => {
+          if (n.children.length && ev.target.classList.contains("tw")) { toggle(n.id); return; }
+          select(n.id);
+        });
+        row.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); select(n.id); }
+          else if (ev.key === "ArrowRight" && n.children.length && collapsed.has(n.id)) { toggle(n.id); }
+          else if (ev.key === "ArrowLeft" && n.children.length && !collapsed.has(n.id)) { toggle(n.id); }
+          else if (ev.key === "ArrowDown" || ev.key === "ArrowUp") {
+            const rows = [...root.querySelectorAll(".row")]; const i = rows.indexOf(row); const nx = rows[i + (ev.key === "ArrowDown" ? 1 : -1)]; if (nx) { ev.preventDefault(); nx.focus(); }
+          }
+        });
+        const li = el("li", { class: top ? "area" : "" }, row);
+        if (n.children.length && open) li.append(build(n.children, false));
+        ul.append(li);
+      }
+      return ul;
+    };
+    const ul = build(DATA.areas, true);
+    root.append(ul.children.length ? ul : el("div", { class: "empty" }, "Nothing matches “" + query + "”."));
+    $("meta").textContent = countNodes() + " nodes";
+  }
+  function countNodes() { let c = 0; byId.forEach(() => c++); return c; }
+  function toggle(id) { collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); const y = $("tree").scrollTop; renderTree(); $("tree").scrollTop = y; }
+  function select(id) {
+    selected = id; for (let p = parentOf.get(id); p; p = parentOf.get(p.id)) collapsed.delete(p.id);
+    const y = $("tree").scrollTop; renderTree(); $("tree").scrollTop = y; renderSide();
+    try { history.replaceState(null, "", "#" + id); } catch (e) { /* file:// may refuse */ }
+  }
+  function copy(text, btn) {
+    const done = () => { const o = btn.textContent; btn.textContent = "Copied ✓"; setTimeout(() => (btn.textContent = o), 1200); };
+    const fallback = () => { const ta = el("textarea", { style: "position:fixed;opacity:0" }); ta.value = text; document.body.append(ta); ta.select(); try { document.execCommand("copy"); done(); } catch (e) { btn.textContent = "Copy failed"; } ta.remove(); };
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+  }
+  function renderSide() {
+    const side = $("side"); side.textContent = "";
+    const n = selected && byId.get(selected);
+    if (!n) { side.append(el("div", { class: "empty" }, "Select a node to see its summary, entry point, files and QA checklist.")); return; }
+    const crumbs = []; for (let p = parentOf.get(n.id); p; p = parentOf.get(p.id)) crumbs.unshift(p.name);
+    side.append(el("div", { class: "sub" }, crumbs.concat(n.kind).join(" › ")), el("h2", null, n.name), el("p", { class: "sub" }, n.summary));
+    const kv = el("div", { class: "kv" }, el("b", null, "Entry"), el("span", null, n.entry || "—"), el("b", null, "Id"), el("code", null, n.id));
+    if (n.owner_hint) kv.append(el("b", null, "Owner hint"), el("span", null, n.owner_hint));
+    side.append(kv);
+    if (n.children.length) {
+      const kids = el("div", { class: "kids" }); n.children.forEach((c) => kids.append(el("button", { onclick: () => select(c.id) }, c.name)));
+      side.append(el("div", { class: "sec" }, el("h3", null, "Children (" + n.children.length + ")")), kids);
+    }
+    const dl = depLists(n);
+    if (dl) {
+      const col = (title, list) => {
+        const ul = el("ul");
+        list.forEach(([id, c]) => { const a = el("a", { tabindex: "0", role: "link", title: "Jump to " + byId.get(id).name }, byId.get(id).name); a.addEventListener("click", () => select(id)); a.addEventListener("keydown", (ev) => { if (ev.key === "Enter") select(id); }); ul.append(el("li", null, a, el("span", { class: "n", title: c + " file-level import/call edges" }, String(c)))); });
+        return el("div", null, el("h4", null, title), list.length ? ul : el("div", { class: "sub" }, "none"));
+      };
+      side.append(el("div", { class: "sec" }, el("h3", null, "Dependencies"), el("span", { class: "sub", title: DATA.deps.note || "" }, "from the code graph · counts = import/call edges")), el("div", { class: "deps", id: "deps" }, col("Depends on", dl.out), col("Used by", dl.inn)));
+    }
+    // QA
+    const t = tally(n);
+    side.append(el("div", { class: "sec" }, el("h3", null, "QA checks"), el("span", { class: "bar big", id: "sidebar" }), el("span", { class: "cnt", id: "sidecnt" })));
+    const refreshBar = () => { const tt = tally(n); const b = $("sidebar"); b.textContent = ""; b.append(el("i", { class: "p", style: "width:" + (tt.total ? 100 * tt.pass / tt.total : 0) + "%" }), el("i", { class: "f", style: "width:" + (tt.total ? 100 * tt.fail / tt.total : 0) + "%" })); $("sidecnt").textContent = tt.pass + " pass · " + tt.fail + " fail · " + (tt.total - tt.pass - tt.fail) + " untested (incl. children)"; };
+    n.qa.forEach((text, i) => {
+      const key = n.qaKeys[i], name = "qa-" + n.id + "-" + i;
+      const seg = el("div", { class: "seg", role: "radiogroup", "aria-label": "Status" });
+      for (const s of ["untested", "pass", "fail"]) {
+        const input = el("input", { type: "radio", name, value: s }); if (status(key) === s) input.checked = true;
+        input.addEventListener("change", () => { if (s === "untested") delete saved[key]; else saved[key] = s; persist(); refreshBar(); const y = $("tree").scrollTop; renderTree(); $("tree").scrollTop = y; });
+        seg.append(el("label", { class: "l-" + s }, input, s));
+      }
+      side.append(el("div", { class: "qa" }, el("div", { class: "t" }, text), seg));
+    });
+    if (!n.qa.length) side.append(el("div", { class: "sub" }, "No checks on this node itself" + (n.children.length ? " — see its children." : ".")));
+    refreshBar();
+    // files
+    const files = n.files.map((i) => P[i]), tests = n.tests.map((i) => P[i]);
+    const allF = subtreeFiles(n, "files").map((i) => P[i]), allT = subtreeFiles(n, "tests").map((i) => P[i]);
+    const list = (arr, label) => {
+      const box = el("div", { class: "files" });
+      const lim = 400; arr.slice(0, lim).forEach((p) => box.append(el("div", null, hl(p, query))));
+      if (arr.length > lim) box.append(el("div", { class: "sub" }, "… " + (arr.length - lim) + " more (use Copy to get all)"));
+      if (!arr.length) box.append(el("div", { class: "sub" }, "none"));
+      return box;
+    };
+    const copyBtn = el("button", null, "Copy file paths"); copyBtn.addEventListener("click", () => copy(files.concat(tests).join("\n"), copyBtn));
+    side.append(el("div", { class: "sec" }, el("h3", null, "Files (" + files.length + ")"), copyBtn), list(files));
+    if (n.children.length) { const b = el("button", null, "Copy incl. children (" + allF.length + ")"); b.addEventListener("click", () => copy(allF.concat(allT).join("\n"), b)); side.append(el("div", { class: "sub" }, b)); }
+    side.append(el("div", { class: "sec" }, el("h3", null, "Tests (" + tests.length + ")")), list(tests));
+    if (n.patterns.length) side.append(el("div", { class: "sec" }, el("h3", null, "Declared patterns")), el("div", { class: "files" }, ...n.patterns.map((p) => el("div", null, p))));
+  }
+  function exportQA() {
+    const out = { exported: new Date().toISOString(), map: DATA.title, generated: DATA.generated, results: [] };
+    byId.forEach((n) => n.qa.forEach((q, i) => out.results.push({ node: n.id, name: n.name, check: q, status: status(n.qaKeys[i]) })));
+    out.summary = { pass: 0, fail: 0, untested: 0 }; out.results.forEach((r) => out.summary[r.status]++);
+    const blob = new Blob([JSON.stringify(out, null, 2)], { type: "application/json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: "feature-map-qa-" + new Date().toISOString().slice(0, 10) + ".json" });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  $("ttl").textContent = DATA.title || "Feature map";
+  $("q").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); renderTree(); if (selected) renderSide(); });
+  $("expand").addEventListener("click", () => { collapsed.clear(); renderTree(); });
+  $("collapse").addEventListener("click", () => { byId.forEach((n) => n.children.length && collapsed.add(n.id)); renderTree(); });
+  $("export").addEventListener("click", exportQA);
+  $("reset").addEventListener("click", () => { if (confirm("Clear every saved QA status in this browser?")) { saved = {}; persist(); renderTree(); renderSide(); } });
+  const start = decodeURIComponent((location.hash || "").slice(1));
+  if (start && byId.has(start)) { selected = start; for (let p = parentOf.get(start); p; p = parentOf.get(p.id)) collapsed.delete(p.id); }
+  renderTree(); renderSide();
+  window.__featureMap = { select, tally, exportQA, renderTree, byId };
+})();
+</script>
+</body>
+</html>
