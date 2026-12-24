@@ -400,8 +400,10 @@ it("New organization says plainly why it can't be added: the plan has as many as
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
   await act(async () => { await Promise.resolve(); });
+  expect(document.querySelector('[data-place-add="choose"]'), "＋ always lists its choices first").toBeTruthy();
+  await click(document.querySelector('[data-place-add-choice="organization"]'));
   const form = document.querySelector('[data-place-add="organization"]')!;
-  expect(form, "the only choice opens at once").toBeTruthy();
+  expect(form, "choosing it opens the form").toBeTruthy();
   expect(form.querySelector("[data-org-problem]")?.textContent).toBe("Your Team plan has as many organizations as it can have. Email us to add more.");
   await type(form.querySelector("input"), "Client K");
   expect(createButton()?.disabled).toBe(true);
@@ -411,12 +413,14 @@ it("New organization says plainly why it can't be added: the plan has as many as
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
   await act(async () => { await Promise.resolve(); });
+  await click(document.querySelector('[data-place-add-choice="organization"]'));
   expect(document.querySelector('[data-place-add="organization"] [data-org-problem]')?.textContent).toBe("New organizations aren't available right now.");
   await act(async () => root?.unmount()); root = null; document.body.innerHTML = ""; host = document.createElement("div"); document.body.append(host);
   organizations = { canAdd: true, count: 2, max: 10 };
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
   await act(async () => { await Promise.resolve(); });
+  await click(document.querySelector('[data-place-add-choice="organization"]'));
   const again = document.querySelector('[data-place-add="organization"]')!;
   await type(again.querySelector("input"), "Client A");
   for (const [answer, said] of [
@@ -819,12 +823,14 @@ it("＋ offers a new office on this computer first, to Cloud owners too; choosin
   expect(document.querySelector("[data-place-add-sheet]"), "made: the sheet closes, and the rail shows it opening").toBeNull();
 });
 
-it("with only the new office to add, ＋ makes it at once, with nothing to go back to", async () => {
+it("with only the new office to add, ＋ still lists it first, then makes it at once on choosing it", async () => {
   const create = vi.fn(async (_name: string, _color: unknown) => ({ outcome: "made" as const, id: "new-office" }));
   rail = { places: [place("local", "This computer", { kind: "computer", active: true }), place("vps", "Office", { kind: "server" })], add: { cloud: false, link: false, address: false, local: true } };
   Object.assign(window, { ogb: { workspaces: { ...workspaces, local: { create, edit: vi.fn(), remove: vi.fn() } }, cloudAdd } });
   await mount(createElement(PlacesRail));
   await click(host.querySelector("[data-rail-add]"));
+  expect([...document.querySelectorAll("[data-place-add-choice]")].map((choice) => choice.getAttribute("data-place-add-choice"))).toEqual(["local"]);
+  await click(document.querySelector('[data-place-add-choice="local"]'));
   await act(async () => { for (let i = 0; i < 6; i++) await Promise.resolve(); });
   expect(document.querySelector("[data-local-name]"), "no name form").toBeNull();
   expect(create.mock.calls).toEqual([["New office", null]]);

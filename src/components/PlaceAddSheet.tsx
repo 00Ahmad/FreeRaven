@@ -307,8 +307,10 @@ export function NewLocalFromMenu() {
 
 export function PlaceAddSheet({ choices, places = [], connect = null, onClose, onAccount }: { choices: RailAddChoices; places?: readonly RailPlace[]; connect?: { name: string } | null; onClose: () => void; onAccount?: () => void }) {
   const server = choices.link, organization = choices.organization === true, account = choices.account === true && Boolean(onAccount), local = choices.local === true;
-  const several = [local, organization, choices.cloud, server, account].filter(Boolean).length > 1;
-  const [view, setView] = useState<"choose" | "local" | "cloud" | "server" | "organization">(connect ? "server" : several ? "choose" : local ? "local" : organization ? "organization" : choices.cloud ? "cloud" : "server");
+  // The ＋ always opens the list of choices, even when only one is on offer: it never lands straight on the connect form.
+  // Only "connect this saved server" (`connect`) goes directly to that form.
+  const several = !connect;
+  const [view, setView] = useState<"choose" | "local" | "cloud" | "server" | "organization">(connect ? "server" : "choose");
   const [wide, setWide] = useState(false);
   const workspaces = window.ogb?.workspaces;
   const firstCloud = () => {
