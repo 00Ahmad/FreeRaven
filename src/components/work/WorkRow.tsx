@@ -1,42 +1,56 @@
-import { useId } from "react";
+import type { OfficeGoal, OfficeWorkRow } from "../../../shared/office-work";
+import { cn } from "@/lib/cn";
+import { t } from "@/lib/i18n";
+import { workRowAction } from "@/lib/office-work";
+import { AnswerButtons } from "../office/AnswerButtons";
+import { StatusMark } from "../office/StatusMark";
+import { HoldingUp } from "./HoldingUp";
+import { ABOVE_DETAILS, OpenDetails } from "./OpenDetails";
+import { rowLine } from "./row-line";
+import { RowProgress } from "./RowProgress";
+import { useOpenWork } from "./use-open-work";
+import { WorkAvatar } from "./WorkAvatar";
 
-import type { OfficeWorkRow } from "../../../shared/office-work";
-import { intlLocale, t } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
-import { RAVEN_COLOR_NAMES } from "@/lib/mascot";
-import { workRowAction, workRowDetail, type WorkRowAction } from "@/lib/office-work";
-import { localizedRelativeTime } from "@/lib/relative-time";
-import { useStoreSelector } from "@/state/store-select";
-import { BotAvatar } from "../Avatar";
-import { StatePill } from "./StatePill";
+export const ROW_COLUMNS = "grid grid-cols-[minmax(0,1fr)_92px_auto] items-center gap-x-3 gap-y-1.5 px-2 @min-[660px]/work:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_104px_72px] @min-[900px]/work:grid-cols-[minmax(0,1.1fr)_minmax(0,1.3fr)_124px_62px_116px_72px] @min-[900px]/work:gap-x-3.5";
+export const WIDEST_ONLY = "hidden @min-[900px]/work:block";
 
-const ACTION_KEY: Record<WorkRowAction, LocaleKey> = { answer: "automations.fix.answer", result: "toolDetail.output", open: "sidebar.newChat.open" };
-
-function timeLine(row: OfficeWorkRow, now: number): string | undefined {
-  const locale = intlLocale();
-  if (row.finishedAt !== undefined) return t("chat.goals.ended", { time: localizedRelativeTime(row.finishedAt, locale, now) });
-  return row.startedAt !== undefined ? t("chat.goals.started", { time: localizedRelativeTime(row.startedAt, locale, now) }) : undefined;
-}
-
-export function WorkRow({ row, now, onOpen }: { row: OfficeWorkRow; now: number; onOpen: (row: OfficeWorkRow) => void }) {
-  const taskId = useId();
-  const bot = useStoreSelector((state) => state.bots.find((each) => each.id === row.botId));
-  const detail = workRowDetail(row) ?? timeLine(row, now);
-  const action = workRowAction(row);
+export function WorkRow({ row, goal, now, open, otherDepartment }: {
+  row: OfficeWorkRow;
+  goal?: OfficeGoal;
+  now: number;
+  open: boolean;
+  otherDepartment?: string;
+}) {
+  const openWork = useOpenWork();
+  const line = rowLine(row, goal?.rows ?? [], now);
+  const result = workRowAction(row) === "result";
+  const answers = !open && (row.state === "needs-you" || row.state === "failed");
   return (
-    <li data-work-row={row.id} className="flex min-w-0 items-center gap-3 px-2 py-2">
-      <BotAvatar bot={bot ?? { name: row.botName, color: RAVEN_COLOR_NAMES[0] }} size={32} animated={false} motion="none" motionKey={0} label="" />
-      <div className="min-w-0 flex-1">
-        <p className="flex min-w-0 items-baseline gap-2 text-[13px] leading-[18px]">
-          <span className="max-w-[40%] shrink-0 truncate font-medium text-ink" title={row.botName}>{row.botName}</span>
-          <span id={taskId} dir="auto" title={row.task} className="min-w-0 truncate text-ink">{row.task}</span>
-        </p>
-        {detail && <p dir="auto" title={detail} className="truncate text-[12px] leading-4 text-ink-tertiary">{detail}</p>}
+    <li data-work-row={row.id} data-open={open || undefined}
+      className={cn(ROW_COLUMNS, "relative rounded-xl py-2 transition-colors duration-[120ms] motion-reduce:transition-none", open ? "bg-ink/[0.06] ring-1 ring-inset ring-accent" : "hover:bg-ink/[0.04]")}>
+      <div className="flex min-w-0 items-center gap-3">
+        <WorkAvatar botId={row.botId} name={row.botName} size={32} />
+        <div className="min-w-0">
+          <OpenDetails id={row.id} task={row.task} label={t("office.openDetails", { task: row.task })} open={open} className="text-[13px] font-medium leading-[18px] text-ink" />
+          <p className="truncate text-[12px] leading-4 text-ink-tertiary" title={row.botName}>{otherDepartment ? `${row.botName} · ${otherDepartment}` : row.botName}</p>
+          <StatusMark row={row} now={now} className="max-w-full @min-[900px]/work:hidden" />
+        </div>
       </div>
-      <span className="contents max-sm:hidden"><StatePill state={row.state} /></span>
-      <button type="button" aria-describedby={taskId} onClick={() => onOpen(row)} className="ui-button ui-button-sm shrink-0">
-        {t(ACTION_KEY[action])}
-      </button>
+      <div className="col-span-full row-start-2 flex min-w-0 flex-col items-start gap-1.5 ps-11 empty:hidden @min-[660px]/work:col-span-1 @min-[660px]/work:row-start-auto @min-[660px]/work:ps-0 @min-[660px]/work:empty:block">
+        {line && <p data-work-line dir="auto" title={line} className="max-w-full truncate text-[13px] leading-[18px] text-ink-secondary">{line}</p>}
+        <HoldingUp row={row} goal={goal} now={now} />
+        {answers && <div className={ABOVE_DETAILS}><AnswerButtons row={row} goal={goal} /></div>}
+      </div>
+      <div><span className="sr-only">{t("office.column.progress")} </span><RowProgress row={row} /></div>
+      <p className={cn(WIDEST_ONLY, "text-[13px] leading-[18px] tabular-nums text-ink-secondary")}>
+        <span className="sr-only">{t("office.column.revisions")} </span>{row.revisions || t("botPanel.none")}
+      </p>
+      <div className={cn(WIDEST_ONLY, "min-w-0")}><StatusMark row={row} now={now} className="ui-chip bg-ink/[0.05]" /></div>
+      <div className={cn(ABOVE_DETAILS, "justify-self-end")}>
+        <button type="button" data-open-chat title={t("room.openBot", { name: row.botName })} onClick={() => openWork({ botId: row.botId, threadId: row.threadId })} className="ui-button ui-button-sm">
+          {t(result ? "toolDetail.output" : "sidebar.newChat.open")}<span className="sr-only">, {row.task}</span>
+        </button>
+      </div>
     </li>
   );
 }

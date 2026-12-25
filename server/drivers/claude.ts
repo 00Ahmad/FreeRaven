@@ -15,7 +15,7 @@ import { claudeSignIn, readClaudeAccount, type ClaudeAccountRead } from "./claud
 import { CLAUDE_SESSION_TITLE, ClaudeInput, claudeSpawner, loadClaudeSdk, runClaudeOnce, withoutCanUseToolShadowedWarning, type ClaudeChild, type ClaudeQuery, type ClaudeQueryOptions, type SDKUserMessage } from "./claude-sdk.ts";
 import { ASK_SERVER, ASK_TOOL, claudeAskServer, claudeAsks, claudeCanUseTool, type Ask, type ClaudeAsks } from "./claude-asks.ts";
 import { projectMcpServers } from "./claude-project-mcp.ts";
-import { botSettingsFor, folderSettingsEnv, withBotSettings } from "./claude-bot-settings.ts"; import { withoutSessionNaming } from "./claude-session-naming.ts"; import { claudeHookSettings, resolveClaudeConfigDir, withUserClaudeHooks } from "./claude-hooks.ts";
+import { botSettingsFor, folderSettingsEnv, withBotSettings } from "./claude-bot-settings.ts"; import { withoutSessionNaming } from "./claude-session-naming.ts"; import { withPlanHint, withPlanTool } from "./claude-plan-tool.ts"; import { claudeHookSettings, resolveClaudeConfigDir, withUserClaudeHooks } from "./claude-hooks.ts";
 import { claudeBilling, claudeCallUsage } from "./claude-billing.ts";
 import { claudeAuthFailure, claudeAuthRecovery, claudeOAuthExpired, readRefusalFrame, refusedSignedOut, type RefusalRead } from "./claude-auth-recovery.ts"; import { sumNativeTurnResults, type NativeTurnResult } from "./claude-turn-result.ts"; import { AWS_CREDENTIAL_ENV_KEYS, bedrockResultError, withBedrockCredentialError } from "./claude-bedrock-aws.ts";
 import { CLAUDE_MODEL_ID, STATIC_CLAUDE_MODELS, claudeModelExtras, currentEngineCatalog, endpointContextWindowsField, endpointModelCatalog, withCliVersionGate } from "./claude-model-extras.ts";
@@ -123,7 +123,7 @@ export function claudeEnvironment(
   // token from the environment would run every member on one person's plan.
   if (teamHomes) for (const key of CLAUDE_ACCOUNT_ENV_KEYS) if (key.startsWith("CLAUDE_CODE_OAUTH_")) delete env[key];
   delete env.CLAUDECODE;
-  delete env.CLAUDE_CODE_ENTRYPOINT; withoutSessionNaming(env);
+  delete env.CLAUDE_CODE_ENTRYPOINT; withoutSessionNaming(env); withPlanTool(env, instanceEnvironment);
   stripWorkspaceCredentialEnv(env);
   const applied = applyClaudeInject(env, model);
   // An inherited ANTHROPIC_API_KEY would flip a subscription login to pay-as-you-go.
@@ -728,7 +728,7 @@ export const ClaudeDriver: ProviderDriver<ClaudeConfig> = {
       let promptMsg = claudeUserMessage(turn.text, turn.images);
       // A new process gets the stable half only; the volatile half rides its first message, so a relaunch reuses the cached prefix.
       const halves = promptHalves(turn);
-      const launchSystem = halves.stable ?? turn.system;
+      const launchSystem = withPlanHint(halves.stable ?? turn.system, { env: turnEnvironment, tools, disallowed });
       // A CLI that cannot render the prompt fresh reopens a session with the prompt it recorded at launch, so a changed prompt
       // would never reach it: rebuild the turn from the recovery text in a fresh session instead of resuming stale.
       const recordedPrompt = createHash("sha256").update(keyedStable(turn) ?? turn.system ?? "").digest("hex");

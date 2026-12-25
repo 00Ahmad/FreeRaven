@@ -1,7 +1,6 @@
 import type { OfficeRowState } from "../../../shared/office-work";
 import { t } from "@/lib/i18n";
 import type { LocaleKey } from "@/locales";
-import type { WorkSectionId } from "@/lib/office-work";
 
 const STATE_KEY: Record<OfficeRowState, LocaleKey> = {
   "needs-you": "needsYou.title",
@@ -12,7 +11,7 @@ const STATE_KEY: Record<OfficeRowState, LocaleKey> = {
   stopped: "chat.turnStopped",
 };
 
-export const stateLabel = (state: OfficeRowState | WorkSectionId): string => t(STATE_KEY[state]);
+export const stateLabel = (state: OfficeRowState): string => t(STATE_KEY[state]);
 
 export const STATE_DOT: Record<OfficeRowState, string> = {
   "needs-you": "bg-warning",

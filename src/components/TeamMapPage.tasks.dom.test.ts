@@ -21,6 +21,7 @@ const fixture = vi.hoisted(() => {
 async function fakeApi(path: string) {
   if (path.startsWith("/.well-known/freeraven/environment")) return { environmentId: "fixture" };
   if (path.startsWith("/api/team-map")) return structuredClone(fixture.teamMap);
+  if (path.startsWith("/api/work")) return { now: Date.now(), goals: [] };
   if (path.startsWith("/api/computers/frames")) return { computers: [], configured: true, available: true, now: Date.now() };
   if (path.startsWith("/api/team-computers")) return { computers: [], configured: true };
   return {};
@@ -40,6 +41,7 @@ vi.mock("./DesktopCapabilities", () => ({
 
 const { initialState } = await import("@/state/store");
 const { TeamMapPage } = await import("./TeamMapPage");
+const { OfficeProvider } = await import("./office/office-context");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
@@ -72,7 +74,7 @@ async function open(teamMap: object) {
   fixture.set({ ...initialState, bots: [bot("ana", { busy: true }), bot("ben", { busy: true })], sections: ["Sales"] });
   act(() => root.unmount());
   root = createRoot(container);
-  await act(async () => { root.render(createElement(TeamMapPage)); await new Promise((resolve) => setTimeout(resolve, 20)); });
+  await act(async () => { root.render(createElement(OfficeProvider, null, createElement(TeamMapPage))); await new Promise((resolve) => setTimeout(resolve, 20)); });
 }
 const card = (id: string) => container.querySelector(`[data-bot-id="${id}"]`)!.closest("article")!;
 
@@ -94,12 +96,4 @@ it("draws no task line or bar on a card the server sent no task for, as on today
   expect(card("ben").querySelector("[data-bot-id]")!.hasAttribute("aria-describedby")).toBe(false);
   await open({});
   expect(container.querySelector("[data-bot-task]")).toBeNull();
-});
-
-it("opens the Work page from the header's Work button", async () => {
-  await open({});
-  const button = container.querySelector<HTMLButtonElement>("[data-team-map-work]")!;
-  expect(button.textContent).toBe("Work");
-  act(() => button.click());
-  expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "showWork" });
 });

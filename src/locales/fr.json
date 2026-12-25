@@ -3116,7 +3116,6 @@
   "canvas.bot": "Bot",
   "canvas.changeModel": "Changer le modèle par défaut de {name}",
   "canvas.defaultModel": "Modèle par défaut",
-  "canvas.description": "Vos bots, leurs départements et la façon dont ils travaillent ensemble.",
   "canvas.dropHere": "Faites glisser des bots ici, ou ajoutez des bots existants depuis le menu du département.",
   "canvas.edge.connected": "Connecté",
   "canvas.edge.queued": "En attente",
@@ -4960,7 +4959,5 @@
   "rail.planFrom": "Comme {name}",
   "rail.planNote": "S'applique à la prochaine ouverture de ce bureau.",
   "rail.planLends": "D'autres bureaux utilisent le forfait de celui-ci, il garde donc le sien.",
-  "rail.planFailed": "Impossible de changer le forfait.",
-  "canvas.officeCountsOne": "1 département · {bots}",
-  "canvas.officeCounts": "{departments} départements · {bots}"
+  "rail.planFailed": "Impossible de changer le forfait."
 }

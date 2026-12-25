@@ -38,12 +38,13 @@ import { anySidePanel, botPanelFloats, panelsMovingSidebar, sidebarFoldsForPanel
 import { preloadConnectedApps } from "@/lib/connected-apps";
 import {
   ActivityPanel, AnnouncementsPage, BotSettingsDialog, CloudAddDialog, ComputerPanel, FilesView, InboxPanel, KeyboardShortcutsModal, LocalVmWorkspace,
-  PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, SkillsFinderPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, TeamMapPage, TriggersPage, WorkPage,
+  PluginsPanel, preloadScreens, PublishedAppsPage, RemoteAgentSettingsPanel, SkillBurgersPage, SkillsFinderPage, RemoteDesktopPanel, RoomPanel, SettingsModal, TeamFilesPage, OfficeViews, TriggersPage,
 } from "@/components/lazy-screens";
 import {
   CloudEngineSignIn, CloudIntent, CloudWelcome, ForkPanel, GroupView, MemberApps, NoEngines, RoomFeedView, TeamWelcome, WebPanelPage,
 } from "@/components/lazy-views";
 import { useAdvancedMode } from "@/lib/interface-mode";
+import { isOfficeView } from "@/lib/office/views";
 import { closeRoomPanel, useRoomPanelShown } from "@/lib/room-panel";
 import { closeAppPreview, useAppPreview } from "@/lib/app-preview";
 import { closeFilePreview, previewHoldsChatSide, useFilePreview } from "@/lib/file-preview";
@@ -527,10 +528,8 @@ function Shell({ viewer }: { viewer: WelcomeViewer | null }) {
       <div className={framed ? "relative flex min-h-0 flex-1 overflow-x-clip" : "contents"}>
       {toolView ? (
         <ToolsOverlayGate />
-      ) : activeView === "team-map" ? (
-        <TeamMapPage />
-      ) : activeView === "work" ? (
-        <WorkPage />
+      ) : isOfficeView(activeView) ? (
+        <OfficeViews view={activeView} />
       ) : activeView === "files" ? (
         <FilesView />
       ) : activeView === "web-panel" ? (

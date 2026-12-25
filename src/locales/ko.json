@@ -5647,7 +5647,6 @@
   "companyBackup.phase.validating": "다운로드한 백업 확인 중…",
   "companyBackup.phase.preparing": "백업 미리보기 준비 중…",
   "companyBackup.phase.ready": "백업 전송 완료.",
-  "canvas.description": "봇, 봇의 부서, 그리고 봇들이 함께 일하는 방식이에요.",
   "canvas.botCount": "봇 {count}개",
   "canvas.botCountOne": "봇 1개",
   "canvas.editBot": "{name} 수정",
@@ -8743,7 +8742,5 @@
   "rail.planFrom": "{name}와(과) 동일",
   "rail.planNote": "이 오피스를 다음에 열 때 적용됩니다.",
   "rail.planLends": "다른 오피스가 이 오피스의 요금제를 사용하므로 자체 요금제를 유지합니다.",
-  "rail.planFailed": "요금제를 변경할 수 없습니다.",
-  "canvas.officeCountsOne": "부서 1개 · {bots}",
-  "canvas.officeCounts": "부서 {departments}개 · {bots}"
+  "rail.planFailed": "요금제를 변경할 수 없습니다."
 }

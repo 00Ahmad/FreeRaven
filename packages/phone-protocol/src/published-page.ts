@@ -19,6 +19,8 @@ export interface PublishedPageCard {
   usage?: { pages: number; limit: number };
   message?: string;
   upgrade?: boolean;
+  /** The app put it in Published apps by itself when a department finished it. */
+  added?: true;
   /** limit cards: "free" (signed in, no Cloud) or the Cloud plan's tier. */
   plan?: string;
 }

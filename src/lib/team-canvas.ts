@@ -1,8 +1,7 @@
-import type { TeamMapSection } from "./team-map";
-
 export interface Point { x: number; y: number }
 export interface View extends Point { scale: number }
-export interface Tile extends Point { key: string; width: number; height: number }
+export interface CardBox extends Point { width: number; height: number }
+export interface Tile extends CardBox { key: string }
 
 export const CARD_WIDTH = 236;
 export const CARD_HEIGHT = 126;
@@ -36,42 +35,24 @@ export function parseBotOrders(raw: string | null): Record<string, string[]> {
   }
 }
 
-export function teamSize(section: TeamMapSection): { width: number; height: number } {
-  const hierarchy = section.chiefs.length > 0 && section.members.length > 0;
-  const rows = hierarchy
-    ? Math.max(section.chiefs.length, section.members.length)
-    : Math.max(1, section.chiefs.length + section.members.length);
-  return {
-    width: CARD_WIDTH * (hierarchy ? 2 : 1) + TEAM_PADDING * 2 + (hierarchy ? 40 : 0),
-    height: HEADER_HEIGHT + TEAM_PADDING + rows * (CARD_HEIGHT + GAP) - GAP,
-  };
-}
+/** How tall each bot's card is: one answer shared by the layouts, the lines, dropping and the cards themselves. */
+export type CardHeights = (botId: string) => number;
+export const plainHeights: CardHeights = () => CARD_HEIGHT;
 
-export function layoutTeams(
-  sections: TeamMapSection[],
-  positions: Record<string, Point>,
-  options: { sizes?: ReadonlyArray<{ width: number; height: number }>; columns?: number } = {},
-): Tile[] {
-  const sizes = options.sizes ?? sections.map(teamSize);
-  const columns = Math.max(1, Math.floor(options.columns ?? 2));
-  const columnX = [40];
-  for (let column = 1; column < columns; column++) {
-    const previous = Math.max(0, ...sizes.filter((_, index) => index % columns === column - 1).map((size) => size.width));
-    columnX.push(columnX[column - 1] + previous + 56);
+const SEPARATION = 24;
+
+/** Departments moved down until none covers another, so cards that grew never hide the department placed below them.
+ * `held` is the one being dragged: it stays under the pointer and moves nothing. */
+export function separateTiles(tiles: readonly Tile[], held?: string): Tile[] {
+  const placed: Tile[] = [];
+  for (const tile of [...tiles].filter((each) => each.key !== held).sort((a, b) => a.y - b.y || a.x - b.x)) {
+    let y = tile.y;
+    const beside = placed.filter((other) => tile.x < other.x + other.width && other.x < tile.x + tile.width).sort((a, b) => a.y - b.y);
+    for (const other of beside) if (y < other.y + other.height && other.y < y + tile.height) y = other.y + other.height + SEPARATION;
+    placed.push({ ...tile, y });
   }
-  let y = 40;
-  return sections.map((section, index) => {
-    if (index > 0 && index % columns === 0) {
-      y += Math.max(...sizes.slice(index - columns, index).map((size) => size.height)) + 56;
-    }
-    const saved = Object.hasOwn(positions, section.key) ? positions[section.key] : undefined;
-    return {
-      key: section.key,
-      x: saved?.x ?? columnX[index % columns],
-      y: saved?.y ?? y,
-      ...sizes[index],
-    };
-  });
+  const byKey = new Map(placed.map((tile) => [tile.key, tile]));
+  return tiles.map((tile) => byKey.get(tile.key) ?? tile);
 }
 
 export function fitTeams(tiles: Tile[], width: number, height: number): View {

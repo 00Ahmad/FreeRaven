@@ -4848,7 +4848,6 @@
   "companyBackup.phase.validating": "Comprobando la copia descargada…",
   "companyBackup.phase.preparing": "Preparando la vista previa de la copia…",
   "companyBackup.phase.ready": "Transferencia de la copia completada.",
-  "canvas.description": "Tus bots, sus departamentos y cómo trabajan juntos.",
   "mapComposer.label": "Escribir a los bots del mapa",
   "mapComposer.placeholder": "Escribe a tus bots: etiqueta uno con @, un departamento o @everyone",
   "mapComposer.tagHint": "Etiqueta un bot con @ para enviar",
@@ -7534,7 +7533,5 @@
   "rail.planFrom": "Igual que {name}",
   "rail.planNote": "Se aplica la próxima vez que se abra esta oficina.",
   "rail.planLends": "Otras oficinas usan el plan de esta, así que conserva el suyo.",
-  "rail.planFailed": "No se pudo cambiar el plan.",
-  "canvas.officeCountsOne": "1 departamento · {bots}",
-  "canvas.officeCounts": "{departments} departamentos · {bots}"
+  "rail.planFailed": "No se pudo cambiar el plan."
 }

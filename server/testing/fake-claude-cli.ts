@@ -1226,7 +1226,12 @@ const playTurnNow = (prompt: JsonValue, late = false) => {
     const interrupted = interrupts, current = () => interrupts === interrupted;
     const progress = (text: string) => { if (current()) out({ type: "assistant", message: { content: [{ type: "text", text }] } }); };
     void runRoomHandoffAgent(roomArgv(), process.env.FAKE_CLAUDE_ROOM_PLAN, prompt, undefined, progress, () => steered, {
-      sdkServers: sdkState.sdkServers, sdkToolCall: sdkMcpCall, ...(usesStdioPermissions() ? { askPermission } : {}),
+      sdkServers: sdkState.sdkServers, sdkToolCall: sdkMcpCall, ownToolCall: (name, input) => {
+        if (!current()) return;
+        const id = `tu-${process.pid}-${++toolUseCount}`;
+        out({ type: "assistant", message: { content: [{ type: "tool_use", id, name, input }] } });
+        out({ type: "user", message: { content: [{ type: "tool_result", tool_use_id: id, is_error: false, content: "ok" }] } });
+      }, ...(usesStdioPermissions() ? { askPermission } : {}),
     }).then(text => {
       if (!current()) return;
       replaySteered();

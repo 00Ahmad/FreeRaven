@@ -5237,7 +5237,6 @@
   "companyBackup.phase.validating": "Sprawdzanie pobranej kopii zapasowej…",
   "companyBackup.phase.preparing": "Przygotowywanie podglądu kopii zapasowej…",
   "companyBackup.phase.ready": "Przesyłanie kopii zapasowej zakończone.",
-  "canvas.description": "Twoje boty, ich działy i sposób, w jaki ze sobą współpracują.",
   "canvas.botCount": "Boty: {count}",
   "canvas.botCountOne": "1 bot",
   "canvas.editBot": "Edytuj bota {name}",
@@ -8223,7 +8222,5 @@
   "rail.planFrom": "Tak samo jak {name}",
   "rail.planNote": "Zadziała przy następnym otwarciu tego biura.",
   "rail.planLends": "Inne biura używają planu tego biura, więc zachowuje własny.",
-  "rail.planFailed": "Nie udało się zmienić planu.",
-  "canvas.officeCountsOne": "1 dział · {bots}",
-  "canvas.officeCounts": "Działów: {departments} · {bots}"
+  "rail.planFailed": "Nie udało się zmienić planu."
 }

@@ -9,7 +9,7 @@ vi.mock("@/state/store", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/state/store")>();
   return { ...original, useStore: () => ({ state: { ...original.initialState, bots: fixture.bots }, dispatch: fixture.dispatch }) };
 });
-const { EdgeRow } = await import("./TeamMapPage");
+const { EdgeRow } = await import("./team-map/HandoffList");
 
 const bot = (id: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `${id}-chat`, name: id, title: "", description: "", notifications: true, color: "green", unread: false,

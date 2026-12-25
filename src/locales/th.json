@@ -6768,7 +6768,6 @@
   "companyBackup.phase.validating": "กำลังตรวจสอบข้อมูลสำรองที่ดาวน์โหลด…",
   "companyBackup.phase.preparing": "กำลังเตรียมตัวอย่างข้อมูลสำรอง…",
   "companyBackup.phase.ready": "โอนข้อมูลสำรองเสร็จแล้ว",
-  "canvas.description": "บอท แผนก และวิธีทำงานร่วมกัน",
   "canvas.botCount": "บอท {count} ตัว",
   "canvas.botCountOne": "บอท 1 ตัว",
   "canvas.editBot": "แก้ไข {name}",
@@ -13043,7 +13042,5 @@
   "rail.planFrom": "เหมือน {name}",
   "rail.planNote": "มีผลเมื่อเปิดสำนักงานนี้ครั้งถัดไป",
   "rail.planLends": "สำนักงานอื่นใช้แพ็กเกจของสำนักงานนี้ จึงคงแพ็กเกจของตัวเองไว้",
-  "rail.planFailed": "เปลี่ยนแพ็กเกจไม่ได้",
-  "canvas.officeCountsOne": "1 แผนก · {bots}",
-  "canvas.officeCounts": "{departments} แผนก · {bots}"
+  "rail.planFailed": "เปลี่ยนแพ็กเกจไม่ได้"
 }

@@ -49,6 +49,15 @@ describe("a published page's card", () => {
     } finally { root.unmount(); }
   });
 
+  it("says that the app was added by itself, only while its link works", () => {
+    for (const [state, shown] of [["live", true], ["unpublished", false]] as const) {
+      const { container, root } = render(page({ ...live.publishedPage!, state, visibility: "owner", added: true }));
+      try {
+        expect(container.textContent!.includes("Bake sale was added to your Published apps. Only you can open it.")).toBe(shown);
+      } finally { root.unmount(); }
+    }
+  });
+
   it("shows the title, the link and the usage; on the web Open and the link open a new tab; and it unpublishes the page", async () => {
     const { container, root, panel } = render(live);
     try {

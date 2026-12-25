@@ -8,6 +8,7 @@ import { instanceConfigs, NATIVE_DIR } from "../config.ts";
 import { TurnAuthenticationRefusedError, type RuntimeEvent } from "../contracts.ts";
 import { claudeSubagentFrame, createClaudeSubagents, handleClaudeUserFrame } from "./claude-subagents.ts";
 import { claudeLimitMessage } from "./claude-limits.ts";
+import { PLAN_HINT } from "./claude-plan-tool.ts";
 import { flushNativeLog } from "./native.ts";
 import { formatQuestionAnswers } from "../../shared/ask-question.ts";
 import { CONTROL_PLANE_FIXTURE, askAnswers, dumpedPid, fakeAsks, useClaudeTurns } from "../testing/claude-driver-turns.ts";
@@ -605,7 +606,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.prompt).toMatchObject({ type: "user", message: { role: "user", content: "the secret prompt" } });
     // The system prompt goes over the query's input, in the SDK's `initialize` request.
     expect(seen.argv).not.toContain("--append-system-prompt-file");
-    expect(seen.systemPrompt).toBe("You are Testy.");
+    expect(seen.systemPrompt).toBe(`You are Testy.\n\n${PLAN_HINT}`);
     expect(seen.argv).toContain("--session-id");
     expect(seen.env.ANTHROPIC_API_KEY).toBeUndefined();
     expect(seen.env.CLAUDECODE).toBeUndefined();
@@ -934,7 +935,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     await fx.recorder.until((e) => e.type === "turn.completed");
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
-    expect(seen.systemPrompt).toBe(system);
+    expect(seen.systemPrompt).toBe(`${system}\n\n${PLAN_HINT}`);
     expect(JSON.stringify(seen.argv)).not.toContain("room instructions");
     expect(JSON.stringify(seen.argv).length).toBeLessThan(8_000);
   });

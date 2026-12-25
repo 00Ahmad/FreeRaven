@@ -110,7 +110,26 @@ describe("the reads a finished turn makes", () => {
     const rows = c.office(1_160);
     expect(rows.map((row) => row.createdAt)).toEqual(rows.map((row) => row.createdAt).sort((a, b) => a - b));
     const { reads } = watching(() => c.office(1_160));
-    expect(reads.filter((read) => !/WHERE id = \?/.test(read.sql))).toHaveLength(1 + 3);
+    expect(reads.filter((read) => !/WHERE id = \?/.test(read.sql))).toHaveLength(1 + 1);
+  });
+
+  it.each([["user", true], ["outside", false]] as const)("a finished root's hand-off that ended before the time: %s root, included %s", async (kind, included) => {
+    dir = mkdtempSync(join(tmpdir(), "fr-coordinator-reads-"));
+    let now = 1_000;
+    const c = coordinator = createCoordinator({ dataDir: dir, host: { ...host, busy: () => false }, now: () => now, log: () => {} });
+    const completed = (id: string) => vi.waitFor(() => {
+      c.tick();
+      expect(c.all().find((row) => row.id === id)?.status).toBe("completed");
+    });
+    const lead = { botId: "a", threadId: "thread-a" };
+    c.beginTurn({ id: "goal", address: lead, brief: "Ship it", level: "ask", origin: kind === "user" ? { kind, request: "Ship it" } : { kind } });
+    const handed = c.enqueue(lead, "goal", undefined, { botId: "b", threadId: "thread-b" }, "Pull the numbers").node.id;
+    await completed(handed);
+    now = 5_000;
+    c.endTurn("goal", { ok: true, text: "done" });
+    await completed("goal");
+    expect(c.office(3_000).map((row) => row.id)).toEqual(included ? ["goal", handed] : ["goal"]);
+    expect(c.office(6_000)).toEqual([]);
   });
 
   it("no server code reads every assignment through the coordinator", () => {

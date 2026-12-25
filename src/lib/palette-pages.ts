@@ -2,7 +2,7 @@ import type { SignOutChoice } from "./sign-out-choice";
 
 export type PalettePageId =
   | "inbox" | "automations" | "apps" | "files" | "skills" | "skill-burgers" | "library" | "builder" | "botLibrary" | "vscode" | "keychain"
-  | "team-map" | "work" | "published-apps" | "team-files" | "announcements" | "settings"
+  | "team-map" | "work" | "project-map" | "published-apps" | "team-files" | "announcements" | "settings"
   | "new-chat" | "archived" | "shortcuts" | "about" | "sign-out";
 
 /** `signOut`: which of the account menu's Sign out the "sign-out" page runs. */

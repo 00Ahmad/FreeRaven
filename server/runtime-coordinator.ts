@@ -1,11 +1,12 @@
 import { join } from "node:path";
 
-import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, HandoffLimit, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, RoomAddress } from "./coordinator.ts";
+import type { BeginTurnRequest, Coordinator, CoordinatorHost, CoordinatorOptions, EnqueuedHandoff, HandoffLimit, HandoffOptions, HandoffView, HostTurnResult, LiveHandoffEdge, RoomAddress } from "./coordinator.ts";
 import { eventOrigin, OUTSIDE_EVENT, type WorkOrigin } from "./peer-provenance.ts";
 import { composeEnvelope, composeQuestion, composeReport, composeResume, composeRootTurn, continuationLine, envelopeNote } from "./runtime/envelope.ts";
 import { handoffLimits } from "./runtime/handoff-limits.ts";
 import { Runtime } from "./runtime/runtime.ts";
 import { importLegacyDelegations, importLegacyHandoffs, type LegacyThreadResolver } from "./runtime/import-legacy.ts";
+import { heldForNeeds, needReports, openNeeds, waitReceipt } from "./runtime/needs.ts";
 import { openRuntimeStore, type RuntimeStore } from "./runtime/store.ts";
 import { personOnly, requesterDecides, withDefault } from "./runtime/questions.ts";
 import { isStatusOnly, mayBeStatusOnly, statusReplyPrompt } from "./runtime/status-reply.ts";
@@ -292,7 +293,7 @@ export class RuntimeCoordinator implements Coordinator {
   }
 
   enqueue(source: RoomAddress, generation: string, parentId: string | undefined, target: RoomAddress, text: string,
-    options: HandoffOptions = {}): { node: HandoffView; duplicate: boolean } {
+    options: HandoffOptions = {}): EnqueuedHandoff {
     this.ready();
     const { rework = false, requestBatchKey, fanOut, thread } = options;
     const mode = options.mode ?? "work";
@@ -315,7 +316,7 @@ export class RuntimeCoordinator implements Coordinator {
     const siblings = this.store.children(parent.id);
     const existing = siblings.findLast(c => c.assignee.botId === target.botId && c.assignee.destination.groupId === target.groupId && c.brief === brief && c.mode === mode
       && (!own || c.assignee.destination.threadId === target.threadId));
-    if (existing && !(rework && isTerminal(existing))) return { node: view(existing, parent), duplicate: true };
+    if (existing && !(rework && isTerminal(existing))) return this.enqueued(existing, parent, true, options.waitsFor);
     const limited = this.handoffLimit?.refusal(target.botId, () => this.live().filter(a => a.parentId !== undefined).length, parent.origin.kind === "person" ? "user" : "outside");
     if (limited) throw new Error(limited);
     if (mode === "work" && !rework && !own && siblings.some(c => c.mode === "work" && kindOf(c.assignee.destination.groupId, parent) === kind &&
@@ -333,7 +334,7 @@ export class RuntimeCoordinator implements Coordinator {
       requester,
       assignee, mode, reply, brief: text, rework,
       ...(own ? { ownThread: true } : {}),
-      ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}),
+      ...(options.doneWhen ? { doneWhen: options.doneWhen } : {}), ...(options.waitsFor?.length ? { waitsFor: options.waitsFor } : {}),
       levels: { own: level.level, ...(level.chief !== undefined ? { chief: level.chief } : {}) },
       ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
       ...(target.groupId && requestBatchKey ? { batchKey: requestBatchKey } : {}),
@@ -343,7 +344,14 @@ export class RuntimeCoordinator implements Coordinator {
       if (result.outcome === "budget") throw new Error(TOTAL_BUDGET.test(result.reason) ? totalRefusal(this.runtime.limits.totalExecutions) : budgetRefusal(this.runtime.limits.requests));
       throw new Error(RUNTIME_DEPTH.test(result.reason) ? DEPTH : result.reason);
     }
-    return { node: view(result.assignment, parent), duplicate: result.duplicate };
+    return this.enqueued(result.assignment, parent, result.duplicate, options.waitsFor, result.droppedNeeds);
+  }
+
+  private enqueued(a: Assignment, parent: Assignment, duplicate: boolean, wanted: readonly string[] = [], dropped: readonly string[] = []): EnqueuedHandoff {
+    const waitNote = wanted.length === 0 ? undefined
+      : duplicate && !a.needs?.length ? "waits_for changes nothing about work already sent"
+      : waitReceipt(openNeeds(this.store, a).length, a.needs?.length ?? 0, dropped);
+    return { node: view(a, parent), duplicate, ...(waitNote ? { waitNote } : {}) };
   }
 
   status(id: string): StatusView | undefined {
@@ -372,11 +380,8 @@ export class RuntimeCoordinator implements Coordinator {
   office(since: number): Assignment[] {
     this.ready();
     const open = this.store.all({ openSince: since });
-    const rows = new Map(open.map((a) => [a.id, a]));
-    for (const a of open) {
-      if (!a.parentId && !isTerminal(a)) for (const row of this.store.all({ rootId: a.id })) rows.set(row.id, row);
-    }
-    return [...rows.values()].sort((a, b) => a.createdAt - b.createdAt);
+    const whole = open.filter((a) => !a.parentId && (!isTerminal(a) || a.origin.kind === "person")).map((a) => a.id);
+    return [...open, ...this.store.endedInTreesBefore(whole, since)].sort((a, b) => a.createdAt - b.createdAt);
   }
 
   private subtree(start: Assignment): Assignment[] {
@@ -586,7 +591,7 @@ export class RuntimeCoordinator implements Coordinator {
     for (const n of this.live()) {
       if (!n.parentId || n.reply === "none") continue;
       const parent = this.store.get(n.parentId);
-      if (parent && !isTerminal(parent) && this.direct(parent, threadId)) out.push(view(n, parent));
+      if (parent && !isTerminal(parent) && this.direct(parent, threadId)) out.push(this.shown(n, parent));
     }
     return out;
   }
@@ -625,7 +630,8 @@ export class RuntimeCoordinator implements Coordinator {
     const a = this.store.get(id);
     if (!a) return undefined;
     const parent = a.parentId ? this.store.get(a.parentId) : undefined;
-    return envelopeNote(composeEnvelope(a, this.host.names(this.project(a), parent && this.project(parent)), parent));
+    return envelopeNote(composeEnvelope(a, this.host.names(this.project(a), parent && this.project(parent)), parent,
+      needReports(this.store, a, (need, above) => this.host.names(this.project(need), above && this.project(above)).assignee)));
   }
 
   tick(): void {
@@ -769,22 +775,28 @@ export class RuntimeCoordinator implements Coordinator {
    * still to be answered in this one's conversation could only go on after it: neither is joined. */
   private answeredElsewhere(a: Assignment): Assignment | undefined {
     const share = this.host.shareAnswer;
-    if (!share || !a.parentId || a.mode === "notify" || a.rework || a.assignee.destination.groupId !== undefined) return undefined;
+    if (!share || !a.parentId || a.mode === "notify" || a.rework || a.needs?.length || a.assignee.destination.groupId !== undefined || this.holdsWork(a)) return undefined;
     const mine = this.project(a);
     // In the order they were asked, each still open when this one was asked.
     const rows = this.store.all({ openSince: a.createdAt });
     const at = rows.findIndex(o => o.id === a.id);
     return rows.slice(0, Math.max(at, 0))
-      .filter(o => o.parentId !== undefined && o.parentId !== a.parentId && !o.rework && o.mode === a.mode
+      .filter(o => o.parentId !== undefined && o.parentId !== a.parentId && !o.rework && !o.needs?.length && o.mode === a.mode
         && o.level === a.level && o.doneWhen === a.doneWhen
         && o.assignee.botId === a.assignee.botId && o.assignee.destination.groupId === undefined
         && (o.status === "completed" || (!isTerminal(o) && o.assignee.destination.threadId !== a.assignee.destination.threadId))
         && sameRequest(o.brief, a.brief))
-      .find(o => share(this.project(o), mine));
+      .find(o => share(this.project(o), mine) && !this.holdsWork(o));
+  }
+
+  /** Whether work in `a`'s tree is held until other work ends. A join there could close a circle of waits nobody sees: the
+   * held work's wait is in the tree, the join's only here. */
+  private holdsWork(a: Assignment): boolean {
+    return this.store.all({ rootId: a.rootId, nonTerminal: true }).some(row => openNeeds(this.store, row).length > 0);
   }
 
   /** Waits for the request `firstId` to be answered, keeping this one's turn out of the stall window, and ends with that
-   * answer. Undefined when it ends without one: this request is then worked on as usual. */
+   * answer. Undefined when it ends without one, or work in either tree is held until other work ends: this request is then worked on as usual. */
   private async joinAnswer(a: Assignment, firstId: string, signal: AbortSignal): Promise<RunResult | undefined> {
     this.log(`${a.id} joins ${firstId}: the same request to ${a.assignee.botId}`);
     // One listener for the whole wait, however long the first takes.
@@ -793,7 +805,7 @@ export class RuntimeCoordinator implements Coordinator {
       if (signal.aborted) return { kind: "failed", outcome: "stopped", text: "" };
       const first = this.store.get(firstId);
       if (first?.status === "completed") return { kind: "completed", text: `${JOINED_NOTE}\n${first.result.replace(`${JOINED_NOTE}\n`, "")}` };
-      if (!first || isTerminal(first)) return undefined;
+      if (!first || isTerminal(first) || this.holdsWork(a) || this.holdsWork(first)) return undefined;
       this.runtime.progress(a.id);
       await Promise.race([stopped, new Promise<void>(resolve => setTimeout(resolve, JOIN_POLL_MS))]);
     }
@@ -832,7 +844,12 @@ export class RuntimeCoordinator implements Coordinator {
   }
 
   private project(a: Assignment): HandoffView {
-    return view(a, a.parentId ? this.store.get(a.parentId) : undefined);
+    return this.shown(a, a.parentId ? this.store.get(a.parentId) : undefined);
+  }
+
+  private shown(a: Assignment, parent: Assignment | undefined): HandoffView {
+    const needs = openNeeds(this.store, a);
+    return { ...view(a, parent), ...(needs.length ? { heldFor: heldForNeeds(needs) } : {}) };
   }
 }
 

@@ -6876,7 +6876,6 @@
   "companyBackup.phase.validating": "ダウンロードしたバックアップを確認中…",
   "companyBackup.phase.preparing": "バックアップのプレビューを準備中…",
   "companyBackup.phase.ready": "バックアップの転送が完了しました。",
-  "canvas.description": "ボット、所属する部署、連携の仕組み。",
   "canvas.botCount": "{count} 体のボット",
   "canvas.botCountOne": "1 体のボット",
   "canvas.editBot": "{name} を編集",
@@ -13506,7 +13505,5 @@
   "rail.planFrom": "{name}と同じ",
   "rail.planNote": "このオフィスを次に開いたときに適用されます。",
   "rail.planLends": "他のオフィスがこのオフィスのプランを使っているため、独自のプランを維持します。",
-  "rail.planFailed": "プランを変更できませんでした。",
-  "canvas.officeCountsOne": "1部門 · {bots}",
-  "canvas.officeCounts": "{departments}部門 · {bots}"
+  "rail.planFailed": "プランを変更できませんでした。"
 }

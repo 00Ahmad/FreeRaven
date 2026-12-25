@@ -4818,7 +4818,5 @@
   "rail.planFrom": "{name} जैसा",
   "rail.planNote": "यह ऑफ़िस अगली बार खुलने पर लागू होगा।",
   "rail.planLends": "दूसरे ऑफ़िस इस ऑफ़िस का प्लान इस्तेमाल करते हैं, इसलिए इसका अपना प्लान बना रहता है।",
-  "rail.planFailed": "प्लान बदला नहीं जा सका।",
-  "canvas.officeCountsOne": "1 विभाग · {bots}",
-  "canvas.officeCounts": "{departments} विभाग · {bots}"
+  "rail.planFailed": "प्लान बदला नहीं जा सका।"
 }

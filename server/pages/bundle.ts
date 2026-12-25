@@ -135,8 +135,9 @@ export async function readContained(real: string, root: string): Promise<Buffer 
   }
 }
 
-/** The page at `requested`: one .html file (published as index.html), or a folder with index.html at its top. */
-export async function readPageBundle(requested: string, roots: readonly string[], limits = { bytes: PAGE_MAX_BYTES, files: PAGE_MAX_FILES }, options: { videos?: boolean; exactRoots?: boolean } = {}): Promise<PageBundle> {
+/** The page at `requested`: one .html file (published as index.html), or a folder with index.html at its top. `leaveOut`
+ * names entries at the folder's top that are no part of the page. */
+export async function readPageBundle(requested: string, roots: readonly string[], limits = { bytes: PAGE_MAX_BYTES, files: PAGE_MAX_FILES }, options: { videos?: boolean; exactRoots?: boolean; leaveOut?: readonly string[] } = {}): Promise<PageBundle> {
   const { target, root } = await locate(requested, roots, options.exactRoots);
   const info = await stat(target);
   if (info.isFile()) {
@@ -152,7 +153,7 @@ export async function readPageBundle(requested: string, roots: readonly string[]
   const walk = async (folder: string, depth: number): Promise<void> => {
     for (const name of (await readdir(folder)).sort()) {
       const full = join(folder, name);
-      if (inSecretFolder(full)) continue;
+      if (inSecretFolder(full) || (depth === 0 && options.leaveOut?.includes(name))) continue;
       const own = await lstat(full), path = relative(target, full).split(sep).join("/");
       if (name.startsWith(".")) { skipped.push({ path: own.isDirectory() ? `${path}/` : path, why: "hidden" }); continue; }
       // Every entry is resolved, not only links: a folder on the way swapped for a link while it is read resolves outside.

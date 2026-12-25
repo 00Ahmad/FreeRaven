@@ -4216,7 +4216,6 @@
   "companyBackup.phase.validating": "Đang kiểm tra bản sao lưu đã tải về…",
   "companyBackup.phase.preparing": "Đang chuẩn bị bản xem trước sao lưu…",
   "companyBackup.phase.ready": "Truyền tải sao lưu hoàn tất.",
-  "canvas.description": "Các bot của bạn, phòng ban của chúng và cách chúng cộng tác với nhau.",
   "canvas.botCount": "{count} bot",
   "canvas.botCountOne": "1 bot",
   "canvas.editBot": "Chỉnh sửa {name}",
@@ -7205,7 +7204,5 @@
   "rail.planFrom": "Giống {name}",
   "rail.planNote": "Áp dụng ở lần mở tiếp theo của văn phòng này.",
   "rail.planLends": "Các văn phòng khác dùng gói của văn phòng này nên nó giữ gói riêng.",
-  "rail.planFailed": "Không thể đổi gói.",
-  "canvas.officeCountsOne": "1 phòng ban · {bots}",
-  "canvas.officeCounts": "{departments} phòng ban · {bots}"
+  "rail.planFailed": "Không thể đổi gói."
 }

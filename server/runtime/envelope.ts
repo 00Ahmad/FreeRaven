@@ -4,6 +4,7 @@ import { HOST_FAULT_WHY, type HostFault } from "../host-fault.ts";
 import { CONSENT_RULE, escapeNotes, quoteInNote } from "../peer-provenance.ts";
 import { AUTHORITY, botWho, fromNote, type Authority } from "../provenance-label.ts";
 import { personOnly, requesterDecides, withDefault } from "./questions.ts";
+import type { NeedEnd, NeedReport } from "./needs.ts";
 import type { Assignment, EnvelopeNames, Level, OriginSource, TurnEvidence } from "./types.ts";
 
 /** Every envelope opens with this, the one note every line a bot reads carries; model text that imitates it is escaped. */
@@ -122,7 +123,16 @@ function answerLine(a: Assignment, names: EnvelopeNames): string {
   return `${asked}The person answered: "${answer}".`;
 }
 
-export function composeEnvelope(a: Assignment, names: EnvelopeNames, parent?: Assignment): string {
+const NEED_END: Record<NeedEnd, string> = {
+  finished: "finished", failed: "failed", stopped: "was stopped before it finished", unfinished: "has not finished", unknown: "is no longer on record",
+};
+
+function needsLine(needs: readonly NeedReport[]): string {
+  const ended = needs.map((need) => `${need.who === undefined ? "" : `@${label(need.who, "a teammate")}, `}assignment ${label(need.id, "unknown")}, ${NEED_END[need.end]}`);
+  return `This was to start after other work: ${ended.join("; ")}. Their results are not included here: if you need one the brief does not give you, or work that did not finish, say so in your reply.`;
+}
+
+export function composeEnvelope(a: Assignment, names: EnvelopeNames, parent?: Assignment, needs: readonly NeedReport[] = []): string {
   const requester = requesterLabel(a, names);
   const person = label(names.person, "the user");
   const id = label(a.id, "unknown");
@@ -137,6 +147,7 @@ export function composeEnvelope(a: Assignment, names: EnvelopeNames, parent?: As
       ];
   const doneWhen = quote(a.doneWhen, QUOTE_MAX);
   if (doneWhen) body.push(`Done when: "${doneWhen}".`);
+  if (needs.length) body.push(needsLine(needs));
   body.push("", `Brief from ${requester}:`, escapeEnvelope(a.brief));
   if (a.answer !== undefined) body.push("", answerLine(a, names));
   return body.join("\n");

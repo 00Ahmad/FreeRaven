@@ -73,6 +73,12 @@
           "done_when": {
             "type": "string"
           },
+          "waits_for": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "answers": {
             "type": "string"
           },

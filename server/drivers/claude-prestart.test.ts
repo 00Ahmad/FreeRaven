@@ -13,6 +13,7 @@ import { removeTempDir } from "../testing/cleanup.ts";
 import { ClaudeDriver } from "./claude.ts";
 import { claudePrestartTools } from "./claude-prestart.ts";
 import { CLAUDE_SESSION_TITLE } from "./claude-sdk.ts";
+import { PLAN_HINT } from "./claude-plan-tool.ts";
 import { PRESTART_IDLE_MS, armedIdleCount } from "./session-idle.ts";
 import { OWN_APPS_SERVER } from "../../shared/own-apps.ts";
 
@@ -183,7 +184,7 @@ describe("ClaudeDriver: a process started before the first message (fake CLI)", 
     expect(await started(threadId, 2, changed)).toBe(true);
     const second = await instance.adapter.sendTurn(turn(threadId, { ...changed, recoveryText: "earlier conversation" }));
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
-    expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === second.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: "second" }]);
+    expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === second.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: `second\n\n${PLAN_HINT}` }]);
     expect(recorder.events.find((e) => e.type === "session.started" && e.turnId === second.turnId)).toMatchObject({ rebuilt: true });
   });
 
@@ -217,7 +218,7 @@ describe("ClaudeDriver: a process started before the first message (fake CLI)", 
       vi.stubEnv("FAKE_CLAUDE_MODE", "happy");
       const retry = await instance.adapter.sendTurn(turn(threadId, changed));
       expect(await recorder.until((e) => e.type === "turn.completed" && e.turnId === retry.turnId)).toMatchObject({ ok: true });
-      expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === retry.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: "second" }]);
+      expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === retry.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: `second\n\n${PLAN_HINT}` }]);
       expect(recorder.events.find((e) => e.type === "session.started" && e.turnId === retry.turnId)).toMatchObject({ rebuilt: true });
     } finally {
       vi.unstubAllEnvs();
@@ -237,7 +238,7 @@ describe("ClaudeDriver: a process started before the first message (fake CLI)", 
     if (!initial || initial.type !== "session.started") throw new Error("adopted session missing");
     const second = await instance.adapter.sendTurn(turn(threadId, { system: "second", systemStable: "second", resumeCursor: initial.sessionId, recoveryText: "earlier conversation" }));
     await recorder.until((e) => e.type === "turn.completed" && e.turnId === second.turnId);
-    expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === second.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: "second" }]);
+    expect(recorder.events.filter((e) => e.type === "item.completed" && e.turnId === second.turnId && e.itemType === "assistant_text")).toMatchObject([{ text: `second\n\n${PLAN_HINT}` }]);
     expect(recorder.events.find((e) => e.type === "session.started" && e.turnId === second.turnId)).toMatchObject({ rebuilt: true });
   });
 

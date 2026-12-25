@@ -22,6 +22,7 @@ async function fakeApi(path: string) {
   await new Promise((resolve) => setTimeout(resolve, 5));
   if (path.startsWith("/.well-known/freeraven/environment")) return { environmentId: "fixture" };
   if (path.startsWith("/api/team-map")) return structuredClone(fixture.teamMap);
+  if (path.startsWith("/api/work")) return { now: Date.now(), goals: [] };
   if (path.startsWith("/api/computers/frames")) {
     if (!fixture.computersAnswer) return new Promise(() => {});
     return { computers: structuredClone(fixture.computers), configured: true, available: true, now: Date.now() };
@@ -44,6 +45,8 @@ vi.mock("./DesktopCapabilities", () => ({
 
 const { initialState } = await import("@/state/store");
 const { TeamMapPage } = await import("./TeamMapPage");
+const { OfficeProvider } = await import("./office/office-context");
+const map = () => createElement(OfficeProvider, null, createElement(TeamMapPage));
 
 const bot = (id: string, section: string, extra: Partial<Bot> = {}): Bot => ({
   id, threadId: `thread-${id}`, name: id, title: "", description: "", notifications: false, color: "green", unread: false,
@@ -107,7 +110,7 @@ for (const computers of [false, true]) {
     fixture.computers = computers ? [{ id: "chief", kind: "bot", name: "chief", botIds: ["chief"], state: "idle" }] : [];
     fixture.set({ ...initialState, bots: team(computers), sections: ["Sales", "Ops"] });
     const seen: Array<string | null> = [];
-    root.render(createElement(TeamMapPage));
+    root.render(map());
     await watch(200, seen);
     const shown = seen.filter((state): state is string => state !== null);
     expect(shown).toHaveLength(1);
@@ -119,7 +122,7 @@ for (const computers of [false, true]) {
 it("a bot working in the background remounts no card and moves nothing on the canvas", async () => {
   fixture.computers = [{ id: "chief", kind: "bot", name: "chief", botIds: ["chief"], state: "idle" }];
   fixture.set({ ...initialState, bots: team(true), sections: ["Sales", "Ops"] });
-  root.render(createElement(TeamMapPage));
+  root.render(map());
   const settling: Array<string | null> = [];
   await watch(200, settling);
   const cards = [...container.querySelectorAll("article")];
@@ -137,7 +140,7 @@ it("a bot working in the background remounts no card and moves nothing on the ca
 it("shows the teams anyway when the computers never answer", async () => {
   fixture.computersAnswer = false;
   fixture.set({ ...initialState, bots: team(true), sections: ["Sales", "Ops"] });
-  root.render(createElement(TeamMapPage));
+  root.render(map());
   const early: Array<string | null> = [];
   await watch(20, early);
   expect(early.at(-1)).toBeNull();
@@ -153,7 +156,7 @@ it("draws a line between bots that hand work to each other, labelled with what t
     running: [{ sourceBotId: "chief", targetBotId: "cy", threadId: "thread-cy" }],
   };
   fixture.set({ ...initialState, bots: team(false), sections: ["Sales", "Ops"] });
-  root.render(createElement(TeamMapPage));
+  root.render(map());
   await watch(200, []);
   const world = container.querySelector("[data-canvas-world]")!;
   const lines = [...world.querySelectorAll<SVGPathElement>("[data-handoff-line]")];

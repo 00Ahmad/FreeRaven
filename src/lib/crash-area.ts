@@ -6,13 +6,13 @@ export const CRASH_AREAS = [
   "BrowserDesktop", "BrowserPanel", "BrowserProfilesManager", "CloudAddDialog", "CommandAllowlistDialog",
   "ComputerFilesPane", "ComputerPanel", "CookieImportDialog", "DataPanel", "DesktopViewer", "EnginesSettings",
   "FilesView", "GrokMoveDialog", "ImportDialog", "InboxPanel", "KeyboardShortcutsModal",
-  "LiveDesktop", "LocalVmWorkspace", "MacLocalControl", "MarkdownFilePreview", "MenuMotion", "NewBotDialog",
-  "PhoneAppDialog", "PlacesRail", "PluginsPanel", "ProIntroduction", "PublishedAppsPage",
+  "LiveDesktop", "LocalVmWorkspace", "MacLocalControl", "MarkdownFilePreview", "MenuMotion", "NewBotDialog", "OfficeViews",
+  "PhoneAppDialog", "PlacesRail", "PluginsPanel", "ProIntroduction", "ProjectMapPage", "PublishedAppsPage",
   "RemoteAgentSettingsPanel", "RoomPanel", "RoutinesPage", "SavedWorkflowsCard", "ServerPairingCard",
   "SettingsModal", "ShareBotDialog", "ShareTemplateDialog", "SignedInSites", "SkillBurgersPage",
   "TailnetComputers", "TeamDialog", "TeamFilesPage", "TeamLibraryPanel", "TeamMapPage", "TeamSettingsDialog",
   "ToolPageShell", "TraceView", "TriggersPage", "VisibilitySection", "VoiceSettings", "VoiceSetupDialog",
-  "WebhookTrigger", "WhatChangedView", "WorksOnGrid",
+  "WebhookTrigger", "WhatChangedView", "WorkPage", "WorksOnGrid",
 ] as const;
 export type CrashArea = (typeof CRASH_AREAS)[number];
 

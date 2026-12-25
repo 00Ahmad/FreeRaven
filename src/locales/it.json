@@ -6730,7 +6730,6 @@
   "companyBackup.phase.validating": "Controllo del backup scaricato…",
   "companyBackup.phase.preparing": "Preparazione dell'anteprima del backup…",
   "companyBackup.phase.ready": "Trasferimento del backup completato.",
-  "canvas.description": "I tuoi bot, i loro reparti e come lavorano insieme.",
   "canvas.botCount": "{count} bot",
   "canvas.botCountOne": "1 bot",
   "canvas.editBot": "Modifica {name}",
@@ -13684,7 +13683,5 @@
   "rail.planFrom": "Come {name}",
   "rail.planNote": "Si applica alla prossima apertura di questo ufficio.",
   "rail.planLends": "Altri uffici usano il piano di questo, quindi mantiene il suo.",
-  "rail.planFailed": "Impossibile cambiare il piano.",
-  "canvas.officeCountsOne": "1 reparto · {bots}",
-  "canvas.officeCounts": "{departments} reparti · {bots}"
+  "rail.planFailed": "Impossibile cambiare il piano."
 }

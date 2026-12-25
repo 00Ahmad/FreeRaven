@@ -5285,7 +5285,6 @@
   "companyBackup.phase.validating": "Проверка скачанной резервной копии…",
   "companyBackup.phase.preparing": "Подготовка предпросмотра резервной копии…",
   "companyBackup.phase.ready": "Передача резервной копии завершена.",
-  "canvas.description": "Ваши боты, их отделы и то, как они работают вместе.",
   "canvas.botCount": "Ботов: {count}",
   "canvas.botCountOne": "1 бот",
   "canvas.editBot": "Изменить {name}",
@@ -8275,7 +8274,5 @@
   "rail.planFrom": "Как у «{name}»",
   "rail.planNote": "Применяется при следующем открытии этого офиса.",
   "rail.planLends": "Другие офисы используют тариф этого офиса, поэтому у него свой собственный.",
-  "rail.planFailed": "Не удалось изменить тариф.",
-  "canvas.officeCountsOne": "1 отдел · {bots}",
-  "canvas.officeCounts": "Отделов: {departments} · {bots}"
+  "rail.planFailed": "Не удалось изменить тариф."
 }

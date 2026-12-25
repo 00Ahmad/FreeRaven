@@ -691,6 +691,19 @@ describe("coordinate_bots", () => {
     }
   });
 
+  it("passes on the assignments the work waits for, and leaves the field out when none is named", async () => {
+    const { result, calls } = await coordinate({ ...BASE, waits_for: [" a1 ", "", "a2"] });
+    expect(result.isError).toBeFalsy();
+    expect(calls[0]!.body).toEqual({ botIds: ["bot-scout"], message: "Review the draft.", waits_for: ["a1", "a2"] });
+    expect((await coordinate({ ...BASE, waitsFor: ["a1"] })).calls[0]!.body.waits_for).toEqual(["a1"]);
+    for (const blank of [undefined, [], [""], null, ""]) expect((await coordinate({ ...BASE, waits_for: blank })).calls[0]!.body, JSON.stringify(blank)).toEqual({ botIds: ["bot-scout"], message: "Review the draft." });
+    for (const waits_for of ["a1", [1], Array.from({ length: 9 }, (_, i) => `a${i}`)]) {
+      const refused = await coordinate({ ...BASE, waits_for });
+      expect(refused.result.isError, JSON.stringify(waits_for)).toBe(true);
+      expect(refused.calls).toEqual([]);
+    }
+  });
+
   it("sends a 6,000-character brief whole, and refuses only past the engine's limit", async () => {
     const brief = "x".repeat(6_000);
     const { result, calls } = await coordinate({ ...BASE, message: brief });

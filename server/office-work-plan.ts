@@ -16,12 +16,12 @@ export function planOfMessage(message: Pick<Message, "kind" | "tool">): OfficePl
   return steps ? { steps, done: steps.filter((step) => step.state === "done").length, total: steps.length } : undefined;
 }
 
-/** The newest plan among the conversation's newest rows between `from` and `until`. */
-export function latestPlan(threadId: string, from: number, until = Number.MAX_SAFE_INTEGER): OfficePlan | undefined {
+/** The newest plan among the conversation's newest rows between `from` and `until`; by `botId` alone when given. */
+export function latestPlan(threadId: string, from: number, until = Number.MAX_SAFE_INTEGER, botId?: string): OfficePlan | undefined {
   const rows = prepared(
     `SELECT json FROM (SELECT json, kind, at, rowid AS row FROM messages WHERE thread_id = ? AND at >= ? AND at <= ? ORDER BY at DESC, rowid DESC LIMIT ${ROWS_SCANNED})
-     WHERE kind = 'activity' AND json_extract(json, '$.tool.input') LIKE '- [%' ORDER BY at DESC, row DESC LIMIT ${PLAN_ROWS_READ}`,
-  ).all(threadId, from, until) as Array<{ json: string }>;
+     WHERE kind = 'activity' AND json_extract(json, '$.tool.input') LIKE '- [%'${botId === undefined ? "" : " AND json_extract(json, '$.from.botId') = ?"} ORDER BY at DESC, row DESC LIMIT ${PLAN_ROWS_READ}`,
+  ).all(threadId, from, until, ...(botId === undefined ? [] : [botId])) as Array<{ json: string }>;
   for (const row of rows) {
     const plan = planOfMessage(JSON.parse(row.json) as Message);
     if (plan) return plan;

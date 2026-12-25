@@ -16,15 +16,15 @@ export interface ActivityContext {
 /** The bar, as runs of icons: a thin divider sits between runs. */
 export type ActivityRun = ActivityId[];
 
-/** The bar's icons in runs (chat and work, libraries and apps, bot tools, office tools). Team map is a button inside the Bullpen;
+/** The bar's icons in runs (chat and work, libraries and apps, bot tools, AI subscriptions and office tools). Team map is a button inside the Bullpen;
  * Announcements, Inbox, Settings, Extensions and the account are reached from the account menu, not from the bar. */
 export function activityLayout(context: ActivityContext): { top: ActivityRun[]; bottom: ActivityRun } {
   const web: ActivityId[] = context.advanced ? context.webPanels.map((panel) => `web-panel:${panel.id}` as const) : [];
   const runs: ActivityRun[] = [
     ["bullpen", "work"],
-    ["library", "cli", "apps", "ai"],
-    ["botLibrary", "builder", "automations", "skills", ...(context.skillBurger ? ["skill-burgers" as const] : []), "vscode", "keychain"],
-    [...(context.files ? ["files" as const] : []), "published-apps", ...(context.team ? ["team-files" as const] : []), ...web],
+    ["library", "cli", "apps", "published-apps"],
+    ["botLibrary", "builder", "skills", ...(context.skillBurger ? ["skill-burgers" as const] : []), "automations", "vscode", "keychain"],
+    [...(context.files ? ["files" as const] : []), "ai", ...(context.team ? ["team-files" as const] : []), ...web],
   ];
   return { top: runs.filter((run) => run.length > 0), bottom: [] };
 }

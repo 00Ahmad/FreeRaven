@@ -1,4 +1,4 @@
-import { Archive, Bot, Code2, FolderOpen, FolderTree, Wand, Inbox, Info, Keyboard, KeyRound, Library, LibraryBig, ListTodo, LogOut, Megaphone, MessageSquarePlus, Puzzle, Rocket, Settings, Sparkles, UsersRound, Zap, type LucideIcon } from "lucide-react";
+import { Archive, Bot, Code2, FolderOpen, FolderTree, Wand, Inbox, Info, Keyboard, KeyRound, Library, LibraryBig, ListTodo, LogOut, Megaphone, MessageSquarePlus, Puzzle, Rocket, Settings, Sparkles, UsersRound, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { useMemo } from "react";
 
 import { productName } from "@/lib/brand";
@@ -19,7 +19,7 @@ import { useSignOutChoice } from "./sign-out/use-sign-out-choice";
 
 export const PAGE_ICONS: Record<PalettePageId, LucideIcon> = {
   inbox: Inbox, automations: Zap, apps: Puzzle, files: FolderOpen, skills: Sparkles, "skill-burgers": Wand,
-  library: Library, builder: Bot, botLibrary: LibraryBig, vscode: Code2, keychain: KeyRound, "team-map": UsersRound, work: ListTodo, "published-apps": Rocket,
+  library: Library, builder: Bot, botLibrary: LibraryBig, vscode: Code2, keychain: KeyRound, "team-map": UsersRound, work: ListTodo, "project-map": Workflow, "published-apps": Rocket,
   "team-files": FolderTree, announcements: Megaphone, settings: Settings,
   "new-chat": MessageSquarePlus, archived: Archive, shortcuts: Keyboard, about: Info, "sign-out": LogOut,
 };
@@ -49,6 +49,7 @@ export function usePalettePages(): PalettePage[] {
       { id: "keychain", label: t("sidebar.nav.keychain") },
       { id: "team-map", label: t("sidebar.nav.teamMap") },
       { id: "work", label: t("work.title") },
+      { id: "project-map", label: t("office.projectMap") },
       { id: "published-apps", label: t("sidebar.nav.publishedApps") },
       team && { id: "team-files", label: t("sidebar.nav.teamFiles") },
       { id: "announcements", label: t("announcements.title") },
@@ -76,6 +77,7 @@ export function openPalettePage({ id, signOut }: PalettePage, dispatch: (action:
     case "library": case "builder": case "botLibrary": case "vscode": showToolsOverlay(id); return;
     case "team-map": dispatch({ type: "showTeamMap" }); return;
     case "work": dispatch({ type: "showWork" }); return;
+    case "project-map": dispatch({ type: "showProjectMap" }); return;
     case "published-apps": dispatch({ type: "showPublishedApps" }); return;
     case "team-files": dispatch({ type: "showTeamFiles" }); return;
     case "announcements": dispatch({ type: "showAnnouncements" }); return;

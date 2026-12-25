@@ -5232,7 +5232,5 @@
   "rail.planFrom": "Як у «{name}»",
   "rail.planNote": "Застосовується під час наступного відкриття цього офісу.",
   "rail.planLends": "Інші офіси використовують тариф цього офісу, тож він має власний.",
-  "rail.planFailed": "Не вдалося змінити тариф.",
-  "canvas.officeCountsOne": "1 відділ · {bots}",
-  "canvas.officeCounts": "Відділів: {departments} · {bots}"
+  "rail.planFailed": "Не вдалося змінити тариф."
 }

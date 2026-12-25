@@ -1,8 +1,8 @@
-import { CARD_HEIGHT, CARD_WIDTH, GAP, HEADER_HEIGHT, TEAM_PADDING, orderBots, type Point, type Tile } from "./team-canvas";
+import type { CardBox, Point, Tile } from "./team-canvas";
 import type { TeamGeometry } from "./team-canvas-computers";
-import type { TeamMapEdge, TeamMapSection } from "./team-map";
+import type { TeamMapEdge } from "./team-map";
 
-export interface CardBox extends Point { width: number; height: number }
+export type { CardBox };
 
 export interface HandoffLine {
   key: string;
@@ -10,39 +10,14 @@ export interface HandoffLine {
   path: string;
   /** A filled arrow at the receiving bot, for running and queued hand-offs. */
   arrow?: string;
-  /** Where the line's label sits: the middle of the curve. */
-  label: Point;
+  /** Where the line's label sits; absent when no spot along the line is free. */
+  label?: Point;
 }
 
-/** Spacer between the chiefs column and the members column when a team draws no computers. */
-const CHIEF_GAP = 40;
-
-/** Where each bot's card sits on the canvas, in world coordinates, for both team layouts. */
-export function botCardBoxes(
-  sections: TeamMapSection[],
-  tiles: Tile[],
-  geometries: Array<TeamGeometry | null>,
-  orders: Record<string, string[]>,
-): Map<string, CardBox> {
-  const boxes = new Map<string, CardBox>();
-  const place = (botId: string, x: number, y: number) => boxes.set(botId, { x, y, width: CARD_WIDTH, height: CARD_HEIGHT });
-  sections.forEach((section, index) => {
-    const tile = tiles[index], geometry = geometries[index];
-    if (!tile) return;
-    if (geometry) {
-      for (const card of geometry.cards) place(card.botId, tile.x + card.x, tile.y + card.y);
-      return;
-    }
-    const content = tile.height - HEADER_HEIGHT - TEAM_PADDING;
-    const columns = [section.chiefs, section.members].filter((column) => column.length > 0);
-    columns.forEach((column, columnIndex) => {
-      const height = column.length * (CARD_HEIGHT + GAP) - GAP;
-      const top = tile.y + HEADER_HEIGHT + (content - height) / 2;
-      const left = tile.x + TEAM_PADDING + columnIndex * (CARD_WIDTH + CHIEF_GAP);
-      orderBots(column, Object.hasOwn(orders, section.key) ? orders[section.key] : []).forEach((bot, row) => place(bot.id, left, top + row * (CARD_HEIGHT + GAP)));
-    });
-  });
-  return boxes;
+/** Where each bot's card sits on the canvas, in world coordinates, whatever layout its department has. */
+export function botCardBoxes(tiles: readonly Tile[], geometries: readonly TeamGeometry[]): Map<string, CardBox> {
+  return new Map(tiles.flatMap((tile, index) => geometries[index].cards.map(({ botId, x, y, width, height }) =>
+    [botId, { x: tile.x + x, y: tile.y + y, width, height }] as const)));
 }
 
 const DETOUR = 48;
@@ -104,8 +79,7 @@ function detours(from: CardBox, to: CardBox, blocking: CardBox[]): Curve[] {
 }
 
 /** A small filled triangle at the receiving end, pointing the way the work goes. */
-function arrowHead({ second, end, start }: Curve): string {
-  const from = second.x === end.x && second.y === end.y ? start : second;
+export function arrowHead(from: Point, end: Point): string {
   const length = Math.hypot(end.x - from.x, end.y - from.y) || 1;
   const dx = (end.x - from.x) / length, dy = (end.y - from.y) / length;
   const baseX = end.x - dx * ARROW_LENGTH, baseY = end.y - dy * ARROW_LENGTH;
@@ -113,13 +87,23 @@ function arrowHead({ second, end, start }: Curve): string {
   return `M ${round(end.x)} ${round(end.y)} L ${round(baseX - dy * ARROW_HALF_WIDTH)} ${round(baseY + dx * ARROW_HALF_WIDTH)} L ${round(baseX + dy * ARROW_HALF_WIDTH)} ${round(baseY - dx * ARROW_HALF_WIDTH)} Z`;
 }
 
+const LABEL = { width: 72, height: 20 };
+const LABEL_SPOTS = [0.5, 0.35, 0.65, 0.2, 0.8];
+
+function clearSpot(curve: Curve, boxes: readonly CardBox[]): Point | undefined {
+  const covers = (spot: Point) => boxes.some((box) => spot.x - LABEL.width / 2 < box.x + box.width && box.x < spot.x + LABEL.width / 2
+    && spot.y - LABEL.height / 2 < box.y + box.height && box.y < spot.y + LABEL.height / 2);
+  return LABEL_SPOTS.map((share) => curvePoint(curve, share)).find((spot) => !covers(spot));
+}
+
 /**
  * A curved line from the bot handing work on to the bot receiving it, edge to facing edge.
  * When that curve would run through another bot's card it goes around the cards instead,
  * on a way round that enters no card, its own two included.
  * Running and queued hand-offs end in an arrow at the receiving bot; a plain connection has none.
+ * `together`: two bots whose cards stand close, so a label that would cover a card is left out.
  */
-export function handoffLines(edges: TeamMapEdge[], boxes: Map<string, CardBox>): HandoffLine[] {
+export function handoffLines(edges: readonly TeamMapEdge[], boxes: ReadonlyMap<string, CardBox>, together: (edge: TeamMapEdge) => boolean = () => false): HandoffLine[] {
   return edges.flatMap((edge) => {
     const from = boxes.get(edge.sourceBotId), to = boxes.get(edge.targetBotId);
     if (!from || !to || edge.sourceBotId === edge.targetBotId) return [];
@@ -128,12 +112,13 @@ export function handoffLines(edges: TeamMapEdge[], boxes: Map<string, CardBox>):
     const blocking = others.filter((box) => crossesCards(direct, [box]));
     const curve = blocking.length ? detours(from, to, blocking).find((route) => !crossesCards(route, [from, to, ...others])) ?? direct : direct;
     const { start, first, second, end } = curve;
+    const label = together(edge) ? clearSpot(curve, [...boxes.values()]) : curvePoint(curve, 0.5);
     return [{
       key: `${edge.sourceBotId}:${edge.targetBotId}`,
       state: edge.state,
       path: `M ${start.x} ${start.y} C ${first.x} ${first.y} ${second.x} ${second.y} ${end.x} ${end.y}`,
-      ...(edge.state === "connected" ? {} : { arrow: arrowHead(curve) }),
-      label: curvePoint(curve, 0.5),
+      ...(edge.state === "connected" ? {} : { arrow: arrowHead(second.x === end.x && second.y === end.y ? start : second, end) }),
+      ...(label ? { label } : {}),
     }];
   });
 }

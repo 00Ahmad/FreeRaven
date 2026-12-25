@@ -19,7 +19,7 @@
         "src/components/ToolsOverlayGate.tsx"
       ],
       "qa": [
-        "Open an office -> the activity bar shows Bullpen, Team map, MCP library, CLI library, AI subscriptions, Bot Library, Bot Builder, Automations, Skills, Apps, VS Code, Keychain, Work, Published apps, Announcements, then Inbox/Settings/Extensions/Account at the foot",
+        "Open an office -> the activity bar shows Bullpen, Work, MCP library, CLI library, Apps, Published apps, Bot Library, Bot Builder, Skills, Skill maker, Automations, VS Code, Keychain, then AI subscriptions",
         "Focus the bar and press ArrowDown/ArrowUp/Home/End -> focus moves between icons and wraps",
         "Click each icon -> the matching view fills the main area and the icon shows as current (aria-current)",
         "Press Esc inside a tool overlay (MCP/CLI/AI/VS Code/Keychain/Builder/Library) -> the overlay closes and Bullpen returns",
@@ -553,11 +553,14 @@
       "id": "team-map",
       "name": "Team map",
       "kind": "area",
-      "summary": "A canvas of the team: departments, bots and computers as nodes with links, handoffs and tasks; compose a map of who does what.",
+      "summary": "A canvas of the team. One department shows its Chief in the middle and its bots around it, each with its task, live step, goal and progress; All departments shows every department side by side with links and hand-offs.",
       "entry": "Activity bar › Team map",
       "files": [
         "src/components/TeamMapPage.tsx",
         "src/components/TeamCanvas.tsx",
+        "src/components/team-map/",
+        "src/components/office/",
+        "src/lib/office/",
         "src/components/TeamCanvasDeptLinks.tsx",
         "src/components/MapComposer.tsx",
         "src/components/CanvasComputers.tsx",
@@ -580,16 +583,19 @@
         "server/remote-teammates.ts"
       ],
       "qa": [
-        "Click Team map -> the canvas shows departments, bots and computers",
+        "Pick a department in the menu at the top left -> only that department is on the map, with its Chief in the middle",
+        "Give a bot a task with several steps -> its card shows the task, the step it is on, the goal and a progress bar",
+        "Let a bot ask a yes or no question -> the card shows the buttons, and pressing one lets the bot go on",
+        "Pick All departments, then click a department's name -> the overview shows every department, then only that one",
         "Drag a bot between departments -> the move persists after reload",
-        "Open a department's people dialog -> members can be added/removed",
-        "Link two departments -> a link edge appears and the inter-department dialog describes it",
-        "Use the map composer to give a task -> a task chip appears on the target node"
+        "Use the map composer to give a task -> a task appears on that bot's card"
       ],
       "children": [],
       "tests": [
         "src/components/TeamMapPage.*.test.*",
         "src/components/TeamCanvas.*.test.*",
+        "src/components/office/*.test.*",
+        "src/lib/office/*.test.*",
         "src/components/Department*.test.*",
         "src/components/Department*.*.test.*",
         "src/components/InterDepartmentDialog.*.test.*",
@@ -1539,15 +1545,19 @@
       "id": "work",
       "name": "Work",
       "kind": "area",
-      "summary": "A page of the office's work items: goals and runs with state pills, progress and open items.",
+      "summary": "Everything the bots are working on, one department at a time: a list and a board of goals and tasks, a Project map of what waits for what, and a panel with everything about one task.",
       "entry": "Activity bar › Work",
       "files": [
         "src/components/work/",
+        "src/components/office/task-panel/",
+        "src/components/project-map/",
+        "src/lib/office/",
         "src/lib/office-work*.ts",
         "src/lib/working-time.ts",
         "src/components/WorkingIndicator.tsx",
         "shared/office-work.ts",
         "server/office-work*.ts",
+        "server/office-work/",
         "server/routes/work.ts",
         "server/routes/tasks.ts",
         "server/routes/today.ts",
@@ -1563,14 +1573,81 @@
       "qa": [
         "Open Work -> goals and runs are listed with state pills",
         "Start a task from a bot -> a row appears in Work with progress",
-        "Click a work row -> opens the conversation behind it",
+        "Press Open on a work row -> opens the conversation behind it",
         "Finish a task -> the row shows done"
       ],
-      "children": [],
+      "children": [
+        {
+          "id": "work-list-board",
+          "name": "List and board",
+          "kind": "feature",
+          "summary": "Goals with their plan and tasks as a list, or every task on a board of Needs attention, Working, Waiting and Finished.",
+          "entry": "Activity bar › Work",
+          "files": [
+            "src/components/work/",
+            "src/lib/office/work-*.ts"
+          ],
+          "tests": [
+            "src/components/work/*.test.*",
+            "src/lib/office/work-*.test.*"
+          ],
+          "qa": [
+            "Press Try again, or write to a Chief again in the same chat -> the new work joins the goal that chat already has",
+            "Open Work -> goals are listed with their steps, tasks and state",
+            "Switch to Board -> every task is in the column of its state",
+            "Pick This week or Last 30 days -> older finished work appears",
+            "Let a task fail -> it is under Needs attention with Try again",
+            "Finish a task one bot did alone -> it is listed under Single tasks"
+          ]
+        },
+        {
+          "id": "project-map",
+          "name": "Project map",
+          "kind": "feature",
+          "summary": "One flowchart per goal: who was handed what, which task waits for which, and what is holding things up.",
+          "entry": "Activity bar › Work › Project map",
+          "files": [
+            "src/components/project-map/",
+            "src/lib/office/project-map-*.ts"
+          ],
+          "tests": [
+            "src/components/project-map/*.test.*",
+            "src/lib/office/project-map-*.test.*"
+          ],
+          "qa": [
+            "Open Project map -> each goal is its own flowchart",
+            "Have a Chief hand out a task that waits for another -> a dashed line joins the two and the second task waits",
+            "Let the first task need you -> its line and Holding up turn orange",
+            "Turn on Show finished and Show files -> finished tasks and changed files appear"
+          ]
+        },
+        {
+          "id": "task-details",
+          "name": "Task details",
+          "kind": "feature",
+          "summary": "A panel about one task: its question, plan, scope, what it waits for, earlier tries, files, a message box and Stop.",
+          "entry": "Team map, Work or Project map › a task",
+          "files": [
+            "src/components/office/task-panel/",
+            "src/lib/office/task-details*.ts"
+          ],
+          "tests": [
+            "src/components/office/task-panel/*.test.*",
+            "src/lib/office/task-details*.test.*"
+          ],
+          "qa": [
+            "Click a task -> the panel shows its plan, scope and who handed it over",
+            "Answer a question in the panel -> the bot goes on and the question is gone",
+            "Send a message from the panel -> it arrives in that bot's chat",
+            "Stop a task -> only that task stops"
+          ]
+        }
+      ],
       "tests": [
         "src/lib/office-work*.test.*",
         "src/lib/working-time.test.*",
         "server/office-work*.test.*",
+        "server/office-work/*.test.*",
         "server/routes/work.test.*",
         "server/routes/today.test.*",
         "shared/today*.test.*",
@@ -1705,6 +1782,8 @@
         "shared/site.ts",
         "server/local-apps/",
         "server/pages/",
+        "server/finished-apps/",
+        "server/host/finished-apps-host.ts",
         "server/host/app-publisher.ts",
         "server/host/published-apps.ts",
         "server/host/netlify-sites.ts",
@@ -1734,6 +1813,7 @@
       "qa": [
         "Open Published apps -> published pages/apps are listed with thumbnails",
         "Open one -> it renders in a framed preview",
+        "Ask a department's Lead for a website -> once the whole team is finished the chat shows a card saying it was added as Only you; a later change updates the same app, and one you unpublish stays removed",
         "Unpublish a page -> it disappears from the list and its link stops working",
         "Set a custom domain in settings -> the domain status shows",
         "Open a local app -> it launches in its own window"
@@ -1750,6 +1830,8 @@
         "shared/publish-scrub.test.*",
         "server/host/app-publisher.test.*",
         "server/host/published-apps.test.*",
+        "server/finished-apps/*.test.*",
+        "server/finished-apps.e2e.test.ts",
         "server/host/netlify-sites.test.*",
         "server/routes/published-apps.test.*",
         "server/routes/published-pages.test.*",

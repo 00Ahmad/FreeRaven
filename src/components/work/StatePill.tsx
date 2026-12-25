@@ -1,13 +1,13 @@
-import type { OfficeRowState } from "../../../shared/office-work";
 import { cn } from "@/lib/cn";
-import { STATE_DOT, stateLabel } from "./work-words";
+import type { RowStatus } from "@/lib/office/status";
+import { statusDot, statusLabel } from "../office/office-words";
 
-export function StatePill({ state, count }: { state: OfficeRowState; count?: number }) {
+export function StatePill({ status, count }: { status: RowStatus; count: number }) {
   return (
-    <span data-work-state={state} className={cn("ui-chip shrink-0 bg-ink/[0.05] text-ink-secondary", state === "failed" && "text-danger")}>
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", STATE_DOT[state], state === "working" && "animate-pulse motion-reduce:animate-none")} />
-      <span className="truncate">{stateLabel(state)}</span>
-      {count !== undefined && <span className="tabular-nums">{count}</span>}
+    <span data-work-state={status} className="ui-chip shrink-0 gap-1.5 bg-ink/[0.05] text-ink-secondary">
+      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", statusDot(status), status === "working" && "animate-pulse motion-reduce:animate-none")} />
+      <span className="truncate">{statusLabel(status)}</span>
+      <span className="tabular-nums">{count}</span>
     </span>
   );
 }

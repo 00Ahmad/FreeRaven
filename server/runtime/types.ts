@@ -108,6 +108,8 @@ export interface Assignment {
   brief: string;
   /** The requester's own completion criterion, if it gave one. */
   doneWhen?: string;
+  /** Assignments of the same tree that must have ended before its first turn starts. */
+  needs?: string[];
   /** A root that is one step of a room goal run (the run's id): it neither parks nor continues in
    * place and is not run again after a restart. Never changed after begin. */
   goalRunId?: string;
@@ -237,6 +239,8 @@ export interface EnqueueRequest {
   reply?: Reply;
   brief: string;
   doneWhen?: string;
+  /** Assignments, by id, that must have ended before this one starts. */
+  waitsFor?: readonly string[];
   rework?: boolean;
   /** The requester's own level and, for a Chief lineage, the Chief
    * conversation's level, as the harness knows them. */
@@ -252,7 +256,8 @@ export interface EnqueueRequest {
 }
 
 export type EnqueueResult =
-  | { ok: true; assignment: Assignment; duplicate: boolean }
+  /** droppedNeeds: the `waitsFor` ids it does not wait for. */
+  | { ok: true; assignment: Assignment; duplicate: boolean; droppedNeeds?: string[] }
   | { ok: false; reason: string; outcome: "refused" | "budget" | "duplicate" };
 
 export interface RunInput {

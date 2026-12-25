@@ -6097,7 +6097,6 @@
   "companyBackup.phase.validating": "正在驗證已下載的備份…",
   "companyBackup.phase.preparing": "正在準備備份預覽…",
   "companyBackup.phase.ready": "備份傳輸完成。",
-  "canvas.description": "你的機器人、所屬部門，以及彼此的協作方式。",
   "canvas.botCount": "{count} 個機器人",
   "canvas.botCountOne": "1 個機器人",
   "canvas.editBot": "編輯 {name}",
@@ -13745,7 +13744,5 @@
   "rail.planFrom": "與 {name} 相同",
   "rail.planNote": "下次開啟此辦公室時生效。",
   "rail.planLends": "其他辦公室使用此辦公室的方案，因此它保留自己的方案。",
-  "rail.planFailed": "無法變更方案。",
-  "canvas.officeCountsOne": "1 個部門 · {bots}",
-  "canvas.officeCounts": "{departments} 個部門 · {bots}"
+  "rail.planFailed": "無法變更方案。"
 }

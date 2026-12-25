@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { CARD_HEIGHT, CARD_WIDTH, HEADER_HEIGHT, TEAM_PADDING, layoutTeams, teamSize } from "./team-canvas";
-import { LINK_WIDTH, MONITOR_HEIGHT, MONITOR_WIDTH, TREE_INDENT, bestColumns, polylinePath, teamGeometry } from "./team-canvas-computers";
+import { CARD_HEIGHT, CARD_WIDTH, HEADER_HEIGHT, TEAM_PADDING } from "./team-canvas";
+import { LINK_WIDTH, MONITOR_HEIGHT, MONITOR_WIDTH, TREE_INDENT, polylinePath, teamGeometry } from "./team-canvas-computers";
 import { computerForBot, haveParam, localFrameTime, teamComputersFor } from "./map-computers";
 import type { MapComputer } from "../../shared/map-computer";
-import type { TeamMapSection } from "./team-map";
 
 const bots = (prefix: string, count: number) => Array.from({ length: count }, (_, index) => ({ id: `${prefix}${index}`, name: `${prefix}${index}` }));
 const overlaps = (a: { x: number; y: number; width: number; height: number }, b: typeof a) =>
@@ -63,17 +62,6 @@ describe("computers on the team canvas", () => {
     expect(geometry.cards[0].y).toBe(HEADER_HEIGHT);
     expect(geometry.height).toBeGreaterThanOrEqual(HEADER_HEIGHT + MONITOR_HEIGHT + TEAM_PADDING);
     expect(geometry.tree).toEqual([]);
-  });
-
-  it("lays teams out in the column count that fits the window best, two by default", () => {
-    const wide = { width: 1200, height: 900 };
-    expect(bestColumns([wide, wide, wide, wide], { width: 1600, height: 900 })).toBe(2);
-    const tall = { width: 600, height: 1200 };
-    expect(bestColumns([tall, tall, tall, tall], { width: 1600, height: 900 })).toBe(4);
-    const sections: TeamMapSection[] = ["A", "B", "C"].map((key) => ({ key, name: key, chiefs: [], members: bots(key, 1) }));
-    const tiles = layoutTeams(sections, {}, { sizes: [tall, tall, tall], columns: 3 });
-    expect(tiles.map((tile) => [tile.x, tile.y])).toEqual([[40, 40], [40 + 600 + 56, 40], [40 + 2 * (600 + 56), 40]]);
-    expect(layoutTeams(sections, {})).toEqual(layoutTeams(sections, {}, { sizes: sections.map(teamSize), columns: 2 }));
   });
 
   it("draws polylines as SVG paths", () => {

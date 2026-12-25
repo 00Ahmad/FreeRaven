@@ -62,6 +62,12 @@ export function toolCallContextFromEnv(env: NodeJS.ProcessEnv): ToolCallContext 
   };
 }
 
+/** The given texts without the blank ones; undefined for anything but a list of texts. */
+function textList(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return [];
+  return Array.isArray(value) && value.every((item) => typeof item === "string") ? value.map((item) => item.trim()).filter(Boolean) : undefined;
+}
+
 const SIGN_IN_PLACES: Record<string, string> = {
   browser: "your built-in browser",
   local: "this computer",
@@ -257,6 +263,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     delete canonical.botIds;
     delete canonical.groupId;
     delete canonical.doneWhen;
+    delete canonical.waitsFor;
     if (canonical.bot_ids === undefined) canonical.bot_ids = args.botIds;
     // Both destination spellings are accepted and the documented group_id wins, but a blank group_id must not mask a
     // nonblank groupId from an older tool list.
@@ -265,6 +272,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
     // A non-text groupId still fails the check below, as it always has.
     if (snakeBlank && args.groupId != null && !(typeof args.groupId === "string" && args.groupId.trim() === "")) canonical.group_id = args.groupId;
     if (canonical.done_when === undefined) canonical.done_when = args.doneWhen;
+    const waitsFor = textList(canonical.waits_for ?? args.waitsFor);
     const ids = canonical.bot_ids;
     const optional = (key: string, type: "boolean" | "string") => canonical[key] === undefined || typeof canonical[key] === type;
     const usable = Array.isArray(ids) && ids.length > 0 && ids.every((id) => typeof id === "string")
@@ -272,11 +280,11 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
       && (canonical.thread === undefined || (typeof canonical.thread === "string" && /^[\w-]{1,128}$/.test(canonical.thread)))
       && (canonical.reply === undefined || canonical.reply === "resume" || canonical.reply === "none")
       && optional("consult", "boolean") && optional("in_my_folder", "boolean")
-      && optional("done_when", "string") && optional("reason", "string") && optional("title", "string") && optional("answers", "string")
+      && optional("done_when", "string") && optional("reason", "string") && optional("title", "string") && optional("answers", "string") && waitsFor !== undefined && waitsFor.length <= 8
       && (canonical.group_id === undefined || canonical.group_id === null || typeof canonical.group_id === "string") && (canonical.files === undefined || canonical.files === null || (Array.isArray(canonical.files) && canonical.files.every((path) => typeof path === "string") && canonical.files.filter((path) => path.trim()).length <= 5));
     if (!usable) {
       return {
-        text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; group_id, reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), done_when, answers and files (an array of at most 5 file paths) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
+        text: `coordinate_bots takes snake_case arguments: bot_ids (an array of 1-4 teammate ids) and message are required; group_id, reason, rework, title, thread ("standing", "new" or the id of a thread you opened on that teammate), reply ("resume" or "none"), consult (true or false), in_my_folder (true or false), done_when, waits_for (an array of at most 8 assignment ids from your receipts), answers and files (an array of at most 5 file paths) are optional. Received: ${Object.keys(args).join(", ") || "none"}.`,
         isError: true,
       };
     }
@@ -286,7 +294,7 @@ export async function callTool(called: string, input: Json, context: ToolCallCon
       rework: canonical.rework,
       thread: canonical.thread, reply: canonical.reply,
       title: typeof canonical.title === "string" && canonical.title.trim() ? canonical.title.trim() : undefined, consult: canonical.consult, inMyFolder: canonical.in_my_folder,
-      done_when: typeof canonical.done_when === "string" && canonical.done_when.trim() ? canonical.done_when.trim() : undefined,
+      done_when: typeof canonical.done_when === "string" && canonical.done_when.trim() ? canonical.done_when.trim() : undefined, waits_for: waitsFor?.length ? waitsFor : undefined,
       answers: typeof canonical.answers === "string" && canonical.answers.trim() ? canonical.answers.trim() : undefined, files: Array.isArray(canonical.files) && canonical.files.some((path) => path.trim()) ? canonical.files.filter((path) => path.trim()) : undefined,
     }) });
     return apiAnswer(answer.ok, answer.status, answer.body);

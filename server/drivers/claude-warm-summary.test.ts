@@ -12,6 +12,7 @@ import { ClaudeDriver } from "./claude.ts";
 import { readCostHistory, recordCostState } from "./claude-cost-history.ts";
 import type { KeepWarmContract } from "./claude-keepwarm.ts";
 import { claudeForks, PARKED_FORK_MS, parseWarmSummaryResult, warmSummaryPrompt, type WarmSummaryRun } from "./claude-warm-summary.ts";
+import { PLAN_HINT } from "./claude-plan-tool.ts";
 
 const FAKE_CLI = join(dirname(fileURLToPath(import.meta.url)), "..", "testing", "fake-claude-cli.ts");
 
@@ -171,7 +172,7 @@ describe("ClaudeDriver warm summary (fake CLI)", () => {
     expect(argv).toContain("--fork-session");
     expect(argv).not.toContain("--no-session-persistence");
     expect(argv[argv.indexOf("--model") + 1]).toBe("claude-sonnet-5");
-    expect(dump.systemPrompt).toBe("You are Editor.");
+    expect(dump.systemPrompt).toBe(`You are Editor.\n\n${PLAN_HINT}`);
     // The question tool is served in-process, and a summary's asks are refused.
     expect(dump.mcpConfig?.mcpServers?.ogb).toBeUndefined();
     expect(dump.settings.hooks).toEqual({ PreToolUse: [expect.objectContaining({ matcher: "*" })] });

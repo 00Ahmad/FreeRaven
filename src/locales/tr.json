@@ -4224,7 +4224,6 @@
   "companyBackup.phase.validating": "İndirilen yedek kontrol ediliyor…",
   "companyBackup.phase.preparing": "Yedek önizlemesi hazırlanıyor…",
   "companyBackup.phase.ready": "Yedek aktarımı tamamlandı.",
-  "canvas.description": "Botlarınız, departmanları ve birlikte nasıl çalıştıkları.",
   "canvas.botCount": "{count} bot",
   "canvas.botCountOne": "1 bot",
   "canvas.editBot": "{name} düzenle",
@@ -7025,7 +7024,5 @@
   "rail.planFrom": "{name} ile aynı",
   "rail.planNote": "Bu ofis bir sonraki açılışında geçerli olur.",
   "rail.planLends": "Diğer ofisler bu ofisin planını kullanıyor, bu yüzden kendi planını korur.",
-  "rail.planFailed": "Plan değiştirilemedi.",
-  "canvas.officeCountsOne": "1 departman · {bots}",
-  "canvas.officeCounts": "{departments} departman · {bots}"
+  "rail.planFailed": "Plan değiştirilemedi."
 }

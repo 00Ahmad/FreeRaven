@@ -6780,7 +6780,6 @@
   "companyBackup.phase.validating": "正在验证已下载的备份…",
   "companyBackup.phase.preparing": "正在准备备份预览…",
   "companyBackup.phase.ready": "备份传输完成。",
-  "canvas.description": "你的机器人、所属部门，以及彼此的协作方式。",
   "canvas.botCount": "{count} 个机器人",
   "canvas.botCountOne": "1 个机器人",
   "canvas.editBot": "编辑 {name}",
@@ -13024,7 +13023,5 @@
   "rail.planFrom": "与 {name} 相同",
   "rail.planNote": "下次打开此办公室时生效。",
   "rail.planLends": "其他办公室使用此办公室的套餐，因此它保留自己的套餐。",
-  "rail.planFailed": "无法更改套餐。",
-  "canvas.officeCountsOne": "1 个部门 · {bots}",
-  "canvas.officeCounts": "{departments} 个部门 · {bots}"
+  "rail.planFailed": "无法更改套餐。"
 }

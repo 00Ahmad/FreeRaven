@@ -5,6 +5,7 @@ import { redactSecretsInText } from "../../shared/redact.ts";
 import { hostFaultOf, retryCannotFix } from "../host-fault.ts";
 import { composeEnvelope } from "./envelope.ts";
 import { assignmentLevel } from "./level.ts";
+import { heldForNeeds, needReports, needsEndedAt, openNeeds, takeNeeds } from "./needs.ts";
 import type { RuntimeStore } from "./store.ts";
 import { answersSender, asking, awaited, childrenSince, settledSince, clip, continuations, CUT_TWICE, duration, isTerminal, loopStop, nextGuard, outwardDetail, ownsConversation, ownThread, path, restartNote, wakeOwner } from "./tree.ts";
 import { DEFAULT_LIMITS, STOPPED_BEFORE_RESUME, STOPPED_BEFORE_START, STOPPED_BY_USER, STOPPED_WITH_REQUEST, type Answerer, type Assignment, type Assignee, type Clock, type EndResult, type EnqueueRequest, type EnqueueResult, type EnvelopeNames,
@@ -259,10 +260,11 @@ export class Runtime {
     const chiefLineage = Boolean(req.requester.chief) || lineage.some(a => a.requester.chief === true);
     const { level, source } = this.level({ own: req.levels.own, chief: req.levels.chief, origin: (root ?? req).origin.kind, chiefLineage,
       driverKind: req.driverKind });
+    const waits = req.waitsFor?.length ? takeNeeds(this.store, parent ? this.store.all({ rootId: parent.rootId }) : [], lineage, req.waitsFor, reply !== "none") : undefined;
     const node: Assignment = {
       id: randomUUID(), rootId: parent ? parent.rootId : "", ...(parent ? { parentId: parent.id } : {}), depth: parent ? parent.depth + 1 : 0,
       origin: root ? root.origin : req.origin, requester: req.requester, assignee: target, mode,
-      reply, brief, ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}),
+      reply, brief, ...(req.doneWhen ? { doneWhen: req.doneWhen } : {}), ...(waits?.needs.length ? { needs: waits.needs } : {}),
       status: "queued", level, levelSource: source, executions: 0, restarts: 0, createdAt: now, lastActivityAt: now, result: "",
       rework: Boolean(req.rework), ...(req.approved !== undefined ? { approved: req.approved } : {}),
       ...(req.batchKey !== undefined ? { batchKey: req.batchKey } : {}), ...(req.fanOut !== undefined ? { fanOut: req.fanOut } : {}), version: 1,
@@ -276,7 +278,7 @@ export class Runtime {
       if (root?.budgets && !sameCall) { root.budgets.requests += 1; this.store.update(root); }
     });
     this.touch(node, ...root ? [root] : []);
-    return { ok: true, assignment: node, duplicate: false };
+    return { ok: true, assignment: node, duplicate: false, ...(waits?.dropped.length ? { droppedNeeds: waits.dropped } : {}) };
   }
 
   /** How soon the next tick() matters: "busy" while work may move without a call in here (a turn, a queued or resumable
@@ -285,7 +287,7 @@ export class Runtime {
     if (!this.opened) this.open();
     if (this.reportDue.size > 0) return "busy";
     const live = this.store.all({ nonTerminal: true });
-    if (live.some(n => n.status === "resume" || ((n.status === "queued" || n.status === "running") && !this.away(n)))) return "busy";
+    if (live.some(n => n.status === "resume" || ((n.status === "queued" || n.status === "running") && !this.away(n) && openNeeds(this.store, n).length === 0))) return "busy";
     if ([...this.turns.keys()].some(id => !live.some(n => n.id === id))) return "busy";
     return live.length > 0 ? "parked" : "idle";
   }
@@ -332,7 +334,8 @@ export class Runtime {
     for (const snapshot of [...live].sort((a, b) => b.depth - a.depth)) {
       const n = this.store.get(snapshot.id);
       if (!n || isTerminal(n)) continue;
-      if (n.status === "queued" && !n.continuation && !this.away(n) && now - Math.max(this.since(n.lastActivityAt), this.heldAway.get(n.id) ?? 0) > this.limits.queueMs) {
+      if (n.status === "queued" && !n.continuation && !this.away(n) && openNeeds(this.store, n).length === 0
+        && now - Math.max(this.since(n.lastActivityAt), this.heldAway.get(n.id) ?? 0, needsEndedAt(this.store, n)) > this.limits.queueMs) {
         this.cancelTree(n, n.executions > 0 ? "not resumed" : "never started", "failed", "expired");
       } else if (n.status === "needs_input" && this.inputExpires(n)) {
         this.chaseParked(n, now);
@@ -399,6 +402,8 @@ export class Runtime {
         this.touch(n);
         continue;
       }
+      const needs = openNeeds(this.store, n);
+      if (needs.length > 0) { this.held(n.id, heldForNeeds(needs)); continue; }
       const thread = n.assignee.destination.threadId;
       if (n.restart === "rerun" && this.store.hasOtherRootInThreadSince(thread, this.bootAt, n.rootId)) {
         this.cancelTree(n, RERUN_SUPERSEDED, "failed", "interrupted");
@@ -464,7 +469,7 @@ export class Runtime {
         turn,
         resumed: turn !== "first",
         restartNote: interruption ? "" : restartNote(n, children, child => this.names(child, n).assignee),
-        envelope: composeEnvelope(n, names, parent),
+        envelope: composeEnvelope(n, names, parent, needReports(this.store, n, (need, above) => this.names(need, above).assignee)),
         ...(n.answer !== undefined ? { answer: n.answer } : {}),
         ...(n.continuation ? { continuation: { note: n.continuation.note, ...(n.continuation.handoffPath ? { handoffPath: n.continuation.handoffPath } : {}) } } : {}),
         ...(settled.length ? { settled } : {}),

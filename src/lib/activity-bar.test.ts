@@ -6,12 +6,18 @@ const base: ActivityContext = { advanced: false, skillBurger: false, team: false
 const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, bottom]); };
 
 describe("activityLayout", () => {
-  it("puts Work under the Bullpen and Apps beside MCP and CLI, with nothing at the foot", () => {
+  it("puts Work under the Bullpen, both kinds of apps beside MCP and CLI, and AI subscriptions last, with nothing at the foot", () => {
     const { top, bottom } = activityLayout({ ...base, inbox: true });
     expect(top[0]).toEqual(["bullpen", "work"]);
-    expect(top[1]).toEqual(["library", "cli", "apps", "ai"]);
+    expect(top[1]).toEqual(["library", "cli", "apps", "published-apps"]);
+    expect(top[3]).toEqual(["ai"]);
     expect(top).toHaveLength(4);
     expect(bottom).toEqual([]);
+  });
+
+  it("puts Automations right under Skill maker, or under Skills while Skill maker is off", () => {
+    expect(activityLayout({ ...base, skillBurger: true }).top[2]).toEqual(["botLibrary", "builder", "skills", "skill-burgers", "automations", "vscode", "keychain"]);
+    expect(activityLayout(base).top[2]).toEqual(["botLibrary", "builder", "skills", "automations", "vscode", "keychain"]);
   });
 
   it("leaves out Team map, Announcements, Inbox, Settings, Extensions and the account", () => {

@@ -179,6 +179,13 @@
             "type": "string",
             "description": "Required outcome, up to 1000 characters."
           },
+          "waits_for": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Up to 8 assignment ids from your receipts for this request: the work starts once they have ended, so a whole plan can go out at once. It is told how they ended, not their results."
+          },
           "answers": {
             "type": "string",
             "description": "Only to answer a teammate's question: the assignment id its note names; message is the answer."

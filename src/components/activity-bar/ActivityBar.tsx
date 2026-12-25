@@ -26,12 +26,12 @@ const PANES: Partial<Record<ActivityId, ToolsOverlay>> = {
   library: "library", cli: "cli", ai: "ai", botLibrary: "botLibrary", builder: "builder", vscode: "vscode", keychain: "keychain",
 };
 
-const VIEWS: Partial<Record<ActivityId, { view: string; action: Action }>> = {
+const VIEWS: Partial<Record<ActivityId, { view: string; also?: string; action: Action }>> = {
   "team-map": { view: "team-map", action: { type: "showTeamMap" } },
   automations: { view: "routines", action: { type: "showRoutines", view: "list" } },
   skills: { view: "skills", action: { type: "showSkills" } },
   "skill-burgers": { view: "skill-burgers", action: { type: "showSkillBurgers" } },
-  work: { view: "work", action: { type: "showWork" } },
+  work: { view: "work", also: "project-map", action: { type: "showWork" } },
   files: { view: "files", action: { type: "showFiles" } },
   "published-apps": { view: "published-apps", action: { type: "showPublishedApps" } },
   "team-files": { view: "team-files", action: { type: "showTeamFiles" } },
@@ -117,7 +117,7 @@ export function ActivityBar() {
     if (id === "extensions") return false;
     if (id === "inbox") return inbox.open;
     if (id.startsWith("web-panel:")) return overlay === null && activeView === "web-panel" && webPanelId === id.slice(10);
-    return overlay === null && !pluginsOpen && activeView === VIEWS[id]?.view;
+    return overlay === null && !pluginsOpen && (activeView === VIEWS[id]?.view || activeView === VIEWS[id]?.also);
   };
 
   const open = (id: ActivityId) => {

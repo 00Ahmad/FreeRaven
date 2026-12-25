@@ -45,6 +45,15 @@ describe("a plan in a conversation", () => {
     expect(latestPlan(`plan-${randomUUID()}`, 0)).toBeUndefined();
   });
 
+  it("is one bot's own when a room's conversation holds several bots' plans", () => {
+    const threadId = `plan-${randomUUID()}`;
+    const by = (botId: string, message: Message) => ({ ...message, from: { botId, name: botId, color: "blue" } }) as Message;
+    importThread(threadId, [by("atlas", step("p1", 100, "TodoWrite", todos("pending"))), by("scout", step("p2", 200, "TodoWrite", todos("completed", "completed")))], "p2");
+    expect(latestPlan(threadId, 0, undefined, "atlas")).toMatchObject({ done: 0, total: 1 });
+    expect(latestPlan(threadId, 0, undefined, "scout")).toMatchObject({ done: 2, total: 2 });
+    expect(latestPlan(threadId, 0, undefined, "writer")).toBeUndefined();
+  });
+
   it("looks only at the conversation's newest rows", () => {
     const threadId = `plan-${randomUUID()}`;
     const chatter = Array.from({ length: 450 }, (_, i) => reply(`r${i}`, 200 + i, "talk"));

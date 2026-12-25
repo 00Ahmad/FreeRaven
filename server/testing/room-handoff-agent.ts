@@ -112,6 +112,8 @@ async function screenCalls(server: AgentsIntegration, count: number): Promise<Ar
 export interface RoomAgentSdk {
   sdkServers: readonly string[];
   sdkToolCall(server: string, name: string, args: Record<string, unknown>): Promise<{ ok: boolean; content: unknown }>;
+  /** Streams a tool call of the CLI's own that succeeded, such as TodoWrite. */
+  ownToolCall?(name: string, input: Record<string, unknown>): void;
   askPermission?(ask: { tool_name: string; input: Record<string, unknown> }): Promise<{ behavior?: string; message?: string }>;
 }
 
@@ -220,6 +222,8 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       // `server` names another server the turn mounted ("browser", or a person's own MCP server); `capture` { name: regex }
       // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step.
       const captured: Record<string, string> = {};
+      // `todos` [{ content, status }]: the plan the turn writes with TodoWrite before its steps.
+      if (Array.isArray(plan.todos) && !(resumed && !entry)) sdk?.ownToolCall?.("TodoWrite", { todos: plan.todos });
       for (const step of steps) {
         if (typeof step.delayMs === "number") await new Promise((resolve) => setTimeout(resolve, step.delayMs));
         const inProcess = step.server !== undefined && sdk?.sdkServers.includes(step.server) === true;

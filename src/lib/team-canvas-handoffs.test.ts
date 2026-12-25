@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { botCardBoxes, handoffLines, type CardBox } from "./team-canvas-handoffs";
-import { layoutTeams, teamSize } from "./team-canvas";
+import { compactGeometry } from "./team-canvas-compact";
+import { mapGeometries } from "./office/team-map-layout";
 import type { TeamMapSection } from "./team-map";
 
 const bot = (id: string, chiefOfStaff = false) => ({ id, name: id, chiefOfStaff });
@@ -8,25 +9,27 @@ const sales: TeamMapSection = { key: "Sales", name: "Sales", chiefs: [bot("chief
 const ops: TeamMapSection = { key: "Ops", name: "Ops", chiefs: [], members: [bot("cy")] };
 
 describe("botCardBoxes", () => {
-  it("places chiefs left of members, each column centred under the team header", () => {
-    const tiles = [{ key: "Sales", x: 100, y: 50, ...teamSize(sales) }];
-    const boxes = botCardBoxes([sales], tiles, [null], {});
-    expect(boxes.get("chief")).toEqual({ x: 120, y: 50 + 64 + 71, width: 236, height: 126 });
-    expect(boxes.get("ana")).toEqual({ x: 396, y: 114, width: 236, height: 126 });
-    expect(boxes.get("ben")).toEqual({ x: 396, y: 256, width: 236, height: 126 });
+  it("places the Chief above the members, under the team header", () => {
+    const geometry = compactGeometry(sales);
+    const boxes = botCardBoxes([{ key: "Sales", x: 100, y: 50, width: geometry.width, height: geometry.height }], [geometry]);
+    expect(boxes.get("chief")).toEqual({ x: 120, y: 114, width: 512, height: 126 });
+    expect(boxes.get("ana")).toEqual({ x: 120, y: 268, width: 236, height: 126 });
+    expect(boxes.get("ben")).toEqual({ x: 396, y: 268, width: 236, height: 126 });
   });
 
   it("follows the person's own card order and a team with members only", () => {
-    const tiles = layoutTeams([sales, ops], {});
-    const boxes = botCardBoxes([sales, ops], tiles, [null, null], { Sales: ["ben", "ana"] });
-    expect(boxes.get("ben")!.y).toBeLessThan(boxes.get("ana")!.y);
+    const tiles = [{ key: "Sales", x: 40, y: 40, width: 552, height: 374 }, { key: "Ops", x: 648, y: 40, width: 276, height: 210 }];
+    const boxes = botCardBoxes(tiles, mapGeometries({
+      sections: [sales, ops], alone: false, computers: [], heightOf: () => 126, orderOf: (key) => (key === "Sales" ? ["ben", "ana"] : []),
+    }));
+    expect(boxes.get("ben")!.x).toBeLessThan(boxes.get("ana")!.x);
     expect(boxes.get("cy")).toMatchObject({ x: tiles[1].x + 20, y: tiles[1].y + 64 });
   });
 
   it("uses the computer layout's own card spots when a team draws computers", () => {
     const tiles = [{ key: "Ops", x: 10, y: 20, width: 400, height: 300 }];
-    const geometry = { width: 400, height: 300, cards: [{ botId: "cy", x: 30, y: 90 }], monitors: [], links: [], tree: [] };
-    expect(botCardBoxes([ops], tiles, [geometry], {})).toEqual(new Map([["cy", { x: 40, y: 110, width: 236, height: 126 }]]));
+    const geometry = { width: 400, height: 300, cards: [{ botId: "cy", x: 30, y: 90, width: 236, height: 126 }], monitors: [], links: [], tree: [] };
+    expect(botCardBoxes(tiles, [geometry])).toEqual(new Map([["cy", { x: 40, y: 110, width: 236, height: 126 }]]));
   });
 });
 
@@ -49,7 +52,7 @@ describe("handoffLines", () => {
     expect(line.path).toBe("M 100 25 C 148 25 148 225 100 225");
     expect(line.arrow).toBe("M 100 225 L 109 220.5 L 109 229.5 Z");
     expect(line.label).toEqual({ x: 136, y: 125 });
-    expect(line.label.x).toBeGreaterThan(stack.get("b")!.x + stack.get("b")!.width);
+    expect(line.label!.x).toBeGreaterThan(stack.get("b")!.x + stack.get("b")!.width);
     expect(handoffLines([{ sourceBotId: "a", targetBotId: "b", state: "running" }], stack)[0].path).toBe("M 50 50 C 50 75 50 75 50 100");
   });
 

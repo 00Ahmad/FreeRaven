@@ -586,8 +586,8 @@ export function createBotLink(deps: BotLinkDeps) {
         // Masked here, before the runtime cuts the brief to its own size: a secret cut in half is no longer known as one.
         const brief = masks() ? redactSecretsInText(call.message) : call.message, doneWhen = call.doneWhen && masks() ? redactSecretsInText(call.doneWhen) : call.doneWhen;
         const masked = brief !== call.message || doneWhen !== call.doneWhen ? ` ${MASKED_TOLD}` : "";
-        const { node, duplicate } = coordinator.enqueue(context.address, context.generation, context.parentId, { botId: linked, threadId }, brief, {
-          mode, reply: call.reply === "none" ? "none" : "resume", thread: call.thread === "new" ? "new" : "standing", rework: call.rework, ...(doneWhen ? { doneWhen } : {}) });
+        const { node, duplicate, waitNote } = coordinator.enqueue(context.address, context.generation, context.parentId, { botId: linked, threadId }, brief, {
+          mode, reply: call.reply === "none" ? "none" : "resume", thread: call.thread === "new" ? "new" : "standing", rework: call.rework, ...(doneWhen ? { doneWhen } : {}), ...(call.waitsFor ? { waitsFor: call.waitsFor } : {}) });
         const returns = mode === "notify" ? "nothing comes back from it" : "its result will resume you";
         if (!duplicate && call.files?.length) deps.files?.crossed(node.id, "sent", { botId: context.sender.id, name: context.sender.name }, call.files);
         const files = call.files?.length && !deps.files ? " Its files were not sent: files do not cross to the other place here, so put what it needs in the message." : "";
@@ -600,8 +600,8 @@ export function createBotLink(deps: BotLinkDeps) {
         if (!online && roleOf(remote.peer) === "dialer" && !person) { const later = setTimeout(() => deps.kick(), backgroundWait + 50); later.unref?.(); }
         const told = !online && waking.has(remote.peer) ? `Finish your turn and tell the person ${place} is waking up for it.` : `Finish your turn and tell the person it waits for ${place}.`;
         receipts.push(receipt(remote, duplicate && node.status !== "queued" ? "injected" : "queued",
-          duplicate ? `already sent to ${remote.bot.name} on ${place}: it is ${node.status === "queued" ? "queued" : "under way"} and ${returns}`
-            : online ? `sent to ${remote.bot.name} on ${place}; ${returns}.${files}${masked}` : `${offlineNote(remote.peer, person)}; ${returns} then. ${told}${files}${masked}`,
+          (waitNote ? `${waitNote}; ` : "") + (duplicate ? `already sent to ${remote.bot.name} on ${place}: it is ${node.status === "queued" ? "queued" : "under way"} and ${returns}`
+            : online ? `sent to ${remote.bot.name} on ${place}; ${returns}.${files}${masked}` : `${offlineNote(remote.peer, person)}; ${returns} then. ${told}${files}${masked}`),
           { requestId: node.id }));
         if (!duplicate) {
           context.handed(node.id);

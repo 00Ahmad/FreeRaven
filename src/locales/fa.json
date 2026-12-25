@@ -2694,7 +2694,5 @@
   "rail.planFrom": "مثل {name}",
   "rail.planNote": "دفعه بعد که این دفتر باز شود اعمال می‌شود.",
   "rail.planLends": "دفترهای دیگر از طرح این دفتر استفاده می‌کنند، پس طرح خودش را نگه می‌دارد.",
-  "rail.planFailed": "تغییر طرح ممکن نشد.",
-  "canvas.officeCountsOne": "۱ بخش · {bots}",
-  "canvas.officeCounts": "{departments} بخش · {bots}"
+  "rail.planFailed": "تغییر طرح ممکن نشد."
 }

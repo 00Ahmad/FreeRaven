@@ -1,37 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fitTeams, layoutTeams, orderBots, parseBotOrders, parsePositions, reorderBot, teamSize, zoomAt, type Tile } from "./team-canvas";
-import type { TeamMapSection } from "./team-map";
-
-function section(key: string, chiefs = 0, members = 0): TeamMapSection {
-  return {
-    key,
-    name: key || "General",
-    chiefs: Array.from({ length: chiefs }, (_, index) => ({ id: `${key}-chief-${index}`, name: "Chief" })),
-    members: Array.from({ length: members }, (_, index) => ({ id: `${key}-member-${index}`, name: "Member" })),
-  };
-}
+import { fitTeams, orderBots, parseBotOrders, parsePositions, reorderBot, zoomAt, type Tile } from "./team-canvas";
+import { placeTeams } from "./team-canvas-pack";
 
 describe("team canvas geometry", () => {
-  it("sizes empty, single-column and Chief/member teams", () => {
-    expect(teamSize(section("Empty"))).toEqual({ width: 276, height: 210 });
-    expect(teamSize(section("Members", 0, 3))).toEqual({ width: 276, height: 494 });
-    expect(teamSize(section("Chiefs", 2))).toEqual({ width: 276, height: 352 });
-    expect(teamSize(section("Team", 1, 3))).toEqual({ width: 552, height: 494 });
-  });
-
-  it("uses the widest first column and tallest row while preserving saved positions", () => {
-    const sections = [section("A", 0, 1), section("B", 0, 3), section("C", 1, 1), section("D")];
-    const tiles = layoutTeams(sections, { C: { x: -80, y: 950 } });
-    expect(tiles.map(({ key, x, y }) => ({ key, x, y }))).toEqual([
-      { key: "A", x: 40, y: 40 },
-      { key: "B", x: 648, y: 40 },
-      { key: "C", x: -80, y: 950 },
-      { key: "D", x: 648, y: 590 },
-    ]);
-    expect(layoutTeams([], {})).toEqual([]);
-    expect(layoutTeams([section("constructor")], {})[0]).toMatchObject({ x: 40, y: 40 });
-  });
-
   it("fits negative coordinates with padding and centers the actual bounds", () => {
     const tiles: Tile[] = [
       { key: "A", x: -100, y: -200, width: 276, height: 210 },
@@ -82,7 +53,8 @@ describe("saved team positions", () => {
     expect(Object.hasOwn(positions, "__proto__")).toBe(true);
     expect(positions["__proto__"]).toEqual({ x: -10, y: 20 });
     expect(parsePositions(JSON.stringify(positions))).toEqual(positions);
-    expect(layoutTeams([section("__proto__"), section("constructor"), section("")], positions)
+    const size = { width: 276, height: 210 };
+    expect(placeTeams(["__proto__", "constructor", ""], [size, size, size], [0, 1, 0], positions)
       .map(({ x, y }) => ({ x, y }))).toEqual([{ x: -10, y: 20 }, { x: 30, y: 40 }, { x: 50, y: 60 }]);
   });
 });

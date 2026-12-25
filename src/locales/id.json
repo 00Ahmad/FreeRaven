@@ -6965,7 +6965,6 @@
   "companyBackup.phase.validating": "Memeriksa cadangan yang diunduh…",
   "companyBackup.phase.preparing": "Menyiapkan pratinjau cadangan…",
   "companyBackup.phase.ready": "Transfer cadangan selesai.",
-  "canvas.description": "Bot Anda, departemennya, dan cara mereka bekerja sama.",
   "canvas.botCount": "{count} bot",
   "canvas.botCountOne": "1 bot",
   "canvas.editBot": "Edit {name}",
@@ -13667,7 +13666,5 @@
   "rail.planFrom": "Sama seperti {name}",
   "rail.planNote": "Berlaku saat kantor ini dibuka berikutnya.",
   "rail.planLends": "Kantor lain memakai paket kantor ini, jadi ia tetap memakai paketnya sendiri.",
-  "rail.planFailed": "Tidak dapat mengubah paket.",
-  "canvas.officeCountsOne": "1 departemen · {bots}",
-  "canvas.officeCounts": "{departments} departemen · {bots}"
+  "rail.planFailed": "Tidak dapat mengubah paket."
 }

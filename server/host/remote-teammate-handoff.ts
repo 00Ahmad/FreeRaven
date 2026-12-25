@@ -148,12 +148,12 @@ export function createRemoteHandoff(deps: RemoteHandoffDeps) {
       }
       const threadId = `${botId}:${call.thread === "new" ? `${NEW_THREAD}${context.generation}:${receipts.length}` : context.address.threadId}`;
       try {
-        const { node, duplicate } = coordinator.enqueue(context.address, context.generation, context.parentId, { botId, threadId }, call.message, {
-          mode, reply: call.reply === "none" ? "none" : "resume", thread: call.thread === "new" ? "new" : "standing", rework: call.rework, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}) });
+        const { node, duplicate, waitNote } = coordinator.enqueue(context.address, context.generation, context.parentId, { botId, threadId }, call.message, {
+          mode, reply: call.reply === "none" ? "none" : "resume", thread: call.thread === "new" ? "new" : "standing", rework: call.rework, ...(call.doneWhen ? { doneWhen: call.doneWhen } : {}), ...(call.waitsFor ? { waitsFor: call.waitsFor } : {}) });
         const returns = mode === "notify" ? "nothing comes back from it" : "its reply will resume you";
         const files = call.files?.length ? " Its files were not sent: files do not reach other servers, so put what it needs in the message." : "";
         receipts.push(receipt(duplicate && node.status !== "queued" ? "injected" : "queued",
-          duplicate ? `already sent to ${teammate.name} on another server: ${returns}` : `sent to ${teammate.name} on another server; ${returns}.${files}`, { requestId: node.id }));
+          (waitNote ? `${waitNote}; ` : "") + (duplicate ? `already sent to ${teammate.name} on another server: ${returns}` : `sent to ${teammate.name} on another server; ${returns}.${files}`), { requestId: node.id }));
         if (!duplicate) context.handed(node.id);
         if (reworkKey && !duplicate) reworkSent.set(reworkKey, { count: (reworkSent.get(reworkKey)?.count ?? 0) + 1, at: now() });
       } catch (error) {

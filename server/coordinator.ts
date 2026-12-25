@@ -20,6 +20,8 @@ export type CoordinateBotsCall = {
   consult: boolean;
   inMyFolder?: boolean;
   doneWhen?: string;
+  /** Assignment ids of the same request that must have ended before this work starts. */
+  waitsFor?: string[];
   title?: string;
   projectId?: string;
   /** The assignment whose question the message answers, instead of new work. */
@@ -78,6 +80,8 @@ export interface HandoffView {
   cards?: string[];
   continuation?: { note: string; handoffPath?: string; count: number };
   goalRunId?: string;
+  /** Queued behind other work of its tree (`Assignment.needs`): what it waits for, in words. */
+  heldFor?: string;
 }
 
 export interface BeginTurnRequest {
@@ -123,8 +127,17 @@ export interface HandoffOptions {
   /** One call handing the same work to several teammates: it counts once against the request budget. */
   fanOut?: string;
   doneWhen?: string;
+  /** Assignment ids of the same tree that must have ended before this one starts; one that does not qualify is dropped. */
+  waitsFor?: readonly string[];
   /** The target is a new thread of the requester's own bot (start_thread with report_back). */
   ownThread?: boolean;
+}
+
+export interface EnqueuedHandoff {
+  node: HandoffView;
+  duplicate: boolean;
+  /** What became of `waitsFor`, in words for the receipt. */
+  waitNote?: string;
 }
 
 export type RoomAddress = Pick<HandoffView, "groupId" | "threadId" | "botId">;
@@ -205,12 +218,12 @@ export interface Coordinator {
   children(id: string): HandoffView[];
   /** A generation with no root is refused; throws an Error whose message is the typed refusal shown to the model. */
   enqueue(source: RoomAddress, generation: string, parentId: string | undefined, target: RoomAddress, text: string,
-    options?: HandoffOptions): { node: HandoffView; duplicate: boolean };
+    options?: HandoffOptions): EnqueuedHandoff;
   status(id: string): StatusView | undefined;
   /** Every assignment this conversation was given that was open at `since` or began after, with all handed out under it; rows oldest first. */
   job(threadId: string, since: number, botId?: string): { scopes: string[]; rows: Assignment[] };
-  /** Every assignment open at `since` or finished after it, with the whole tree of each root still open; oldest first.
-   * One read, plus one per open root. */
+  /** Every assignment open at `since` or finished after it; oldest first. Of those, each root that is still open or that a
+   * person asked for comes with its whole tree. */
   office(since: number): Assignment[];
   /** Undelivered inbox items for a polling requester, marked delivered. */
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] };

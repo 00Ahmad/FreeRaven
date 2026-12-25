@@ -53,6 +53,25 @@ describe("runtime store", () => {
     expect(() => store.update(assignment("ghost"))).toThrow(/does not exist/);
   });
 
+  it("reads what ended before a time in many trees, more than one batch of roots, and nothing of other trees", () => {
+    const store = open();
+    const roots = Array.from({ length: 501 }, (_, i) => assignment(`root-${i}`, { status: "completed", finishedAt: 9_000 }));
+    store.transaction(() => {
+      for (const root of roots) {
+        store.insert(root, { kind: "enqueued" });
+        store.insert(child(`${root.id}-early`, root, { status: "completed", finishedAt: 2_000 }), { kind: "enqueued" });
+      }
+      store.insert(child("late", roots[0]!, { status: "completed", finishedAt: 5_000 }), { kind: "enqueued" });
+      store.insert(child("open", roots[0]!), { kind: "enqueued" });
+    });
+    const asked = roots.filter((root) => root.id !== "root-7").map((root) => root.id);
+    const ids = (rootIds: string[]) => store.endedInTreesBefore(rootIds, 5_000).map((row) => row.id).sort();
+    expect(ids(asked)).toEqual(asked.map((id) => `${id}-early`).sort());
+    expect(ids(roots.map((root) => root.id))).toHaveLength(501);
+    expect(ids(["root-7"])).toEqual(["root-7-early"]);
+    expect(ids([])).toEqual([]);
+  });
+
   it("hands each reader its own copy of a row, and a changed row reads as its new text", () => {
     const store = open();
     const root = assignment("root", { status: "running" });

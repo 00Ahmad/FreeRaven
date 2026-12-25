@@ -7,6 +7,7 @@ import { type SendTurnInput } from "../contracts.ts";
 import { UNGATED_MCP_OUTPUT_TOKENS } from "../mcp-gate-config.ts";
 import { CLAUDE_BUNDLED_SKILL_LISTING } from "./claude-bundled-skills.ts";
 import { claudeHookSettings } from "./claude-hooks.ts";
+import { PLAN_HINT } from "./claude-plan-tool.ts";
 import { autoCompactWindow, hookTokenFile } from "./claude.ts";
 import { DEFER_TOOLS_ENV } from "./agents-claude-defer.ts";
 import { OWN_MCP_HTTP_ENV } from "./own-mcp-http.ts";
@@ -236,7 +237,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     const second = JSON.parse(readFileSync(dump, "utf8"));
     expect(second.pid).not.toBe(first.pid);
     expect(second.argv[second.argv.indexOf("--resume") + 1]).toBe(announced);
-    expect(first.systemPromptFile).toBe("You are Testy.");
+    expect(first.systemPromptFile).toBe(`You are Testy.\n\n${PLAN_HINT}`);
     expect(second.systemPromptFile).toBe(first.systemPromptFile);
     const sent = readFileSync(prompts, "utf8").trim().split("\n").map((line) => JSON.parse(line));
     expect(sent[1].message.content).toMatch(/^<system-reminder>\nThis part of your instructions changes from turn to turn/);
@@ -302,7 +303,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
 
     const seen = JSON.parse(readFileSync(dump, "utf8"));
     // the fake folds the first message's volatile note into systemPrompt: the file itself is the stable half
-    expect(seen.systemPrompt).toBe("You are Testy.\n\nYour memory:\nlikes tea");
+    expect(seen.systemPrompt).toBe(`You are Testy.\n\n${PLAN_HINT}\n\nYour memory:\nlikes tea`);
     const content = seen.prompt.message.content;
     const text = typeof content === "string" ? content : content.map((c: any) => c.text ?? "").join("");
     expect(text).toContain("<system-reminder>");
@@ -368,7 +369,7 @@ describe("ClaudeDriver turns (fake CLI)", () => {
     expect(seen.systemPromptSnapshot).toBeNull();
     expect(seen.argv).not.toContain("--resume");
     expect(seen.argv).toContain("--session-id");
-    expect(seen.systemPromptFile).toBe("Always answer MARK_V2.");
+    expect(seen.systemPromptFile).toBe(`Always answer MARK_V2.\n\n${PLAN_HINT}`);
     const content = seen.prompt.message.content;
     expect(typeof content === "string" ? content : content.map((c: any) => c.text ?? "").join("")).toBe(rebuild);
     expect(fx.recorder.events.filter((e) => e.type === "session.started").at(-1)).toMatchObject({ rebuilt: true });

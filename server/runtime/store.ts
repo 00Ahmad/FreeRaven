@@ -49,6 +49,7 @@ const assignmentSchema = z.object({
   reply: z.enum(["resume", "poll", "none"]),
   brief: z.string(),
   doneWhen: z.string().optional(),
+  needs: z.array(z.string()).optional(),
   goalRunId: z.string().optional(),
   status: z.enum(["queued", "running", "needs_input", "waiting", "resume", "completed", "failed", "cancelled"]),
   outcome: z.enum(["done", "needs_input", "cap_continued", "stalled", "interrupted", "budget", "provider_error", "denied",
@@ -96,6 +97,8 @@ export interface RuntimeStore {
   /** `openSince`: only rows not finished before that time. */
   all(filter?: { rootId?: string; nonTerminal?: boolean; ownerThreadId?: string; assignee?: { botId: string; threadId: string };
     assigneeThreadId?: string; roots?: boolean; openSince?: number }): Assignment[];
+  /** What `all({ openSince: time })` leaves out of these roots' trees: the rows that finished before `time`. */
+  endedInTreesBefore(rootIds: readonly string[], time: number): Assignment[];
   unreportedTerminalIds(): string[];
   hasOtherRootInThreadSince(threadId: string, since: number, rootId: string): boolean;
   insert(a: Assignment, event: { kind: EventKind; detail?: string; at?: number }): void;
@@ -114,6 +117,7 @@ export interface RuntimeStore {
 const terminalList = TERMINAL.map(s => `'${s}'`).join(", ");
 /** SQLite uses a partial index only for a WHERE that repeats its term, so assignments_live and all({ nonTerminal }) share this. */
 const LIVE = `status NOT IN (${terminalList})`;
+const ROOTS_PER_READ = 500;
 
 const SCHEMA = `
   CREATE TABLE IF NOT EXISTS assignments (
@@ -257,6 +261,8 @@ export function openRuntimeStore(path: string): RuntimeStore {
     children: db.prepare("SELECT id, json FROM assignments WHERE parent_id = ? ORDER BY created_at, rowid"),
     unreportedTerminalIds: db.prepare(`SELECT id FROM assignments WHERE status IN (${terminalList})
       AND json_type(json, '$.reportedAt') IS NULL ORDER BY created_at, rowid`),
+    endedInTreesBefore: db.prepare(`SELECT id, json FROM assignments
+      WHERE root_id IN (${Array.from({ length: ROOTS_PER_READ }, () => "?").join(", ")}) AND finished_at < ? ORDER BY created_at, rowid`),
     hasOtherRootInThreadSince: db.prepare(`SELECT 1 FROM assignments
       WHERE assignee_thread_id = ? AND created_at >= ? AND root_id <> ? LIMIT 1`),
     insert: db.prepare(`INSERT INTO assignments (id, root_id, parent_id, status, requester_thread_id, requester_run_id,
@@ -344,6 +350,16 @@ export function openRuntimeStore(path: string): RuntimeStore {
       if (filter.openSince !== undefined) { where.push("(finished_at IS NULL OR finished_at >= ?)"); params.push(filter.openSince); }
       const sql = `SELECT id, json FROM assignments${where.length ? ` WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at, rowid`;
       return timeBlocking("runtimeReads", () => (listing(sql).all(...params) as Row[]).map(readAssignment));
+    },
+    endedInTreesBefore(rootIds, time) {
+      return timeBlocking("runtimeReads", () => {
+        const rows: Row[] = [];
+        for (let at = 0; at < rootIds.length; at += ROOTS_PER_READ) {
+          const batch = Array.from({ length: ROOTS_PER_READ }, (_, i) => rootIds[at + i] ?? null);
+          rows.push(...statements.endedInTreesBefore.all(...batch, time) as Row[]);
+        }
+        return rows.map(readAssignment);
+      });
     },
     unreportedTerminalIds() {
       return timeBlocking("runtimeReads", () => statements.unreportedTerminalIds.all().map(row => String(row.id)));
