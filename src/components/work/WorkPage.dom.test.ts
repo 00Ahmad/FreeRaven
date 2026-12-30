@@ -26,7 +26,7 @@ const { BotEditorStore, initialState } = await import("@/state/store");
 const { OfficeProvider } = await import("../office/office-context");
 const { chooseOffice, forgetOfficeChoice, officeChoice, OFFICE_VIEW_KEY } = await import("@/lib/office/view-choice");
 const { WorkPage } = await import("./WorkPage");
-const { WORK_POLL_MS } = await import("./use-office-work");
+const { LIVE_POLL_MS } = await import("../office/use-live-read");
 const { PAGE_ROWS } = await import("./use-paged");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -102,14 +102,15 @@ it("lists what needs the person first, with the question, and the finished work'
   const finished = find('[data-work-row="d"]')!;
   expect(host.querySelector(`#${CSS.escape(fold.getAttribute("aria-controls")!)}`)!.contains(finished)).toBe(true);
   expect(finished.textContent).toContain("Draft is ready.");
-  expect(finished.querySelector("[data-open-chat]")!.textContent).toBe("Result, Write the post");
+  expect(finished.querySelector("[data-open-chat]")!.textContent).toBe("Open chat, Write the post");
   await press(finished.querySelector("[data-open-chat]"));
   expect(fixture.open).toHaveBeenLastCalledWith({ botId: "builder", threadId: "t-d" });
 });
 
 it("opens the lead's conversation from Open <lead>", async () => {
   await render(view([launch()]));
-  expect(find("[data-open-lead]")!.textContent).toBe("Open Rex");
+  expect(find("[data-open-lead]")!.textContent).toBe("Open chat");
+  expect(find("[data-open-lead]")!.getAttribute("aria-label")).toBe("Open chat with Rex");
   await press(find("[data-open-lead]"));
   expect(fixture.open).toHaveBeenLastCalledWith({ botId: "rex", threadId: "t-lead" });
 });
@@ -256,8 +257,8 @@ it("shows the same work as a board, with a count for every column", async () => 
   expect(find("[data-work-goal]")).toBeNull();
   const column = (id: string) => find(`[data-board-column="${id}"]`)!;
   const cards = (id: string) => attrs("[data-board-card]", "data-board-card", column(id));
-  expect(["attention", "working", "waiting", "finished"].map(cards)).toEqual([["sound", "post", "banner", "saves-2"], ["level2"], ["test"], ["art", "level1", "alone"]]);
-  expect(text("[data-board-column] h3")).toEqual(["Needs attention4", "Working1", "Waiting1", "Finished3"]);
+  expect(["todo", "progress", "done", "qa", "approved"].map(cards)).toEqual([["test"], ["sound", "post", "banner", "saves-2", "level2"], ["art", "level1", "alone"], [], []]);
+  expect(text("[data-board-column] h3 > span")).toEqual(["To do1", "In progress5", "Done3", "QA0", "Approved0"]);
   const sound = find('[data-board-card="sound"]')!, level = find('[data-board-card="level2"]')!;
   expect(sound.textContent).toContain("Is the shorter sound OK?");
   expect(text("[data-holding-up]", sound)).toEqual(["Holding up 1 task"]);
@@ -274,7 +275,8 @@ it("shows the same work as a board, with a count for every column", async () => 
 it("heads a department's board with its Chief, and a goal's with the goal", async () => {
   await render(officeWorkFixture());
   await choose({ department: GAME, layout: "board" });
-  expect(text("[data-board-head] h2, [data-board-head] p")).toEqual([GAME, "Chief: Rex · 3 goals · 1 of 6 tasks done"]);
+  expect(text("[data-board-head] h2, [data-board-head] p")).toEqual([GAME, "Chief: Rex · 3 goals · 0 of 5 approved"]);
+  expect(find("[data-open-chief]")!.getAttribute("aria-label")).toBe("Open chat with Rex");
   await press(find("[data-open-chief]"));
   expect(fixture.open).toHaveBeenLastCalledWith({ botId: "rex", threadId: "thread-rex" });
   await choose({ department: MARKETING });
@@ -287,7 +289,7 @@ it("heads a department's board with its Chief, and a goal's with the goal", asyn
 it("gives every empty column its own words", async () => {
   await render(view([goal("g", "Goal", [row("g", { state: "waiting" }), row("task")])]));
   await choose({ layout: "board" });
-  expect(text("[data-column-empty]")).toEqual(["Nothing needs you", "Nothing is waiting", "Nothing finished yet"]);
+  expect(text("[data-column-empty]")).toEqual(["Nothing is waiting to start", "Nothing finished yet", "No QA bot in this team. Approve finished work yourself.", "Nothing approved yet"]);
 });
 
 it("reads another range and keeps range and layout for the next visit", async () => {
@@ -313,13 +315,19 @@ it("tells an empty office from a department with nothing in it", async () => {
   expect([find("[data-work-empty]"), text("[data-work-none]")]).toEqual([null, ["No goals here yet."]]);
 });
 
-it("waits quietly for the first read, and never calls an unread office empty", async () => {
+it("waits quietly for the first read, never calls an unread office empty, and says plainly when it can't be read until Try again works", async () => {
   await render("slow");
   expect([find("[data-work-loading]")!.textContent, find("[data-work-empty]")]).toEqual(["", null]);
   await act(async () => { vi.advanceTimersByTime(300); });
   expect(find("[data-work-loading]")!.textContent).toBe("Loading…");
-  await render(null, "offline");
-  expect([find("[data-work-loading]"), find("[data-work-empty]"), find("[role=alert]")]).toEqual([null, null, null]);
+  await render(null, "connect ECONNREFUSED");
+  expect([find("[data-work-loading]"), find("[data-work-empty]")]).toEqual([null, null]);
+  expect(find("[role=alert]")!.textContent).toBe("Can't reach FreeRaven right now. Live states are greyed out until it answers again.Try again");
+  expect(find("[data-live-stale]")).not.toBeNull();
+  fixture.fail = null;
+  fixture.view = view([]);
+  await press(find("[role=alert] button"));
+  expect([find("[role=alert]"), find("[data-live-stale]"), find("[data-work-empty]") !== null]).toEqual([null, null, true]);
 });
 
 it("draws a long list a page at a time and never puts a button inside another", async () => {
@@ -333,18 +341,18 @@ it("draws a long list a page at a time and never puts a button inside another", 
   expect([rowsOf("g").length, more()]).toEqual([120, null]);
   expect(host.querySelector("button button, button a")).toBeNull();
   await choose({ layout: "board" });
-  expect(text('[data-board-column="working"] [data-column-count]')).toEqual(["120"]);
+  expect(text('[data-board-column="progress"] [data-column-count]')).toEqual(["121"]);
   expect(host.querySelector("button button, button a")).toBeNull();
 });
 
 it("polls every 3 seconds in the background and stops when closed", async () => {
   await render(view([]));
-  expect(fixture.calls).toEqual([{ path: "/api/work", init: undefined }]);
-  await act(async () => { vi.advanceTimersByTime(WORK_POLL_MS); });
-  expect(fixture.calls.at(-1)).toEqual({ path: "/api/work", init: { background: true } });
+  expect(fixture.calls).toEqual([{ path: "/api/work", init: expect.not.objectContaining({ background: true }) }]);
+  await act(async () => { vi.advanceTimersByTime(LIVE_POLL_MS); });
+  expect(fixture.calls.at(-1)).toEqual({ path: "/api/work", init: expect.objectContaining({ background: true }) });
   act(() => root.unmount());
   const seen = fixture.calls.length;
-  vi.advanceTimersByTime(WORK_POLL_MS * 3);
+  vi.advanceTimersByTime(LIVE_POLL_MS * 3);
   expect(fixture.calls).toHaveLength(seen);
   root = createRoot(host);
 });

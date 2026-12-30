@@ -15,9 +15,9 @@ export const stateLabel = (state: OfficeRowState): string => t(STATE_KEY[state])
 
 export const STATE_DOT: Record<OfficeRowState, string> = {
   "needs-you": "bg-warning",
-  working: "bg-accent",
+  working: "bg-success",
   waiting: "bg-ink-tertiary",
-  done: "bg-success",
+  done: "bg-ink-secondary",
   failed: "bg-danger",
   stopped: "bg-ink-tertiary",
 };

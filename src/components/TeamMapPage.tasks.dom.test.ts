@@ -97,3 +97,9 @@ it("draws no task line or bar on a card the server sent no task for, as on today
   await open({});
   expect(container.querySelector("[data-bot-task]")).toBeNull();
 });
+
+it("names each card for a screen reader with its status and what it is on", async () => {
+  await open({ tasks: [{ botId: "ana", threadId: "thread-ana", task: "Draft the launch post" }] });
+  expect(card("ana").getAttribute("aria-label")).toBe("ana, Working: Draft the launch post");
+  expect(card("ben").getAttribute("aria-label")).toBe("ben, Working");
+});

@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import { answerAction } from "./answer";
-import { departmentsAsking, departmentSummaries, findRow, goalsIn, shownDepartment, singlesIn } from "./departments";
+import { departmentSummaries, findRow, goalsIn, rowNeighbours, shownDepartment, singlesIn } from "./departments";
 import { heldUpBy, neededBy, openNeeds } from "./dependencies";
-import { NOW, officeWorkFixture, plan, row } from "./office-work-fixture";
-import { messageAction, stopRow, tryAgainAction } from "./row-actions";
+import { goal, NOW, officeWorkFixture, plan, row } from "./office-work-fixture";
+import { checkedBy, messageAction, stopRow, tryAgainAction } from "./row-actions";
 import { currentStep, needsAttention, QUIET_AFTER_MS, quietMs, rowStatus } from "./status";
 
 const view = officeWorkFixture();
@@ -51,8 +51,6 @@ describe("departments", () => {
     expect(singlesIn(view, "Game development")).toEqual([]);
     const summaries = departmentSummaries(sections, view);
     expect(summaries.map((each) => [each.goals, each.needsYou])).toEqual([[3, 1], [1, 1]]);
-    expect(departmentsAsking(summaries, "Game development").map((each) => each.key)).toEqual(["Marketing"]);
-    expect(departmentsAsking(summaries, null)).toEqual([]);
   });
   it("shows the person's pick while it exists, and the only department in use before they pick", () => {
     expect(shownDepartment("Marketing", sections)).toBe("Marketing");
@@ -61,6 +59,17 @@ describe("departments", () => {
     expect(shownDepartment(undefined, [...sections.slice(0, 1), { key: "", bots: 0 }])).toBe("Game development");
     expect(shownDepartment(null, sections.slice(0, 1))).toBeNull();
     expect(shownDepartment("", [{ key: "", bots: 0 }, sections[0]!])).toBe("");
+  });
+});
+
+describe("previous and next task", () => {
+  it("steps through the goal's own tasks in order, past a try that was replaced, and stops at either end", () => {
+    expect(rowNeighbours(view, "space")).toEqual({ next: "level1" });
+    expect(rowNeighbours(view, "level1")).toEqual({ previous: "space", next: "level2" });
+    expect(rowNeighbours(view, "test")).toEqual({ previous: "sound" });
+    expect(rowNeighbours(view, "bugs")).toEqual({ next: "saves-2" });
+    expect(rowNeighbours(view, "alone")).toEqual({});
+    expect(rowNeighbours(view, "gone")).toEqual({});
   });
 });
 
@@ -95,5 +104,16 @@ describe("answers and actions", () => {
     expect(tryAgainAction(at("banner").row, at("banner").goal, "Again")).toEqual({ type: "send", botId: "maya", threadId: "t-spring", text: "Again" });
     expect(tryAgainAction(at("saves-1").row, at("saves-1").goal, "Again")).toBeUndefined();
     expect(tryAgainAction(at("level2").row, at("level2").goal, "Again")).toBeUndefined();
+  });
+  it("runs a failed QA check again with the QA bot in the check's own conversation, not with the bot that was checked", () => {
+    const qa = { botId: "qa", name: "QA" };
+    const work = row("level3", { botId: "builder", state: "done", review: { state: "checking", by: qa } });
+    const check = row("check", { botId: "qa", threadId: "t-qa-level3", parentId: "level3", state: "failed", task: "Check level 3" });
+    const handedBack = row("again", { botId: "builder", parentId: "level3", state: "failed" });
+    const shipped = goal("level3", "Level 3", [work, check, handedBack]);
+    expect(checkedBy(check, shipped)).toBe(work);
+    expect(checkedBy(handedBack, shipped)).toBeUndefined();
+    expect(tryAgainAction(check, shipped, "Again")).toEqual({ type: "send", botId: "qa", threadId: "t-qa-level3", text: "Again" });
+    expect(tryAgainAction(handedBack, shipped, "Again")).toEqual({ type: "send", botId: "builder", threadId: "t-level3", text: "Again" });
   });
 });

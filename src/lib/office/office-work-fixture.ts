@@ -27,16 +27,16 @@ export function goal(id: string, title: string, rows: OfficeWorkRow[], patch: Pa
 
 const handed = (by: string, parentId: string) => ({ parentId, handedBy: { botId: by, name: by[0]!.toUpperCase() + by.slice(1) } });
 
-/** Two departments with goals of their own, one goal they share, a quiet bot, a failure that was sent again, a question,
- * an approval, rows nobody here may open and a finished single task. */
+/** Two departments with goals of their own, one goal they share, a quiet bot, a failure that was sent again, a question
+ * the first goal is stuck on, an approval, rows nobody here may open and a finished single task. */
 export function officeWorkFixture(): OfficeWorkView {
   const game = goal("space", "Build Space Runner", [
     row("space", { botId: "rex", task: "Build Space Runner", state: "waiting", threadId: "t-space", plan: plan(3, "Plan the game", "Draw the hero", "Build level 1", "Build level 2 and the sounds", "Test it", "Publish") }),
     row("level1", { botId: "builder", ...handed("rex", "space"), task: "Build level 1", state: "done", finishedAt: NOW - 25 * MIN, result: "Level 1 plays from start to finish.", files: ["levels/one.json"] }),
     row("level2", { botId: "builder", ...handed("rex", "space"), task: "Build level 2", scope: "Build level 2.\nTen platforms, three enemies.", doneWhen: "It can be finished in two minutes.", plan: plan(2, "Lay out the platforms", "Place the coins", "Adding enemies", "Balance it"), revisions: 1, files: ["levels/two.json", "enemies.ts"] }),
-    row("sound", { botId: "audio", ...handed("rex", "space"), task: "Make the jump sound", state: "needs-you", question: "Is the shorter sound OK?", plan: plan(2, "Record", "Trim", "Export"), ask: { kind: "question", threadId: "t-sound", requestId: "ask-sound", text: "Is the shorter sound OK?", options: ["Yes", "No"], typed: true } }),
+    row("sound", { botId: "audio", ...handed("rex", "space"), task: "Make the jump sound", state: "needs-you", stateSince: NOW - 25 * MIN, question: "Is the shorter sound OK?", plan: plan(2, "Record", "Trim", "Export"), ask: { kind: "question", threadId: "t-sound", requestId: "ask-sound", text: "Is the shorter sound OK?", options: ["Yes", "No"], typed: true } }),
     row("test", { botId: "tester", ...handed("rex", "space"), task: "Test both levels", state: "waiting", startedAt: undefined, plan: plan(0, "Play level 1", "Play level 2", "Report"), needs: ["level2", "sound"] }),
-  ], { state: "needs-you", plan: plan(3, "Plan the game", "Draw the hero", "Build level 1", "Build level 2 and the sounds", "Test it", "Publish"), hidden: 1 });
+  ], { state: "needs-you", plan: plan(3, "Plan the game", "Draw the hero", "Build level 1", "Build level 2 and the sounds", "Test it", "Publish"), hidden: 1, blocking: ["space", "sound"] });
   const bugs = goal("bugs", "Fix bugs in Puzzle Island", [
     row("bugs", { botId: "rex", task: "Fix bugs in Puzzle Island", state: "waiting", threadId: "t-bugs" }),
     row("saves-1", { botId: "coder", ...handed("rex", "bugs"), threadId: "t-saves", task: "Fix the lost saves", state: "failed", finishedAt: NOW - 20 * MIN, result: "The build broke.", replacedBy: "saves-2" }),

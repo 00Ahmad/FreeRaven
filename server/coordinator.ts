@@ -219,12 +219,16 @@ export interface Coordinator {
   /** A generation with no root is refused; throws an Error whose message is the typed refusal shown to the model. */
   enqueue(source: RoomAddress, generation: string, parentId: string | undefined, target: RoomAddress, text: string,
     options?: HandoffOptions): EnqueuedHandoff;
+  /** A check or a fix of the completed row `rowId`, admitted under it in `target`'s conversation; nothing comes back to
+   * the row. Throws an Error whose message says why it was refused. */
+  followUp(rowId: string, target: RoomAddress, text: string, options: { requester: Requester; rework?: boolean }): HandoffView;
   status(id: string): StatusView | undefined;
   /** Every assignment this conversation was given that was open at `since` or began after, with all handed out under it; rows oldest first. */
   job(threadId: string, since: number, botId?: string): { scopes: string[]; rows: Assignment[] };
   /** Every assignment open at `since` or finished after it; oldest first. Of those, each root that is still open or that a
    * person asked for comes with its whole tree. */
   office(since: number): Assignment[];
+  row(id: string): Assignment | undefined;
   /** Undelivered inbox items for a polling requester, marked delivered. */
   poll(owner: Owner): { items: StatusView["inbox"]; assignments: HandoffView[] };
   /** Non-terminal work the conversation in this thread is waiting on, rooms included. */
@@ -293,6 +297,8 @@ export interface CoordinatorOptions {
   legacyThreads?: LegacyThreadResolver;
   /** After every write to the assignment store, so a host that ticks only when work is due can tick again. */
   wrote?: () => void;
+  /** After each row written, with the row as written. Runs inside the runtime's write: it must not write assignments. */
+  updated?: (row: Assignment) => void;
   /** What a turn a restart cut ends with in place of starting again, or null (runtime/runtime.ts RuntimeOptions). */
   restartCut?: (threadId: string, startedAt: number | undefined) => string | null;
 }

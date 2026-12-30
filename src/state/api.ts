@@ -19,7 +19,12 @@ export class ApiError extends Error {
   }
 }
 
-type ApiInit = RequestInit & { timeoutMs?: number; background?: boolean };
+/** The version of a read the page holds: the ETag of its last answer, sent back as If-None-Match. */
+export interface ReadVersion { etag: string | null }
+/** What a versioned read returns when the server says the page's copy is still current (304). */
+export const NOT_MODIFIED: unique symbol = Symbol("not modified");
+
+type ApiInit = RequestInit & { timeoutMs?: number; background?: boolean; version?: ReadVersion };
 /** Background reads waiting for a hidden page to show again, one per path: a poll that ticks while hidden asks once. */
 const heldReads = new Map<string, Promise<unknown>>();
 
@@ -27,8 +32,10 @@ const heldReads = new Map<string, Promise<unknown>>();
  * instead, src/lib/cloud-power.ts) and the home doesn't count it as someone using it. Anything else wakes it. While the
  * page is hidden (a background tab, a minimized window) a background request waits until it shows again, so a page out of
  * sight never reaches a Cloud home on its own: a Cloud home asleep is woken by any request that reaches it. */
-export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
-  const { timeoutMs, signal, background, headers, ...rest } = init ?? {};
+export function api<T = any>(path: string, init: ApiInit & { version: ReadVersion }): Promise<T | typeof NOT_MODIFIED>;
+export function api<T = any>(path: string, init?: ApiInit): Promise<T>;
+export async function api<T = any>(path: string, init?: ApiInit): Promise<T | typeof NOT_MODIFIED> {
+  const { timeoutMs, signal, background, headers, version, ...rest } = init ?? {};
   if (background && pageHidden()) return heldUntilShown<T>(path, init!);
   if (cloudAsleep()) {
     if (background) throw new ApiError("My Cloud is asleep", 503, { error: "asleep" });
@@ -36,6 +43,7 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   }
   const sent = new Headers(headers ?? { "content-type": "application/json" });
   if (background) sent.set(BACKGROUND_HEADER, "1");
+  if (version?.etag) sent.set("if-none-match", version.etag);
   // A write, or whatever made the server refuse, may have changed who is signed in or what they may do: no session
   // answer from before it is served again.
   const writes = (rest.method ?? "GET").toUpperCase() !== "GET";
@@ -51,6 +59,8 @@ export async function api<T = any>(path: string, init?: ApiInit): Promise<T> {
   }).finally(() => { if (writes) forgetSharedSession(); });
   if (res.status === 401 || res.status === 403) forgetSharedSession();
   if (asleepAnswer(res)) markCloudAsleep();
+  if (version && res.status === 304) return NOT_MODIFIED;
+  if (version) version.etag = res.ok ? res.headers.get("etag") : null;
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     const error = body?.error;

@@ -30,6 +30,37 @@ export type OfficeAsk =
   | { kind: "reply"; threadId: string; text: string }
   | { kind: "open"; threadId: string; text: string; why: "password" | "sign-in" | "connect" | "review" | "question" };
 
+/** One thing a reviewer checked, as it marked it. */
+export interface WorkReviewCheck {
+  text: string;
+  state: "pass" | "fail" | "todo";
+}
+
+/** A done row's check.
+ * - `waiting`: done, and handed to the department's QA bot, which has not started on it.
+ * - `checking`: the QA bot is on it.
+ * - `approved`: the QA bot or the person approved it.
+ * - `sent-back`: sent back to the bot that did it, with `reason`. The row doing the fix carries the same review while it
+ *   is unfinished, and the sent-back row names it in `replacedBy`. */
+export interface WorkReview {
+  state: "waiting" | "checking" | "approved" | "sent-back";
+  /** Who approved or sent it back; for `waiting` and `checking`, the QA bot it was handed to. */
+  by?: { botId: string; name: string } | { person: true; name?: string };
+  /** When it entered this state, on the server's clock. */
+  at?: number;
+  /** Why it was sent back, as the reviewer wrote it. */
+  reason?: string;
+  checks?: WorkReviewCheck[];
+}
+
+/** POST /api/work/review: the person's own verdict on one done row. `undo` takes back an approval only; `reason` is
+ * required for `send-back`. Answers `{ ok: true, review }`, the row's review afterwards (absent once an undo leaves none). */
+export interface WorkReviewRequest {
+  rowId: string;
+  action: "approve" | "undo" | "send-back";
+  reason?: string;
+}
+
 /** One assignment of a goal's tree, described only when the reader may open its conversation. Every id a row names
  * (`parentId`, `handedBy`, `needs`, `replacedBy`) belongs to a row this reader is also given. */
 export interface OfficeWorkRow {
@@ -62,10 +93,16 @@ export interface OfficeWorkRow {
   plan?: OfficePlan;
   /** How many times this work was sent back to the same bot in the same conversation, this row included. */
   revisions?: number;
-  /** Set on a failed or stopped row that was sent again: the row that took its place. */
+  /** Set on a failed or stopped row that was sent again, or on a done row sent back for a fix: the row that took its place. */
   replacedBy?: string;
+  /** Where the check of a done row stands. Absent until it is checked: in a department with no QA bot it stays absent
+   * until the person approves. Never set on a stopped row. */
+  review?: WorkReview;
   /** When its turn last showed activity, on the server's clock. */
   lastActivityAt?: number;
+  /** When it last moved, on the server's clock: an open row's last progress (a turn's activity, a hand-off, a teammate's
+   * report, a question), a finished row's end. How long it has been stuck is `now - stateSince`. */
+  stateSince?: number;
   /** Files its turn changed. */
   files?: string[];
   /** Rows of this goal it was handed over to wait for. */
@@ -99,6 +136,10 @@ export interface OfficeGoal {
   hidden: number;
   /** The departments of the rows the reader can open, the lead's first; "" is General. */
   departments?: string[];
+  /** Row ids from the lead's row down to the first one the goal is stuck on: one waiting on the person, one that failed
+   * and was not sent again, or one waiting while nothing it waits for runs. Only rows in `rows`; absent once the goal
+   * ended or while everything still moves. */
+  blocking?: string[];
 }
 
 /** GET /api/work?range=today|week|all (today when absent): what the office is working on, as this reader may see it.

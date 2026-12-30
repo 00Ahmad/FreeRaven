@@ -2,6 +2,8 @@ import { useId, useMemo, useState } from "react";
 
 import type { OfficeGoal } from "../../../shared/office-work";
 import { t } from "@/lib/i18n";
+import { keepMatching } from "@/lib/office/office-find";
+import { useOfficeFilter } from "@/lib/office/office-find-store";
 import { goalRows } from "@/lib/office/work-list";
 import { workPlan } from "@/lib/office/work-progress";
 import { useOffice } from "../office/office-context";
@@ -16,7 +18,8 @@ export function WorkGoal({ goal, now }: { goal: OfficeGoal; now: number }) {
   const { department } = useOffice();
   const [planOpen, setPlanOpen] = useState(false);
   const titleId = useId(), planId = useId();
-  const { live, finished, finishedCounts, statuses, elsewhere } = useMemo(() => goalRows(goal, department, now), [goal, department, now]);
+  const filter = useOfficeFilter(department);
+  const { live, finished, finishedCounts, statuses, elsewhere } = useMemo(() => goalRows(goal, department, now, keepMatching(filter)), [goal, department, now, filter]);
   const plan = workPlan(goal.state, goal.plan);
   return (
     <section data-work-goal={goal.id} aria-labelledby={titleId} className="rounded-xl border border-hairline p-4">

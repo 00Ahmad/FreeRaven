@@ -26,13 +26,32 @@ export function finishedLine({ done, stopped }: Pick<FinishedMapNode, "done" | "
   return [done > 0 && t("office.doneCount", { count: done }), stopped > 0 && t("office.stoppedCount", { count: stopped })].filter(Boolean).join(", ");
 }
 
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+/** How long a row has been stuck where it is, when the server says since when. */
+export function stuckLine(row: OfficeWorkRow, now: number): string {
+  if (row.stateSince === undefined) return t("office.stuck");
+  const since = Math.max(0, now - row.stateSince);
+  if (since < HOUR) return t("office.stuckMinutes", { count: Math.max(1, Math.floor(since / MINUTE)) });
+  if (since < DAY) return t("office.stuckHours", { count: Math.floor(since / HOUR) });
+  return t("office.stuckDays", { count: Math.floor(since / DAY) });
+}
+
+export const alsoInLine = (names: readonly string[]): string =>
+  t("office.alsoIn", { names: new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(names) });
+
 export const listOf = (rows: readonly OfficeWorkRow[]): string => new Intl.ListFormat(intlLocale(), { type: "conjunction" }).format(rows.map((row) => row.task));
 
 const named = (title: string, rows: readonly OfficeWorkRow[]) => rows.length > 0 && `${title}: ${listOf(rows)}`;
 const sentences = (parts: ReadonlyArray<string | false | undefined>): string => parts.filter(Boolean).map((part) => `${part}.`).join(" ");
 
-export function describeGoal({ goal, lead, live }: GoalMapNode): string {
-  return sentences([lead && named(t("office.handedTo"), rowRelations(lead, goal, live).handedTo), hiddenLine(goal.hidden)]);
+export function describeGoal({ goal, lead, live, alsoIn, blocked }: GoalMapNode): string {
+  return sentences([
+    blocked && t("office.blocked"), lead && named(t("office.handedTo"), rowRelations(lead, goal, live).handedTo), hiddenLine(goal.hidden),
+    alsoIn.length > 0 && alsoInLine(alsoIn),
+  ]);
 }
 
 export function describeTask({ row, live, goal, holding }: TaskMapNode): string {

@@ -226,10 +226,10 @@ export class Runtime {
     const now = this.clock.now();
     const parent = req.parentId ? this.store.get(req.parentId) : undefined;
     if (req.parentId && !parent) return refuse("The requesting turn no longer exists");
-    if (parent && parent.status !== "running") return refuse("The requesting turn is not running");
+    if (parent && parent.status !== (req.followsUp ? "completed" : "running")) return refuse(req.followsUp ? "The row is not done" : "The requesting turn is not running");
     const brief = clip(req.brief, BRIEF_MAX);
     const mode = req.mode ?? "work";
-    const reply = req.reply ?? (mode === "notify" ? "none" : "resume");
+    const reply = req.followsUp ? "none" : req.reply ?? (mode === "notify" ? "none" : "resume");
     const lineage = parent ? path(this.store, parent) : [];
     const root = lineage[0];
     const target = req.assignee;

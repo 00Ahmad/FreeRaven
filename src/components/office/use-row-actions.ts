@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from "react";
 import type { OfficeGoal, OfficeWorkRow } from "../../../shared/office-work";
 import { t } from "@/lib/i18n";
 import { answerAction, type AskReply } from "@/lib/office/answer";
-import { messageAction, stopRow, tryAgainAction } from "@/lib/office/row-actions";
+import { checkedBy, messageAction, stopRow, tryAgainAction } from "@/lib/office/row-actions";
 import { api, type Action } from "@/state/store";
 import { useStoreDispatch } from "@/state/store-select";
 import { useOffice } from "./office-context";
@@ -35,7 +35,8 @@ export function useRowActions(row: OfficeWorkRow, goal?: OfficeGoal): RowActions
   }, [dispatch, stamp]);
   return useMemo(() => {
     const { ask } = row;
-    const again = tryAgainAction(row, goal, t("office.tryAgainMessage", { task: row.task }));
+    const checked = checkedBy(row, goal);
+    const again = tryAgainAction(row, goal, checked ? t("office.checkAgainMessage", { task: checked.task }) : t("office.tryAgainMessage", { task: row.task }));
     const stopping = stopRow(row, goal);
     const writable = Boolean(messageAction(row, "x"));
     return {

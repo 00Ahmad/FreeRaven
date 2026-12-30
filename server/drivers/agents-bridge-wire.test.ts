@@ -77,6 +77,7 @@ function profiles(): Record<string, Record<string, string>> {
   all["default+video"] = { ...all.default!, FR_VIDEO_GENERATION: "1" };
   all["skills+shared+voice+x+team+board"] = { ...all["skills+shared+voice+x+team"]!, FR_TEAM_BOARD: "1" };
   all["default+room+board"] = { ...all["default+room"]!, FR_TEAM_PEOPLE: "1", FR_TEAM_BOARD: "1" };
+  all["default+qa"] = { ...all.default!, FR_QA_REVIEW: "1" };
   all["default+tools-off"] = { ...all.default!, FR_TOOLS_OFF: "pages,meetings" };
   all["skills+teammates-off"] = { ...all.skills!, FR_TEAMMATE_SKILLS: "0" };
   return all;
@@ -128,6 +129,7 @@ const BUDGET_BASELINE: Record<string, number> = {
   "default+tools-off": 16835,
   "skills+shared+voice+x+team+board": 23393,
   "default+room+board": 17339,
+  "default+qa": 18664,
   "skills+teammates-off": 22112,
 };
 

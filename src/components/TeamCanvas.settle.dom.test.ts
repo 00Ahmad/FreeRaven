@@ -159,8 +159,13 @@ it("draws a line between bots that hand work to each other, labelled with what t
   root.render(map());
   await watch(200, []);
   const world = container.querySelector("[data-canvas-world]")!;
+  const states = () => [...world.querySelectorAll<SVGPathElement>("[data-handoff-line]")].map((line) => line.dataset.state);
+  expect(states(), "only live work by default").toEqual(["running"]);
+  container.querySelector<HTMLButtonElement>("[data-past-chats]")!.click();
+  await watch(50, []);
+  expect(container.querySelector("[data-past-chats]")!.getAttribute("aria-pressed")).toBe("true");
+  expect(states()).toEqual(["running", "connected"]);
   const lines = [...world.querySelectorAll<SVGPathElement>("[data-handoff-line]")];
-  expect(lines.map((line) => line.dataset.state)).toEqual(["running", "connected"]);
   expect(lines.every((line) => /^M [\d.]+ [\d.]+ C /.test(line.getAttribute("d") ?? ""))).toBe(true);
   expect([...world.querySelectorAll("[data-handoff-label]")].map((label) => label.textContent)).toEqual(["Sales → Ops · Working"]);
   expect(world.querySelectorAll("[data-handoff-arrow]")).toHaveLength(1);

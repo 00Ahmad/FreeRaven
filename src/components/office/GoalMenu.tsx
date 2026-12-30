@@ -17,13 +17,13 @@ export function useShownGoals() {
 }
 
 export function GoalMenu() {
-  const { view } = useOffice();
+  const { now } = useOffice();
   const { goals, picked } = useShownGoals();
   const items: SidebarMenuItem[] = [
     { key: "all", label: t("office.goal.all"), checked: !picked, active: !picked, onSelect: () => chooseOffice({ goalId: null }) },
     ...goals.map((goal, index): SidebarMenuItem => ({
       key: goal.id, label: goal.title, title: goal.title, checked: goal === picked, active: goal === picked, separatorBefore: index === 0,
-      subtitle: [goal.lead.name, localizedRelativeTime(goal.startedAt, intlLocale(), view?.now)].join(" · "),
+      subtitle: [goal.lead.name, localizedRelativeTime(goal.startedAt, intlLocale(), now)].join(" · "),
       onSelect: () => chooseOffice({ goalId: goal.id, taskId: null }),
     })),
   ];

@@ -7,7 +7,8 @@ import { setLocale } from "@/lib/i18n";
 import { NOW, officeWorkFixture, row } from "@/lib/office/office-work-fixture";
 import type { AppState, Bot } from "@/state/store";
 
-const fixture = vi.hoisted(() => ({ view: null as unknown, dispatch: vi.fn() }));
+const fixture = vi.hoisted(() => ({ view: null as unknown, dispatch: vi.fn(), copy: vi.fn(async (_text: string) => "copied") }));
+vi.mock("@/lib/copy-text", () => ({ copyText: fixture.copy }));
 vi.mock("@/state/store", async (original) => ({
   ...await original<object>(),
   api: async (path: string) => path.startsWith("/api/work") ? structuredClone(fixture.view) : {},
@@ -16,8 +17,9 @@ vi.mock("@/state/store", async (original) => ({
 const { BotEditorStore, initialState } = await import("@/state/store");
 const { OfficeProvider } = await import("../office/office-context");
 const { chooseOffice, forgetOfficeChoice, officeChoice } = await import("@/lib/office/view-choice");
-const { WORK_POLL_MS } = await import("../work/use-office-work");
+const { LIVE_POLL_MS } = await import("../office/use-live-read");
 const { ProjectMapPage } = await import("./ProjectMapPage");
+const { forgetOfficeFind, officeFind, setChips, setFindQuery, stepFind } = await import("@/lib/office/office-find-store");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = (id: string, section: string) => ({
@@ -45,7 +47,7 @@ afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; vi.us
 const draw = () => act(async () => {
   root.render(createElement(BotEditorStore, { value: { state, dispatch: fixture.dispatch } as never, children: createElement(OfficeProvider, { children: createElement(ProjectMapPage) }) }));
 });
-const poll = () => act(async () => { vi.advanceTimersByTime(WORK_POLL_MS); });
+const poll = () => act(async () => { vi.advanceTimersByTime(LIVE_POLL_MS); });
 const press = (element: Element | null) => act(async () => { (element as HTMLElement).click(); });
 const choose = (patch: Parameters<typeof chooseOffice>[0]) => act(async () => { chooseOffice(patch); });
 const canvas = () => host.querySelector<HTMLElement>("[data-project-map]")!;
@@ -71,7 +73,7 @@ it("draws one flowchart per goal in its department's frame, with the picture's c
   ]);
   expect(node("bugs:saves-1")).toBeNull();
   expect(host.querySelector("[data-map-hidden]")!.textContent).toBe("1 more in a chat you can't open");
-  expect(host.querySelector("[data-map-legend]")!.textContent).toBe("Handed toNeeded byHolding things up");
+  expect(host.querySelector("[data-map-legend]")!.textContent).toBe("WaitingWorkingQuietNeeds youFailedDoneHanded toNeeded byHolding things upBlocking");
 });
 
 it("says each card's relations in its description", async () => {
@@ -90,6 +92,11 @@ it("opens a task's details, and the goal's own from its card, and marks the open
   await press(node("bugs:bugs"));
   expect(officeChoice().taskId).toBe("bugs");
   expect(host.querySelectorAll("[data-map-node][aria-current]")).toHaveLength(1);
+});
+
+it("offers How far back, as Work does", async () => {
+  await draw();
+  expect(host.querySelector("[data-range-menu]")!.textContent).toBe("Today");
 });
 
 it("unfolds finished work from its card or the toggle, and lists files under tasks", async () => {
@@ -167,11 +174,11 @@ it("fits the room beside the details panel while nobody moved the map, and else 
   expect(place()).toBe(wide);
   await key(canvas(), "ArrowDown");
   const moved = place();
-  room(700);
+  room(600);
   await choose({ taskId: "space" });
   expect(place()).toBe(moved);
   await choose({ taskId: "test" });
-  expect(right("space:test")).toBe(680);
+  expect(right("space:test")).toBe(580);
   expect(place().split("scale")[1]).toBe(moved.split("scale")[1]);
   const shown = place();
   room(1200);
@@ -207,4 +214,143 @@ it("shows one department in one frame, whole goals included, and says when there
   await poll();
   expect(place()).toContain("scale(1)");
   await key(canvas(), "0");
+});
+
+it("dims what doesn't match and steps through the matches, on the map and its minimap", async () => {
+  forgetOfficeFind();
+  await draw();
+  await act(async () => { setFindQuery("level"); });
+  expect(officeFind().found).toBe(3);
+  expect(node("space:finished:space")!.closest("[data-find]")!.getAttribute("data-find")).toBe("current");
+  await act(async () => { stepFind(1); });
+  expect(node("space:level2")!.closest("[data-find]")!.getAttribute("data-find")).toBe("current");
+  expect(host.querySelector('[data-minimap-item="space:level2"]')!.getAttribute("data-find")).toBe("current");
+  expect(node("space:sound")!.closest("[data-find]")!.getAttribute("data-find")).toBe("dim");
+  expect(node("space:space")!.closest("[data-find]")).toBeNull();
+  await act(async () => { stepFind(1); });
+  expect(node("space:test")!.closest("[data-find]")!.getAttribute("data-find")).toBe("current");
+  expect(node("space:level2")!.closest("[data-find]")).toBeNull();
+
+  await act(async () => { setFindQuery("nothing like this"); });
+  expect(host.querySelector("[data-office-no-match]")).not.toBeNull();
+  await press(host.querySelector("[data-office-find-reset]"));
+  expect(officeFind().query).toBe("");
+  expect(host.querySelector("[data-find]")).toBeNull();
+
+  await act(async () => { setChips(null, ["failed"]); });
+  expect(node("spring:banner")!.closest("[data-find]")).toBeNull();
+  expect(node("spring:post")!.closest("[data-find]")!.getAttribute("data-find")).toBe("dim");
+  forgetOfficeFind();
+});
+
+it("counts a finished row folded into a done card as one match on that card, and brings it into view", async () => {
+  forgetOfficeFind();
+  await draw();
+  await act(async () => { setFindQuery("Build level 1"); });
+  expect(officeFind().found).toBe(1);
+  expect(node("space:finished:space")!.closest("[data-find]")!.getAttribute("data-find")).toBe("current");
+  expect(host.querySelector('[data-minimap-item="space:finished:space"]')!.getAttribute("data-find")).toBe("current");
+  expect(node("space:level2")!.closest("[data-find]")!.getAttribute("data-find")).toBe("dim");
+  forgetOfficeFind();
+});
+
+it("comes back to the view a person left in each department, and fits again once they ask", async () => {
+  await draw();
+  const fitted = place();
+  await key(canvas(), "+");
+  await key(canvas(), "ArrowLeft");
+  const moved = place();
+  await choose({ department: "Marketing" });
+  const marketing = place();
+  expect(marketing).not.toBe(moved);
+  await choose({ department: null });
+  expect(place()).toBe(moved);
+
+  act(() => root.unmount());
+  root = createRoot(host);
+  await draw();
+  expect(place()).toBe(moved);
+
+  await press(host.querySelector("[data-map-fit]"));
+  expect(place()).toBe(fitted);
+  await choose({ department: "Marketing" });
+  await choose({ department: null });
+  expect(place()).toBe(fitted);
+});
+
+const around = (id: string) => node(id)!.parentElement!;
+
+it("marks what is blocking each goal, down to the stuck card and how long it has been stuck", async () => {
+  await draw();
+  expect(host.querySelector("[data-map-blocked]")).toBeNull();
+  expect(edges()).not.toContain("space:space blocking space:sound");
+  const toggle = host.querySelector('[data-map-toggle="blocking"]')!;
+  await press(toggle);
+  expect(toggle.getAttribute("aria-pressed")).toBe("true");
+  expect(officeChoice().showBlocking).toBe(true);
+  expect(around("space:space").querySelector("[data-map-blocked]")!.textContent).toBe("Blocked");
+  expect(edges()).toContain("space:space blocking space:sound");
+  expect(around("space:sound").querySelector("[data-map-stuck]")!.textContent).toBe("Stuck 25 min");
+  expect(described(node("space:space")!)).toContain("Blocked");
+  expect(host.querySelector("[data-map-stuck]")).toBe(around("space:sound").querySelector("[data-map-stuck]"));
+});
+
+it("puts a department's single tasks on an island of their own, and leaves them out for one goal", async () => {
+  await draw();
+  const island = host.querySelector('[data-map-singles="Marketing"]')!;
+  expect(island.getAttribute("aria-label")).toBe("Single tasks");
+  expect([...island.querySelectorAll("[data-map-node]")].map((card) => card.getAttribute("data-map-node"))).toEqual(["singles:Marketing:alone"]);
+  await press(island.querySelector("[data-map-node]"));
+  expect(officeChoice().taskId).toBe("alone");
+  await choose({ goalId: "spring", taskId: null });
+  expect(host.querySelector("[data-map-singles]")).toBeNull();
+});
+
+it("names the other departments of a shared goal", async () => {
+  await draw();
+  expect(around("spring:spring").querySelector("[data-map-also-in]")!.textContent).toBe("Also in Game development");
+  expect(around("space:space").querySelector("[data-map-also-in]")).toBeNull();
+});
+
+it("counts the older goals and widens the range from there", async () => {
+  await draw();
+  const older = host.querySelector("[data-map-older]")!;
+  expect(older.textContent).toBe("2 older goals aren't listedShow this week");
+  await press(older.querySelector("[data-map-wider]"));
+  expect(officeChoice().range).toBe("week");
+  await choose({ range: "all" });
+  expect(host.querySelector("[data-map-older] [data-map-wider]")).toBeNull();
+});
+
+it("offers a card's answers and its chat on hover and focus, without opening the card", async () => {
+  await draw();
+  const bar = around("space:sound").querySelector("[data-map-actions]")!;
+  expect(bar.querySelector("[data-answer-buttons]")!.textContent).toContain("Yes");
+  expect(bar.className).toContain("group-focus-within/node:opacity-100");
+  await press(around("space:space").querySelector("[data-map-open-chat]"));
+  expect(fixture.dispatch).toHaveBeenCalled();
+  expect(officeChoice().taskId).toBeNull();
+});
+
+it("opens a file's task from its name when the file can't be shown in its folder", async () => {
+  await draw();
+  await choose({ showFiles: true });
+  const file = around("space:level2").querySelector("[data-map-file]")!;
+  expect(file.textContent).toBe("two.json");
+  await press(file);
+  expect(officeChoice().taskId).toBe("level2");
+});
+
+it("copies a link to what is shown at once and says so", async () => {
+  fixture.copy.mockClear();
+  await draw();
+  await choose({ department: "Marketing", goalId: "spring" });
+  await press(host.querySelector("[data-map-share]"));
+  await act(async () => {});
+  expect(fixture.copy).toHaveBeenCalledWith("freeraven://office/project-map?department=Marketing&goal=spring");
+  expect(host.querySelector("[data-notice-toast]")!.textContent).toBe("Link copied");
+  fixture.copy.mockResolvedValueOnce("failed");
+  await press(host.querySelector("[data-map-share]"));
+  await act(async () => {});
+  expect(host.querySelector("[data-notice-toast]")!.textContent).toBe("Couldn't copy the link");
 });

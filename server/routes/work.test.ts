@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import type { IncomingMessage } from "node:http";
 import { describe, expect, it } from "vitest";
 
 import type { OfficeWorkView } from "../../shared/office-work.ts";
@@ -6,6 +6,7 @@ import type { Viewer, VisibleSet } from "../bot-visibility.ts";
 import { requiredScope, type RequestAuth } from "../request-auth.ts";
 import type { Assignment } from "../runtime/types.ts";
 import type { Message } from "../store.ts";
+import { recordedResponse } from "../testing/route-response.ts";
 import { PASS, type RouteContext } from "./table.ts";
 import { createWorkRoutes, type WorkRouteDeps } from "./work.ts";
 
@@ -24,7 +25,9 @@ const ROWS = [
 
 const CARD = { id: "m1", parentId: null, at: NOW, role: "bot", kind: "options", card: { title: "Approval needed", subtitle: "SECRET_COMMAND", options: ["Allow", "Deny"], requestId: "r1", requestType: "question" } } as Message;
 
-function serve(patch: { mayAnswer?: WorkRouteDeps["mayAnswer"]; hidden?: string[]; viewer?: Viewer; headers?: Record<string, string> } = {}) {
+function serve(patch: { mayAnswer?: WorkRouteDeps["mayAnswer"]; hidden?: string[]; viewer?: Viewer; headers?: Record<string, string>; reviews?: WorkRouteDeps["reviews"] } = {}) {
+  let generation = 0;
+  let clock = NOW;
   const asked: Array<{ since: number }> = [];
   const viewers: Viewer[] = [];
   const paths: string[] = [];
@@ -36,21 +39,29 @@ function serve(patch: { mayAnswer?: WorkRouteDeps["mayAnswer"]; hidden?: string[
     visibleTo: (viewer) => { viewers.push(viewer); return { thread: (threadId: string) => !(patch.hidden ?? []).includes(threadId) } as VisibleSet; },
     planOf: (threadId, _from, until) => { plans.push([threadId, until]); return { steps: [{ text: "Plan it", state: "done" }], done: 1, total: 1 }; },
     ...(patch.mayAnswer ? { mayAnswer: patch.mayAnswer } : {}),
-    now: () => NOW,
+    ...(patch.reviews ? { reviews: patch.reviews } : {}),
+    generation: () => generation,
+    now: () => clock,
   };
   const route = createWorkRoutes(deps);
-  const call = async (method: string, path: string) => {
-    let answer: { status: number; body: unknown } | undefined;
+  const send = async (method: string, path: string, headers: Record<string, string> = {}) => {
+    const sent = recordedResponse();
     const ctx = {
-      req: { headers: patch.headers ?? {} } as IncomingMessage, res: {} as ServerResponse, url: new URL(`http://x${path}`), path: path.split("?")[0], method,
+      req: { headers: { ...patch.headers, ...headers } } as IncomingMessage, res: sent.res, url: new URL(`http://x${path}`), path: path.split("?")[0], method,
       auth: { kind: "loopback", scopes: ["client"] } as unknown as RequestAuth,
-      json: (_res: ServerResponse, status: number, body: unknown) => { answer = { status, body }; },
+      json: sent.json,
       readBody: async () => ({}),
     } as unknown as RouteContext;
     const handled = await route(ctx);
-    return handled === PASS ? PASS : answer!;
+    return handled === PASS ? PASS : sent;
   };
-  return { call, asked, viewers, paths, plans };
+  const call = async (method: string, path: string) => {
+    const sent = await send(method, path);
+    return sent === PASS ? PASS : { status: sent.status!, body: sent.body };
+  };
+  const read = async (path = "/api/work", ifNoneMatch?: string) =>
+    await send("GET", path, ifNoneMatch ? { "if-none-match": ifNoneMatch } : {}) as ReturnType<typeof recordedResponse>;
+  return { call, read, asked, viewers, paths, plans, changed: () => { generation += 1; }, at: (ms: number) => { clock = ms; } };
 }
 
 describe("GET /api/work", () => {
@@ -85,9 +96,10 @@ describe("GET /api/work", () => {
     expect(asked).toHaveLength(3);
   });
 
-  it("reads an ended row's plan once and an open one's every time", async () => {
-    const { call, plans } = serve();
+  it("reads an ended row's plan once and an open one's every time the board is worked out", async () => {
+    const { call, plans, changed } = serve();
     await call("GET", "/api/work");
+    changed();
     await call("GET", "/api/work");
     expect(plans.filter(([threadId]) => threadId === "t-helper")).toEqual([["t-helper", NOW - 10]]);
     expect(plans.filter(([threadId]) => threadId === "t-lead").every(([, until]) => until === undefined)).toBe(true);
@@ -101,6 +113,13 @@ describe("GET /api/work", () => {
     expect(free.paths).toEqual(["t-secret"]);
     const kept = serve({ mayAnswer: (_auth, threadId, requestId) => !(threadId === "t-secret" && requestId === "r1") });
     expect((await rowsOf(kept))[2]!.ask).toMatchObject({ kind: "open", why: "question" });
+  });
+
+  it("shows where the check of done work stands", async () => {
+    const review = { state: "checking" as const, by: { botId: "qa", name: "QA" }, at: NOW - 5 };
+    const { call } = serve({ reviews: { reviewOf: (id) => (id === "as-help" ? review : undefined), fixOf: () => undefined } });
+    const rows = (await call("GET", "/api/work") as { body: OfficeWorkView }).body.goals[0]!.rows;
+    expect(rows.map((r) => r.review)).toEqual([undefined, review, undefined]);
   });
 
   it("filters through the reader's own visibility: a row they cannot open is counted, never described", async () => {
@@ -121,5 +140,42 @@ describe("GET /api/work", () => {
     const answer = await call("GET", "/api/work") as { status: number; body: OfficeWorkView };
     expect(answer.body.goals).toEqual([]);
     expect(JSON.stringify(answer.body)).not.toContain("Helped");
+  });
+
+  it("answers an unchanged read with 304 and no body, even as the clock moves, without reading the office again", async () => {
+    const { read, asked, at } = serve();
+    const first = await read();
+    expect(first.status).toBe(200);
+    at(NOW + 5_000);
+    const again = await read("/api/work", first.headers.etag);
+    expect(again).toMatchObject({ status: 304, ended: true, headers: { etag: first.headers.etag } });
+    expect("body" in again).toBe(false);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("stamps each 200 with the time it is sent, from a board kept since the last change", async () => {
+    const { read, asked, at } = serve();
+    await read();
+    at(NOW + 5_000);
+    expect(((await read()).body as OfficeWorkView).now).toBe(NOW + 5_000);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("answers 200 with a new version after a change that moved the board, and keeps each range's version apart", async () => {
+    const { read, changed } = serve();
+    const today = await read();
+    const week = await read("/api/work?range=week");
+    expect((await read("/api/work?range=week", today.headers.etag)).status).toBe(200);
+    expect((await read("/api/work?range=week", week.headers.etag)).status).toBe(304);
+    ROWS.push(row("as-late", "helper", { parentId: "root", status: "running" }));
+    try {
+      changed();
+      const next = await read("/api/work", today.headers.etag);
+      expect(next.status).toBe(200);
+      expect(next.headers.etag).not.toBe(today.headers.etag);
+      expect((next.body as OfficeWorkView).goals[0]!.rows.map((r) => r.id)).toContain("as-late");
+    } finally {
+      ROWS.pop();
+    }
   });
 });

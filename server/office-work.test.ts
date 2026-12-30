@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import type { OfficePlan } from "../shared/office-work.ts";
+import { AUTO_RETRY_LEAD } from "./incidents.ts";
 import type { OfficeWorkInput } from "./office-work/input.ts";
 import { OFFICE_REACH } from "./office-work/range.ts";
 import { officeRowState } from "./office-work/row-state.ts";
 import { ROWS_PER_READ } from "./office-work/trees.ts";
 import { officeWork } from "./office-work.ts";
+import { AUTHORITY, botWho, fromNote, relayedWho, routineWho } from "./provenance-label.ts";
 import type { Assignment } from "./runtime/types.ts";
 import type { Message } from "./store.ts";
 
@@ -283,6 +285,67 @@ describe("what a row says about its work", () => {
     expect(officeWork(input(rows)).goals[0]!.rows.slice(1)).toMatchObject([{ id: "w1", revisions: 0, replacedBy: "w2" }, { id: "w2", revisions: 1 }]);
   });
 
+  it("carries its review, names the fix a sent-back row is replaced by, and never reviews stopped work", () => {
+    const sentBack = { state: "sent-back" as const, by: { botId: "qa", name: "QA" }, at: 1_500, reason: "Broken link" };
+    const reviews: Record<string, typeof sentBack> = { w1: sentBack, w2: sentBack, gone: sentBack, stopped: sentBack };
+    const fixes: Record<string, string> = { w1: "w2", gone: "not-listed" };
+    const rows = [row("root", { status: "waiting" }),
+      row("w1", { parentId: "root", botId: "writer", status: "completed", createdAt: 1_100, finishedAt: 1_400 }),
+      row("w2", { parentId: "root", botId: "writer", rework: true, createdAt: 1_200 }),
+      row("gone", { parentId: "root", botId: "scout", status: "completed", createdAt: 1_250 }),
+      row("stopped", { parentId: "root", botId: "payroll", status: "cancelled", createdAt: 1_300 })];
+    const shown = officeWork(input(rows, { reviewOf: (id) => reviews[id], fixOf: (id) => fixes[id] })).goals[0]!.rows;
+    const byId = Object.fromEntries(shown.map((r) => [r.id, r]));
+    expect(byId.w1).toMatchObject({ revisions: 0, replacedBy: "w2", review: sentBack });
+    expect(byId.w2).toMatchObject({ revisions: 1, review: sentBack });
+    expect(byId.gone!.replacedBy).toBeUndefined();
+    expect(byId.stopped!.review).toBeUndefined();
+    expect(byId.root!.review).toBeUndefined();
+  });
+
+  it("puts a check asked again in the QA conversation under the checked work, in place of the check that failed", () => {
+    const rows = [row("root", { status: "waiting" }),
+      row("w1", { parentId: "root", botId: "writer", status: "completed", createdAt: 1_100, finishedAt: 1_400 }),
+      row("check", { parentId: "w1", botId: "qa", threadId: "t-qa-w1", status: "failed", brief: "Check the About page", createdAt: 1_500, finishedAt: 1_600 }),
+      row("again", { botId: "qa", threadId: "t-qa-w1", status: "running", brief: "Please check this again", createdAt: 2_000 }),
+      row("chat", { botId: "qa", threadId: "t-qa-other", status: "completed", createdAt: 2_100, finishedAt: 2_200 })];
+    const checkOf = (r: Assignment) => (r.assignee.destination.threadId === "t-qa-w1" ? "w1" : undefined);
+    const { goals } = officeWork(input(rows, { checkOf }));
+    expect(goals).toHaveLength(1);
+    expect(goals[0]!.rows.map((r) => [r.id, r.parentId, r.replacedBy])).toEqual([
+      ["root", undefined, undefined], ["w1", "root", undefined], ["check", "w1", "again"], ["again", "w1", undefined],
+    ]);
+    expect(goals[0]!.rows.find((r) => r.id === "again")).toMatchObject({ state: "working", revisions: 1 });
+  });
+
+  it("is titled by the request, never by the note FreeRaven opens a retried, bot's, routine's or relayed request with", () => {
+    const retry = `${AUTO_RETRY_LEAD}, once, before telling Clive, your Chief of Staff, that this thread's last run failed. Continue the request above from where it stopped and finish it.]`;
+    const rows = [row("root", { status: "waiting" }),
+      row("w1", { parentId: "root", botId: "writer", status: "completed", createdAt: 1_100, finishedAt: 1_400 }),
+      row("check", { parentId: "w1", botId: "qa", threadId: "t-qa-w1", status: "failed", brief: "Check the About page", createdAt: 1_500, finishedAt: 1_600 }),
+      row("retry", { botId: "qa", threadId: "t-qa-w1", status: "running", brief: retry, createdAt: 2_000 }),
+      row("bot", { parentId: "root", botId: "scout", brief: `${fromNote(botWho("Atlas"), "assignment as_1 for the user", AUTHORITY.behalf)}\nList five competitor sites`, createdAt: 2_100 }),
+      row("routine", { parentId: "root", botId: "payroll", brief: `${fromNote(routineWho("Payday"), "run, asked at 09:00", AUTHORITY.info)}\nCheck the salaries`, createdAt: 2_200 })];
+    const checkOf = (r: Assignment) => (r.assignee.destination.threadId === "t-qa-w1" ? "w1" : undefined);
+    const tasks = Object.fromEntries(officeWork(input(rows, { checkOf })).goals[0]!.rows.map((r) => [r.id, r.task]));
+    expect(tasks).toMatchObject({ retry: "Check the About page", bot: "List five competitor sites", routine: "Check the salaries" });
+
+    const relayed = row("relayed", { botId: "writer", threadId: "t-relay", brief: `${fromNote(relayedWho("Ben"), "message", AUTHORITY.info)}\nDraft the launch post`, createdAt: 3_000 });
+    const handed = row("handed", { parentId: "relayed", rootId: "relayed", botId: "scout", createdAt: 3_100 });
+    const [goal] = officeWork(input([relayed, handed])).goals;
+    expect(goal).toMatchObject({ id: "relayed", title: "Draft the launch post" });
+    expect(goal!.rows[0]!.task).toBe("Draft the launch post");
+  });
+
+  it("says since when it has not moved, and which rows the goal is stuck on, until the goal ends", () => {
+    const rows = tree().map((r) => r.id === "as-payroll" ? { ...r, lastActivityAt: 1_350 } : r.id === "as-writer" ? { ...r, lastActivityAt: 1_700 } : r);
+    const [goal] = officeWork(input(rows)).goals;
+    expect(goal!.rows.map((r) => [r.id, r.stateSince])).toEqual([["root", 1_000], ["as-writer", 1_700], ["as-scout", 1_900], ["as-payroll", 1_350]]);
+    expect(goal!.blocking).toEqual(["root", "as-payroll"]);
+    const ended = rows.map((r) => r.id === "root" ? { ...r, status: "completed" as const, finishedAt: 2_000 } : r);
+    expect(officeWork(input(ended)).goals[0]).not.toHaveProperty("blocking");
+  });
+
   it("reads a conversation only for a row that waits on the person, and offers its card", () => {
     const read: string[] = [];
     const card = { id: "m1", parentId: null, at: 1_400, role: "bot", kind: "options", card: { title: "Q", subtitle: "Which budget?", options: ["Small", "Big"], requestId: "r1", requestType: "question" } } as Message;
@@ -316,7 +379,7 @@ describe("a row whose conversation the reader may not open", () => {
       planOf: (threadId) => { read.push(threadId); return { steps: [{ text: `Plan of ${threadId}`, state: "doing" }], done: 0, total: 1 }; },
     }));
     const [goal] = view.goals;
-    expect(goal).toMatchObject({ hidden: 2, departments: ["Studio"] });
+    expect(goal).toMatchObject({ hidden: 2, departments: ["Studio"], blocking: ["root"] });
     const writer = goal!.rows.find((r) => r.id === "as-writer")!;
     expect(writer).toMatchObject({ needs: ["as-scout"], hiddenNeeds: 1 });
     expect(writer).not.toHaveProperty("parentId");

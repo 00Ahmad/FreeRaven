@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
-import { Box, Globe, Monitor, Network, Plus, Users, type LucideIcon } from "lucide-react";
+import { Box, Globe, History, Monitor, Network, Plus, Users, type LucideIcon } from "lucide-react";
 
 import type { DepartmentReach } from "../../../shared/departments";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
 import { REACH_LABEL } from "../InterDepartmentDialog";
 import { OfficeTools } from "../office/office-context";
+import { RangeChoice } from "../office/RangeChoice";
 
 const TOOL = "ui-button ui-button-sm h-8 shrink-0";
 const ON = "border-accent/40 bg-accent/10 text-accent-text";
@@ -32,26 +33,31 @@ function AddMenu({ onTeam, onCloudComputer, onLocalVm }: { onTeam: () => void; o
   );
 }
 
-export function MapTools({ coordination, screens, desktops, add }: {
-  /** `reach` once the person or the admin portal chose one. */
-  coordination: { reach?: DepartmentReach; onOpen: () => void };
-  screens: { shown: boolean; onChange: (shown: boolean) => void };
-  desktops: { open: boolean; onToggle: () => void };
+export function MapTools({ pastChats, coordination, screens, desktops, add }: {
+  pastChats: { shown: boolean; onChange: (shown: boolean) => void };
+  /** `reach` once the person or the admin portal chose one. The rest are absent on a remote client. */
+  coordination?: { reach?: DepartmentReach; onOpen: () => void };
+  screens?: { shown: boolean; onChange: (shown: boolean) => void };
+  desktops?: { open: boolean; onToggle: () => void };
   /** Absent for someone who may not add to the map. */
   add?: { onTeam: () => void; onCloudComputer: () => void; onLocalVm?: () => void };
 }) {
-  const coordinationLabel = coordination.reach ? t("team.coordination.buttonChoice", { choice: t(REACH_LABEL[coordination.reach]) }) : t("team.coordination.button");
+  const coordinationLabel = coordination?.reach ? t("team.coordination.buttonChoice", { choice: t(REACH_LABEL[coordination.reach]) }) : t("team.coordination.button");
   return (
     <OfficeTools>
-      <button type="button" data-coordination-open onClick={coordination.onOpen} title={coordinationLabel} className={cn(TOOL, coordination.reach && ON)}>
+      <button type="button" data-past-chats aria-pressed={pastChats.shown} onClick={() => pastChats.onChange(!pastChats.shown)} title={t("canvas.pastChatsHint")} className={cn(TOOL, pastChats.shown && ON)}>
+        <History size={14} aria-hidden="true" /><ToolLabel>{t("canvas.pastChats")}</ToolLabel>
+      </button>
+      {coordination && <button type="button" data-coordination-open onClick={coordination.onOpen} title={coordinationLabel} className={cn(TOOL, coordination.reach && ON)}>
         <Network size={14} aria-hidden="true" /><ToolLabel>{coordinationLabel}</ToolLabel>
-      </button>
-      <button type="button" data-show-screens aria-pressed={screens.shown} onClick={() => screens.onChange(!screens.shown)} title={t("canvas.showComputersHint")} className={cn(TOOL, screens.shown && ON)}>
+      </button>}
+      {screens && <button type="button" data-show-screens aria-pressed={screens.shown} onClick={() => screens.onChange(!screens.shown)} title={t("canvas.showComputersHint")} className={cn(TOOL, screens.shown && ON)}>
         <Globe size={14} aria-hidden="true" /><ToolLabel>{t("canvas.showComputers")}</ToolLabel>
-      </button>
-      <button type="button" data-team-map-desktops aria-expanded={desktops.open} onClick={desktops.onToggle} title={t("canvas.computers")} className={cn(TOOL, desktops.open && ON)}>
+      </button>}
+      {desktops && <button type="button" data-team-map-desktops aria-expanded={desktops.open} onClick={desktops.onToggle} title={t("canvas.computers")} className={cn(TOOL, desktops.open && ON)}>
         <Monitor size={14} aria-hidden="true" /><ToolLabel>{t("canvas.computers")}</ToolLabel>
-      </button>
+      </button>}
+      <RangeChoice compact />
       {add && <AddMenu {...add} />}
     </OfficeTools>
   );

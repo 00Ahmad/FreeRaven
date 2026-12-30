@@ -44,10 +44,6 @@ export function departmentSummaries(sections: ReadonlyArray<{ key: string; name:
   }));
 }
 
-/** The other departments with something waiting on the person, while one department is shown. */
-export const departmentsAsking = (summaries: readonly DepartmentSummary[], shown: string | null): DepartmentSummary[] =>
-  shown === null ? [] : summaries.filter((each) => each.key !== shown && each.needsYou > 0);
-
 export function findRow(view: OfficeWorkView | null, id: string | null): { row: OfficeWorkRow; goal?: OfficeGoal } | undefined {
   if (!view || id === null) return undefined;
   for (const goal of view.goals) {
@@ -56,4 +52,14 @@ export function findRow(view: OfficeWorkView | null, id: string | null): { row: 
   }
   const single = view.singles?.find((each) => each.id === id);
   return single ? { row: single } : undefined;
+}
+
+/** The tasks before and after one in its goal, or among the lone requests, leaving out tries that were replaced. */
+export function rowNeighbours(view: OfficeWorkView | null, id: string | null): { previous?: string; next?: string } {
+  const found = findRow(view, id);
+  if (!found) return {};
+  const rows = (found.goal?.rows ?? view?.singles ?? []).filter((each) => isCurrentRow(each) || each.id === id);
+  const at = rows.findIndex((each) => each.id === id);
+  const previous = rows[at - 1]?.id, next = rows[at + 1]?.id;
+  return { ...(previous ? { previous } : {}), ...(next ? { next } : {}) };
 }

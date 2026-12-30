@@ -5,15 +5,16 @@ import { NOW, goal, officeWorkFixture, row } from "./office-work-fixture";
 import { stackNear } from "./project-map-columns";
 import { mapFrames } from "./project-map-frames";
 import { goalGraph } from "./project-map-graph";
-import { layoutProjectMap, NODE_WIDTH, type MapNode, type ProjectMapLayout, type ProjectMapOptions } from "./project-map-layout";
+import { needingAttention } from "./project-map-rows";
+import { layoutProjectMap, mapRoom, NODE_WIDTH, type MapNode, type ProjectMapLayout, type ProjectMapOptions } from "./project-map-layout";
 
-const OPTIONS: ProjectMapOptions = { showFinished: false, showFiles: false, now: NOW };
+const OPTIONS: ProjectMapOptions = { showFinished: false, showFiles: false, attention: new Set() };
 const DEPARTMENTS = [{ key: "Game development", name: "Game development" }, { key: "Marketing", name: "Marketing" }];
 const lead = (id = "g") => row(id, { botId: "rex", state: "waiting" });
 const task = (id: string, patch: Partial<OfficeWorkRow> = {}) => row(id, { parentId: "g", ...patch });
 const one = (rows: OfficeWorkRow[], patch: Partial<OfficeGoal> = {}) => goal("g", "Goal", rows, patch);
 const layout = (goals: OfficeGoal[], options: Partial<ProjectMapOptions> = {}) =>
-  layoutProjectMap(mapFrames(goals, DEPARTMENTS, null), { ...OPTIONS, ...options });
+  layoutProjectMap(mapFrames(goals, DEPARTMENTS, null), { ...OPTIONS, attention: new Set(needingAttention(goals, NOW)), ...options });
 const nodesOf = (map: ProjectMapLayout): MapNode[] => map.frames.flatMap((frame) => frame.goals.flatMap((each) => each.nodes));
 const node = (map: ProjectMapLayout, id: string, goalId = "g") => nodesOf(map).find((each) => each.id === `${goalId}:${id}`);
 const links = (map: ProjectMapLayout) => map.edges.map((edge) => [edge.from.split(":").slice(1).join(":"), edge.to.split(":").slice(1).join(":"), edge.kind]);
@@ -34,7 +35,7 @@ function expectSound(map: ProjectMapLayout): void {
       expect(box.x > a.x && box.y > a.y && box.x + box.width < a.x + a.width && box.y + box.height < a.y + a.height).toBe(true);
     }
   });
-  const reached = new Set(nodes.filter((each) => each.kind === "goal").map((each) => each.id));
+  const reached = new Set(nodes.filter((each) => each.kind === "goal" || each.kind === "single").map((each) => each.id));
   for (const edge of [...map.edges].sort((a, b) => byId.get(a.from)!.x - byId.get(b.from)!.x)) {
     const from = byId.get(edge.from)!, to = byId.get(edge.to)!;
     const start = edge.points[0]!, end = edge.points.at(-1)!;
@@ -186,6 +187,74 @@ describe("the project map's layout", () => {
   it("names the frame of a goal whose department is not on the map", () => {
     const [space] = officeWorkFixture().goals;
     expect(mapFrames([{ ...space!, departments: [""] }, { ...space!, id: "b", departments: ["Old"] }], [], null).map((frame) => frame.name)).toEqual(["General", "Old"]);
+  });
+
+  it("sets departments side by side when the room is wide, and under each other when it is not", () => {
+    const { goals } = officeWorkFixture();
+    const frames = mapFrames(goals, DEPARTMENTS, null);
+    const at = (room?: { width: number; height: number }) => layoutProjectMap(frames, { ...OPTIONS, ...(room ? { room } : {}) }).frames.map(({ key, x, y }) => ({ key, x, y }));
+    const wide = at({ width: 1600, height: 600 });
+    expect(wide[1]!.x).toBeGreaterThan(wide[0]!.x);
+    expect(wide[1]!.y).toBe(wide[0]!.y);
+    for (const stacked of [at(), at({ width: 500, height: 600 })]) {
+      expect(stacked[1]!.x).toBe(stacked[0]!.x);
+      expect(stacked[1]!.y).toBeGreaterThan(stacked[0]!.y);
+    }
+    expectSound(layoutProjectMap(frames, { ...OPTIONS, room: { width: 1600, height: 600 } }));
+  });
+
+  it("rounds the room down in steps and has none until it is measured", () => {
+    expect(mapRoom({ width: 1234, height: 789 })).toEqual({ width: 1200, height: 700 });
+    expect(mapRoom({ width: 1290, height: 799 })).toEqual(mapRoom({ width: 1201, height: 700 }));
+    expect(mapRoom({ width: 0, height: 0 })).toBeUndefined();
+  });
+
+  it("gathers a department's single tasks on an island below its goals, under a label", () => {
+    const { goals, singles = [] } = officeWorkFixture();
+    const more = [...singles, row("solo-2", { department: "Marketing" }), row("solo-3", { department: "Marketing" }), row("solo-4", { department: "Marketing" })];
+    const map = layoutProjectMap(mapFrames(goals, DEPARTMENTS, null, more), OPTIONS);
+    expectSound(map);
+    const marketing = map.frames.find((frame) => frame.key === "Marketing")!;
+    const island = marketing.goals.at(-1)!;
+    expect(island.id).toBe("singles:Marketing");
+    expect(island.nodes.map((each) => [each.kind, each.id])).toEqual(more.map((each) => ["single", `singles:Marketing:${each.id}`]));
+    const goalBottom = Math.max(...marketing.goals[0]!.nodes.map((each) => each.y + each.height + each.below));
+    expect(island.label!.y).toBeGreaterThan(goalBottom);
+    expect(Math.min(...island.nodes.map((each) => each.y))).toBeGreaterThan(island.label!.y);
+    expect(new Set(island.nodes.map((each) => each.x)).size).toBe(3);
+    expect(map.edges.some((edge) => edge.goalId === island.id)).toBe(false);
+  });
+
+  it("names a shared goal's other departments on its card, with room for the line", () => {
+    const { goals } = officeWorkFixture();
+    const map = layoutProjectMap(mapFrames(goals, DEPARTMENTS, null), OPTIONS);
+    const spring = node(map, "spring", "spring")!, space = node(map, "space", "space")!;
+    expect(spring.kind === "goal" && spring.alsoIn).toEqual(["Game development"]);
+    expect(space.kind === "goal" && space.alsoIn).toEqual([]);
+    expect(spring.below).toBeGreaterThan(0);
+  });
+
+  it("marks the chain from the goal down to its stuck card only while asked, and leaves the goal's own links alone", () => {
+    const { goals } = officeWorkFixture();
+    const plain = layout(goals);
+    expect(plain.edges.filter((edge) => edge.kind === "blocking")).toEqual([]);
+    expect(nodesOf(plain).some((each) => (each.kind === "goal" || each.kind === "task") && each.blocking)).toBe(false);
+    const shown = layout(goals, { showBlocking: true });
+    expectSound(shown);
+    expect(links(shown).filter(([, , kind]) => kind === "blocking")).toEqual([["space", "sound", "blocking"]]);
+    const goalCard = node(shown, "space", "space")!, sound = node(shown, "sound", "space")!;
+    expect(goalCard.kind === "goal" && [goalCard.blocked, goalCard.blocking, goalCard.stuck?.id]).toEqual([true, "chain", "sound"]);
+    expect(sound.kind === "task" && sound.blocking).toBe("stuck");
+    expect(sound.below).toBeGreaterThan(node(plain, "sound", "space")!.below);
+    expect(shown.edges.map(({ id }) => id)).toEqual(plain.edges.map(({ id }) => id));
+  });
+
+  it("marks a goal stuck on its own lead, and ignores a chain through cards that aren't drawn", () => {
+    const own = layout([one([lead(), task("a")], { blocking: ["g"] })], { showBlocking: true });
+    const card = node(own, "g")!;
+    expect(card.kind === "goal" && [card.blocked, card.blocking, card.stuck?.id]).toEqual([true, "stuck", "g"]);
+    const gone = layout([one([lead(), task("a")], { blocking: ["g", "missing"] })], { showBlocking: true });
+    expect(links(gone).filter(([, , kind]) => kind === "blocking")).toEqual([]);
   });
 
   it("is empty without goals", () => {

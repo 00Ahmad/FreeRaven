@@ -10,10 +10,10 @@ export const percent = (share: number): string => new Intl.NumberFormat(intlLoca
 
 export const stepsDone = ({ done, total }: Progress): string => t("office.steps", { done, total });
 
-export function ProgressBar({ share }: { share: number }) {
+export function ProgressBar({ share, tone = "success" }: { share: number; tone?: "success" | "accent" }) {
   return (
     <span aria-hidden="true" className="block h-[3px] overflow-hidden rounded-full bg-ink/10">
-      <span className="block h-full rounded-full bg-success" style={{ width: `${share * 100}%` }} />
+      <span className={tone === "accent" ? "block h-full rounded-full bg-accent" : "block h-full rounded-full bg-success"} style={{ width: `${share * 100}%` }} />
     </span>
   );
 }

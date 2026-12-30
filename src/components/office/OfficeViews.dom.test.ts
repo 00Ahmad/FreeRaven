@@ -54,14 +54,17 @@ const press = (element: Element | null | undefined) => act(async () => { (elemen
 const trigger = () => host.querySelector("[data-department]")!;
 const item = (key: string) => document.querySelector(`[data-menu-key="${key}"]`);
 
-it("shows every department until one is picked, then that one alone and who else is asking", async () => {
+it("shows every department until one is picked, then that one alone, with who is asking only inside the menu", async () => {
   await draw(createElement(OfficeViews, { view: "work" }));
   expect(trigger().textContent).toBe("All departments3 bots · 3 open goals");
   await press(trigger().closest("button"));
   expect(item("department:Game development")!.textContent).toContain("1 needs you");
   await press(item("department:Game development"));
   expect(officeChoice().department).toBe("Game development");
-  expect(trigger().textContent).toBe("Game developmentMarketing needs you");
+  expect(trigger().textContent).toBe("Game development2 bots · 3 open goals");
+  await press(trigger().closest("button"));
+  expect(item("department:Marketing")!.textContent).toContain("1 needs you");
+  await press(trigger().closest("button"));
   const answered = officeWorkFixture();
   answered.goals.forEach((goal) => goal.rows.forEach((each) => { if (each.id === "post") each.state = "working"; }));
   fixture.view = answered;
@@ -77,15 +80,6 @@ it("moves between the three pages and marks the one shown", async () => {
   expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "showProjectMap" });
   await press(host.querySelector('[data-office-tab="team-map"]'));
   expect(fixture.dispatch).toHaveBeenLastCalledWith({ type: "showTeamMap" });
-});
-
-it("says when the work can't be read and reads again on request", async () => {
-  fixture.fail = "offline";
-  await draw(createElement(OfficeViews, { view: "work" }));
-  expect(host.querySelector('[role="alert"]')!.textContent).toContain("offline");
-  fixture.fail = null;
-  await press(host.querySelector('[role="alert"] button'));
-  expect(host.querySelector('[role="alert"]')).toBeNull();
 });
 
 it("answers a question once, by the request the server named", async () => {

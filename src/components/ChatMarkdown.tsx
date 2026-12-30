@@ -22,6 +22,8 @@ import { TRANSCRIPT_WINDOW_SIZE } from "../lib/transcript-window";
 import { windowsPathDestinations } from "../../shared/markdown-windows-paths";
 import { linkPlainPaths } from "../../shared/markdown-plain-paths";
 import { GITHUB_REF_CLASS, isUseMyComputerUrl, LINK_CLASS, SettingsLink, settingsLinkTarget, UseMyComputerLink, usePageOpener, withPageOpen } from "./ChatLinks";
+import { parseOfficeLinkUrl } from "@/lib/office/office-link";
+import { OfficeMapLink } from "./project-map/OfficeMapLink";
 import { githubRefFromProps, remarkGithubRefs } from "@/lib/github-refs";
 import { GITHUB_REF_ICONS, LinkHoverCard } from "@/components/LinkHoverCard";
 import { useThreadLinkMenu } from "@/components/ThreadLinkMenu";
@@ -79,7 +81,7 @@ export const decodedLinkPath = (href: string): string => {
 };
 
 export function chatUrlTransform(value: string, key = "href"): string {
-  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value) || settingsLinkTarget(value)) return value;
+  if (looksLikeThreadRefUrl(value) || isUseMyComputerUrl(value) || settingsLinkTarget(value) || parseOfficeLinkUrl(value)) return value;
   // Markdown-to-HTML percent-encodes a destination's backslashes (C:%5CUsers…); restore them and leave other escapes
   // for the server's single decode.
   const url = /^(?:[a-zA-Z]:%5C|%5C%5C)/i.test(value) ? value.replace(/%5C/gi, "\\") : value;
@@ -742,6 +744,7 @@ function MarkdownLink({ href, children, ...rest }: { href?: string; children?: R
   const linkMenu = useThreadLinkMenu(href), openPage = usePageOpener({ beside: true });
   if (!href) return <span className="break-words">{children}</span>;
   if (isUseMyComputerUrl(href)) return <UseMyComputerLink>{children}</UseMyComputerLink>; if (settingsLinkTarget(href)) return <SettingsLink href={href}>{children}</SettingsLink>;
+  if (parseOfficeLinkUrl(href)) return <OfficeMapLink href={href}>{children}</OfficeMapLink>;
   const address = parseThreadRefUrl(href);
   const ref = address ? resolveThreadRefAddress(threads, address, currentBotId) : null;
   if (ref) return <ThreadLink target={ref} ambiguous={ref.ambiguous}>{children}</ThreadLink>;

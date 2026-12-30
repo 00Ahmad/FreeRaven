@@ -1,6 +1,6 @@
 import type { OfficeGoal, OfficeWorkRow } from "../../../shared/office-work";
 import { isLeadRow, liveRows } from "./project-map-rows";
-import { isOpenRow, needsAttention } from "./status";
+import { isOpenRow } from "./status";
 
 export type MapLinkKind = "handed" | "needed" | "holding";
 
@@ -12,7 +12,7 @@ export interface MapLink {
 
 export interface MapGraphOptions {
   showFinished: boolean;
-  now: number;
+  attention: ReadonlySet<string>;
 }
 
 export interface GoalGraph {
@@ -71,7 +71,7 @@ function longestPaths(start: string, links: readonly MapLink[]): Map<string, num
   return columns;
 }
 
-export function goalGraph(goal: OfficeGoal, { showFinished, now }: MapGraphOptions): GoalGraph {
+export function goalGraph(goal: OfficeGoal, { showFinished, attention }: MapGraphOptions): GoalGraph {
   const live = liveRows(goal);
   const work = live.filter((row) => !isLeadRow(row, goal));
   const tasks = showFinished ? work : work.filter((row) => !isFinished(row));
@@ -97,7 +97,7 @@ export function goalGraph(goal: OfficeGoal, { showFinished, now }: MapGraphOptio
   for (const row of tasks) {
     for (const id of row.needs ?? []) {
       const needed = shown.get(id);
-      if (needed) add({ from: id, to: row.id, kind: isOpenRow(row) && isOpenRow(needed) && needsAttention(needed, now) ? "holding" : "needed" });
+      if (needed) add({ from: id, to: row.id, kind: isOpenRow(row) && isOpenRow(needed) && attention.has(needed.id) ? "holding" : "needed" });
     }
   }
   const reached = new Set(links.map((link) => link.to));

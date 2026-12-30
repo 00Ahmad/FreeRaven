@@ -79,4 +79,19 @@ describe("handoffLines", () => {
     ], boxes);
     expect(lines).toEqual([{ key: "c:a", state: "connected", path: "M 50 200 C 50 125 50 125 50 50", label: { x: 50, y: 125 } }]);
   });
+
+  it("draws work going both ways as two lines side by side, each with its counts", () => {
+    const [there, back] = handoffLines([
+      { sourceBotId: "a", targetBotId: "b", state: "running", running: 2, queued: 1 },
+      { sourceBotId: "b", targetBotId: "a", state: "queued", running: 0, queued: 3 },
+    ], boxes);
+    expect(there).toMatchObject({ key: "a:b", running: 2, queued: 1 });
+    expect(back).toMatchObject({ key: "b:a", queued: 3 });
+    expect(back).not.toHaveProperty("running");
+    const alone = handoffLines([{ sourceBotId: "a", targetBotId: "b", state: "running" }], boxes)[0];
+    expect(there.path).not.toBe(alone.path);
+    const start = (path: string) => path.match(/-?[\d.]+/g)!.slice(0, 2).map(Number);
+    const [ax, ay] = start(there.path), [bx, by] = start(back.path);
+    expect(Math.hypot(ax - bx, ay - by), "the two lines do not lie on each other").toBeGreaterThan(0);
+  });
 });

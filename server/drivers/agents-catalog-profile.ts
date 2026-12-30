@@ -30,6 +30,8 @@ export interface CatalogProfile {
   team?: boolean;
   /** A Team Cloud with its board on: board_add, board_list and board_update are mounted. Absent means off. */
   board?: boolean;
+  /** A department's QA bot: qa_review is mounted. Absent means off. */
+  qaReview?: boolean;
   /** The person's FreeRaven with a Chief's powers: its notification tools are mounted. */
   freeraven?: boolean;
   /** A direct chat whose bot may pick where it works (Works on is not Off and no team computer is its own): select_computer
@@ -68,6 +70,7 @@ export function catalogProfileFromEnv(env: NodeJS.ProcessEnv): CatalogProfile {
     botId: env.FR_BOT_ID ?? "",
     team: env.FR_TEAM_PEOPLE === "1",
     board: env.FR_TEAM_BOARD === "1",
+    qaReview: env.FR_QA_REVIEW === "1",
     freeraven: env.FR_FREERAVEN === "1",
     computerSelection: env.FR_COMPUTER_SELECTION === "1",
     localVm: env.FR_LOCAL_VM !== "0",

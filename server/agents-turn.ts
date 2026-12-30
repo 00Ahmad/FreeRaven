@@ -10,13 +10,15 @@ import type { TeammateSkillsMode } from "./config-switches.ts";
 /** The facts of a conversation that decide its agents tools. A settings change may change them; a turn never does. */
 export interface AgentsConversation {
   threadId: string;
-  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; toolsOff?: readonly string[] };
+  bot: NonNullable<Parameters<typeof roleToolEnv>[0]> & { id: string; name?: string; title?: string; computer?: string; memoryEnabled?: boolean; xResearch?: boolean; toolsOff?: readonly string[] };
   /** A room's thread: rooms refuse widgets, pages and a computer pick. */
   room: boolean;
   /** The bot works on its team's cloud computer, so it has no computer of its own to pick. */
   teamComputer: boolean;
   /** Only bots or automation drive it (`botDrivenConversation`): no turn in it is a person's own message to pick a computer for. */
   botDriven?: boolean;
+  /** The bot is one work can be handed to for checking (`checksWork`), so it records verdicts with qa_review. */
+  checksWork?: boolean;
   /** `x`: a research credential is held (a treg key or a plan's); `research`: research works for it too; `appHosting`:
    * the plan's included app hosting reaches this server; `teammateSkills`: the server's setting, "off" leaving the
    * Chief's teammates action out. */
@@ -48,6 +50,7 @@ export function agentsServerEnv(conversation: AgentsConversation, turn: AgentsTu
     FR_MEMORY_ENABLED: flag(bot.memoryEnabled !== false),
     FR_SHARED_COMPUTERS_ENABLED: flag(host.sharedComputers),
     FR_CLOUD_HOME: flag(host.cloudHome), FR_TEAM_PEOPLE: flag(host.team), FR_TEAM_BOARD: flag(host.board === true), FR_ROOM: flag(conversation.room),
+    FR_QA_REVIEW: flag(!conversation.room && conversation.checksWork === true),
     FR_VOICE_NOTES: flag(host.voiceNotes),
     FR_SPEECH: flag(host.speech === true),
     FR_X_RESEARCH: flag(host.x && bot.xResearch !== false),

@@ -8,7 +8,7 @@ export function StatusMark({ row, now, className }: { row: Pick<OfficeWorkRow, "
   const status = rowStatus(row, now);
   return (
     <span data-row-status={status} className={cn("inline-flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-ink-secondary", className)}>
-      <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", statusDot(status), status === "working" && "animate-pulse motion-reduce:animate-none")} />
+      <span aria-hidden="true" data-live={status === "working" || undefined} className={cn("size-1.5 shrink-0 rounded-full", statusDot(status))} />
       <span className="truncate">{statusLabel(status, quietMs(row, now))}</span>
     </span>
   );

@@ -253,6 +253,9 @@ export interface EnqueueRequest {
   fanOut?: string;
   /** A new thread of the requester's own bot (tree.ts ownThread): the requesting turn is not an ancestor it refuses. */
   ownThread?: boolean;
+  /** A check or a fix of `parentId`, a completed row: admitted under it though no turn of it runs, and nothing comes
+   * back to it (reply is always "none"). */
+  followsUp?: boolean;
 }
 
 export type EnqueueResult =

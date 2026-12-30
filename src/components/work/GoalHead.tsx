@@ -51,8 +51,8 @@ export function GoalHead({ goal, titleId, now, actions, children }: { goal: Offi
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {actions}
-        <button type="button" data-open-lead onClick={() => openWork({ botId: goal.lead.botId, threadId: goal.threadId })} className="ui-button ui-button-sm">
-          {t("room.openBot", { name: goal.lead.name })}
+        <button type="button" data-open-lead aria-label={t("canvas.openBotChat", { name: goal.lead.name })} onClick={() => openWork({ botId: goal.lead.botId, threadId: goal.threadId })} className="ui-button ui-button-sm">
+          {t("office.openChat")}
         </button>
       </div>
     </div>

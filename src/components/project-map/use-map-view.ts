@@ -1,84 +1,57 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import type { MapNode, ProjectMapLayout } from "@/lib/office/project-map-layout";
-import { fitMap, reveal, zoomBy } from "@/lib/office/project-map-view";
-import type { Point, View } from "@/lib/team-canvas";
+import { mapRoom, type MapNode, type ProjectMapLayout } from "@/lib/office/project-map-layout";
+import type { Size } from "@/lib/team-canvas-pack";
+import { fitMap, reveal } from "@/lib/office/project-map-view";
+import { coveredSides } from "../map-viewport/MapViewport";
+import { useMapViewport } from "../map-viewport/use-map-viewport";
+import { useRememberedView } from "../map-viewport/use-remembered-view";
 
-interface Size { width: number; height: number }
-const UNSEEN: Size = { width: 0, height: 0 };
-const PINCH = 0.006;
-const LINE_HEIGHT = 16;
-
-function coveredSides(canvas: HTMLElement): { left: number; right: number } {
-  const panel = document.querySelector<HTMLElement>("[data-task-panel]");
-  const width = panel && getComputedStyle(panel).position === "absolute" ? panel.offsetWidth : 0;
-  return getComputedStyle(canvas).direction === "rtl" ? { left: width, right: 0 } : { left: 0, right: width };
+/** The room measured while no details panel takes part of it, so opening a card's details never moves a department. */
+function useRoom(size: Size, panelOpen: boolean): Size | undefined {
+  const measured = mapRoom(size);
+  const [room, setRoom] = useState(measured);
+  const differs = measured?.width !== room?.width || measured?.height !== room?.height;
+  if (differs && (!panelOpen || room === undefined)) setRoom(measured);
+  return room;
 }
 
-export function useMapView(canvas: RefObject<HTMLDivElement | null>, map: ProjectMapLayout, fitKey: string, picked: MapNode | undefined, panelOpen: boolean) {
-  const [view, setView] = useState<View>({ x: 20, y: 20, scale: 1 });
-  const [size, setSize] = useState<Size>(UNSEEN);
+/** Lays the project map out for the room it is shown in, fits it while nobody moved it, and keeps the picked card in sight
+ * beside the details panel. `pick` finds the picked card on the map. */
+export function useMapView(build: (room: Size | undefined) => ProjectMapLayout, pick: (map: ProjectMapLayout) => MapNode | undefined, fitKey: string, panelOpen: boolean, memoryKey: string) {
+  const viewer = useMapViewport({ x: 20, y: 20, scale: 1 });
+  const { size } = viewer;
+  const { width, height } = useRoom(size, panelOpen) ?? { width: 0, height: 0 };
+  const map = useMemo(() => build(width > 0 ? { width, height } : undefined), [build, width, height]);
+  const picked = pick(map);
+  const latest = useRef({ map, picked, viewer });
+  latest.current = { map, picked, viewer };
   const seen = size.width > 0 && size.height > 0;
-  const latest = useRef({ map, size, picked });
-  latest.current = { map, size, picked };
-  const movedByHand = useRef(false);
 
   const fit = useCallback(() => {
-    movedByHand.current = false;
-    if (latest.current.size.width) setView(fitMap(latest.current.map.frames, latest.current.size));
+    const { viewer: shown, map: drawn } = latest.current;
+    if (shown.size.width) shown.move(fitMap(drawn.frames, shown.size), { byHand: false });
   }, []);
-  const panBy = useCallback((by: Point) => {
-    movedByHand.current = true;
-    setView((shown) => ({ ...shown, x: shown.x + by.x, y: shown.y + by.y }));
+  const show = useCallback((node: MapNode, byHand?: boolean) => {
+    const { viewer: shown } = latest.current;
+    if (shown.region.current && shown.size.width) shown.move(reveal(shown.current(), node, shown.size, coveredSides(shown.region.current)), { byHand });
   }, []);
-  const zoom = useCallback((factor: number, at?: Point) => {
-    const { width, height } = latest.current.size;
-    movedByHand.current = true;
-    setView((shown) => zoomBy(shown, factor, at ?? { x: width / 2, y: height / 2 }));
-  }, []);
-  const show = useCallback((node: MapNode) => {
-    if (canvas.current && latest.current.size.width) {
-      const covered = coveredSides(canvas.current);
-      setView((shown) => reveal(shown, node, latest.current.size, covered));
-    }
-  }, [canvas]);
 
-  const measure = useCallback(() => {
-    if (!canvas.current) return;
-    const { width, height } = canvas.current.getBoundingClientRect();
-    setSize((was) => was.width === width && was.height === height ? was : { width, height });
-  }, [canvas]);
+  const remembered = useRememberedView(viewer, memoryKey, () => latest.current.map.frames);
+  const fitAgain = useCallback(() => { remembered.forget(); fit(); }, [fit, remembered]);
+
+  useLayoutEffect(() => { latest.current.viewer.measure(); }, [panelOpen]);
+  const arrivedAt = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (!canvas.current) return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(canvas.current);
-    return () => observer.disconnect();
-  }, [canvas, measure]);
-  useLayoutEffect(measure, [measure, panelOpen]);
-
-  useLayoutEffect(() => { fit(); }, [fit, fitKey, seen]);
-  useLayoutEffect(() => { if (!movedByHand.current) fit(); }, [fit, size, panelOpen]);
+    const arriving = seen && arrivedAt.current !== memoryKey;
+    if (seen) arrivedAt.current = memoryKey;
+    if (!(arriving && remembered.restore())) fit();
+  }, [fit, remembered, fitKey, seen, memoryKey]);
+  useLayoutEffect(() => { if (!latest.current.viewer.movedByHand()) fit(); }, [fit, size, panelOpen]);
   const pickedId = picked?.id;
   useLayoutEffect(() => {
     if (pickedId !== undefined && latest.current.picked) show(latest.current.picked);
   }, [show, pickedId, size, panelOpen, fitKey]);
 
-  useEffect(() => {
-    const element = canvas.current;
-    if (!element) return;
-    const wheel = (event: WheelEvent) => {
-      event.preventDefault();
-      const bounds = element.getBoundingClientRect();
-      if (event.ctrlKey || event.metaKey) {
-        zoom(Math.exp(-event.deltaY * PINCH), { x: event.clientX - bounds.left, y: event.clientY - bounds.top });
-      } else {
-        const unit = event.deltaMode === 1 ? LINE_HEIGHT : event.deltaMode === 2 ? bounds.height : 1;
-        panBy({ x: -event.deltaX * unit, y: -event.deltaY * unit });
-      }
-    };
-    element.addEventListener("wheel", wheel, { passive: false });
-    return () => element.removeEventListener("wheel", wheel);
-  }, [canvas, panBy, zoom]);
-
-  return { view, fit, zoom, panBy, show };
+  return { map, picked, viewer, fit: fitAgain, show };
 }

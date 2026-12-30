@@ -37,3 +37,8 @@ export function liveRows(goal: Pick<OfficeGoal, "id" | "rows">): OfficeWorkRow[]
 export function holdingCount(row: OfficeWorkRow, live: readonly OfficeWorkRow[], now: number): number {
   return needsAttention(row, now) ? heldUpBy(row, live).length : 0;
 }
+
+export function needingAttention(goals: readonly Pick<OfficeGoal, "id" | "rows">[], now: number): string[] {
+  const ids = new Set(goals.flatMap(liveRows).filter((row) => needsAttention(row, now)).map((row) => row.id));
+  return [...ids].sort();
+}

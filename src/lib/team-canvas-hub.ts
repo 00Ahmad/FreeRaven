@@ -1,6 +1,6 @@
 import { CARD_WIDTH, HEADER_HEIGHT, TEAM_PADDING, plainHeights, type CardBox, type CardHeights, type Point, type Tile } from "./team-canvas";
 import type { TeamGeometry } from "./team-canvas-computers";
-import { arrowHead, type HandoffLine } from "./team-canvas-handoffs";
+import { arrowHead, lineCounts, type HandoffLine } from "./team-canvas-handoffs";
 import type { TeamMapEdge } from "./team-map";
 
 export const HUB_CHIEF_WIDTH = 300;
@@ -127,6 +127,7 @@ export function hubPeerLines(edges: readonly TeamMapEdge[], hub: HubGeometry, ti
       path: roundedPath(world),
       ...(edge.state === "connected" ? {} : { arrow: arrowHead(world.at(-2)!, world.at(-1)!) }),
       ...(label ? { label: inWorld(label) } : {}),
+      ...lineCounts(edge),
     };
   });
 }

@@ -1,7 +1,6 @@
 import type { OfficeGoal, OfficeWorkRow } from "../../../shared/office-work";
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
-import { workRowAction } from "@/lib/office-work";
 import { AnswerButtons } from "../office/AnswerButtons";
 import { StatusMark } from "../office/StatusMark";
 import { HoldingUp } from "./HoldingUp";
@@ -23,7 +22,6 @@ export function WorkRow({ row, goal, now, open, otherDepartment }: {
 }) {
   const openWork = useOpenWork();
   const line = rowLine(row, goal?.rows ?? [], now);
-  const result = workRowAction(row) === "result";
   const answers = !open && (row.state === "needs-you" || row.state === "failed");
   return (
     <li data-work-row={row.id} data-open={open || undefined}
@@ -47,8 +45,8 @@ export function WorkRow({ row, goal, now, open, otherDepartment }: {
       </p>
       <div className={cn(WIDEST_ONLY, "min-w-0")}><StatusMark row={row} now={now} className="ui-chip bg-ink/[0.05]" /></div>
       <div className={cn(ABOVE_DETAILS, "justify-self-end")}>
-        <button type="button" data-open-chat title={t("room.openBot", { name: row.botName })} onClick={() => openWork({ botId: row.botId, threadId: row.threadId })} className="ui-button ui-button-sm">
-          {t(result ? "toolDetail.output" : "sidebar.newChat.open")}<span className="sr-only">, {row.task}</span>
+        <button type="button" data-open-chat title={t("canvas.openBotChat", { name: row.botName })} onClick={() => openWork({ botId: row.botId, threadId: row.threadId })} className="ui-button ui-button-sm">
+          {t("office.openChat")}<span className="sr-only">, {row.task}</span>
         </button>
       </div>
     </li>

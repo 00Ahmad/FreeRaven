@@ -3,6 +3,7 @@ import { GripVertical, Info, Monitor } from "lucide-react";
 
 import { cn } from "@/lib/cn";
 import { t } from "@/lib/i18n";
+import { computerStateLabel } from "@/lib/office/computer-state";
 import { HEADER_HEIGHT, type Point, type Tile } from "@/lib/team-canvas";
 import { teamMapBotCount, type TeamMapSection } from "@/lib/team-map";
 import { iconButton } from "./icon-button";
@@ -50,6 +51,11 @@ const BotCount = ({ section }: { section: TeamMapSection }) => (
   <span data-department-count className="shrink-0 whitespace-nowrap text-[12px] leading-4 tabular-nums text-ink-secondary">{teamMapBotCount(section.chiefs.length + section.members.length)}</span>
 );
 
+function computerTitle(computer: { name: string; state?: string }): string {
+  const state = computer.state ? computerStateLabel(computer.state) : undefined;
+  return state ? `${computer.name} · ${state}` : computer.name;
+}
+
 export function DepartmentFrame({ section, tile, arrange, computer, onComputer, onInfo, dropHint, children }: DepartmentFrameProps) {
   const manage = t("canvas.manageTeam", { name: section.name });
   return (
@@ -62,7 +68,7 @@ export function DepartmentFrame({ section, tile, arrange, computer, onComputer, 
           <BotCount section={section} />
           <span className="flex-1" />
         </>}
-        {computer && <button type="button" aria-label={t("canvas.teamComputer", { team: section.name, name: computer.name })} title={`${computer.name}${computer.state ? ` · ${computer.state}` : ""}`}
+        {computer && <button type="button" aria-label={t("canvas.teamComputer", { team: section.name, name: computer.name })} title={computerTitle(computer)}
           disabled={!onComputer} onClick={onComputer}
           className="flex min-w-0 max-w-[120px] shrink items-center gap-1.5 rounded-md px-1.5 py-2 text-[12px] leading-4 text-ink-secondary hover:bg-control hover:text-ink focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none">
           <Monitor size={14} aria-hidden="true" className="shrink-0" /><span className="truncate">{computer.name}</span>

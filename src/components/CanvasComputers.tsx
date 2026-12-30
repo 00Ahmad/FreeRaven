@@ -7,7 +7,7 @@ import type { TeamComputer } from "../../shared/team-computer";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { Select } from "./Select";
 import { t } from "@/lib/i18n";
-import type { LocaleKey } from "@/locales";
+import { computerStateLabel } from "@/lib/office/computer-state";
 import { randomUuid } from "@/lib/random-uuid";
 import { serverFetch } from "@/lib/relay-server";
 
@@ -15,10 +15,8 @@ const control = "rounded-lg px-3 py-2 text-[12px] text-ink-secondary hover:bg-co
 const field = "w-full rounded-lg border border-hairline/60 bg-inset px-3 py-2 text-[12px] text-ink outline-none focus:border-accent";
 type Inventory = { computers: TeamComputer[]; configured: boolean; problem?: string };
 
-function computerStateLabel(state: string, updating: boolean): string {
-  if (updating) return t("canvasComputers.updating");
-  const key = ({ idle: "idle", ready: "ready", running: "running", init: "starting", provisioning: "provisioning", provisioned: "starting", cloning: "starting", starting: "starting", sleeping: "sleeping" } as Record<string, string>)[state];
-  return key ? t(`canvasComputers.state.${key}` as LocaleKey) : state;
+function stateWords(state: string, updating: boolean): string {
+  return updating ? t("canvasComputers.updating") : computerStateLabel(state) ?? state;
 }
 
 /**
@@ -242,7 +240,7 @@ export function CanvasComputers({ open, createRequest, drop, sections, onClose, 
             onLostPointerCapture={() => { if (pointer.current) clearDrag(); }}
             className="flex touch-none select-none cursor-grab items-center gap-2.5 rounded-lg py-1 outline-none active:cursor-grabbing">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-control text-ink-secondary"><Box size={18} /></span>
-            <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{computer.name}</span><span className="block text-[11px] text-ink-secondary">{t("canvasComputers.cloudComputer")} · {computerStateLabel(computer.state, busy === computer.id)}</span></span>
+            <span className="min-w-0"><span className="block truncate text-[13px] font-medium">{computer.name}</span><span className="block text-[11px] text-ink-secondary">{t("canvasComputers.cloudComputer")} · {stateWords(computer.state, busy === computer.id)}</span></span>
           </div>
           {computer.problem && <p className="mt-2 text-[11px] text-danger">{computer.problem}</p>}
           <label className="sr-only" htmlFor={`computer-team-${computer.id}`}>{t("canvasComputers.teamFor", { name: computer.name })}</label>

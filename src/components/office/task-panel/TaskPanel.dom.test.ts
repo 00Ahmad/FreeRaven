@@ -22,9 +22,15 @@ const { BotEditorStore, initialState } = await import("@/state/store");
 const { OfficeProvider } = await import("../office-context");
 const { GoalMenu } = await import("../GoalMenu");
 const { chooseOffice, forgetOfficeChoice, officeChoice } = await import("@/lib/office/view-choice");
-const { WORK_POLL_MS } = await import("../../work/use-office-work");
+const { LIVE_POLL_MS } = await import("../use-live-read");
 const { openDrafts } = await import("@/lib/office/task-details-drafts");
 const { TaskPanel } = await import("./TaskPanel");
+const { TOAST_MS, useReviewToast } = await import("../use-review");
+const { UndoToast } = await import("../../UndoToast");
+function ToastHost() {
+  const [toast, show] = useReviewToast();
+  return createElement(UndoToast, { toast, onDone: () => show(null) });
+}
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = (id: string, section: string) => ({
@@ -49,7 +55,7 @@ beforeEach(async () => {
   root = createRoot(host);
   await act(async () => {
     root.render(createElement(BotEditorStore, { value: { state, dispatch: fixture.dispatch } as never, children: createElement(OfficeProvider, {
-      children: [createElement("button", { key: "opener", id: "opener" }, "open"), createElement(GoalMenu, { key: "goals" }), createElement(TaskPanel, { key: "panel" })],
+      children: [createElement("button", { key: "opener", id: "opener" }, "open"), createElement(GoalMenu, { key: "goals" }), createElement(TaskPanel, { key: "panel" }), createElement(ToastHost, { key: "toast" })],
     }) }));
   });
 });
@@ -64,7 +70,7 @@ const read = (change: (view: OfficeWorkView) => void) => {
   const view = officeWorkFixture();
   change(view);
   fixture.view = view;
-  return act(async () => { vi.advanceTimersByTime(WORK_POLL_MS); });
+  return act(async () => { vi.advanceTimersByTime(LIVE_POLL_MS); });
 };
 const field = (name: string) => panel()!.querySelector<HTMLTextAreaElement>(`[data-draft-field="${name}"] textarea`);
 const type = (name: string, text: string) => act(async () => {
@@ -94,6 +100,41 @@ it("lists a working row's plan, step, scope, relations, revisions and files", as
   await press(section("needed-by")!.querySelector("button"));
   expect(links("needs")).toEqual(["level2", "sound"]);
   expect(section("needs")!.textContent).toContain("Needs you");
+});
+
+it("says when a task started, was last active and finished", async () => {
+  await open("level2");
+  const times = () => section("times")!.textContent!;
+  expect(times()).toContain("Started");
+  expect(times()).toContain("30 minutes ago");
+  expect(times()).toContain("Last active");
+  expect(times()).not.toContain("Finished");
+  await open("level1");
+  expect(times()).toContain("Finished");
+  expect(times()).toContain("25 minutes ago");
+  expect(times()).not.toContain("Last active");
+  expect(section("plan")).toBeNull();
+});
+
+it("shows a task's file in its folder on the desktop, and keeps a path it can't open as words", async () => {
+  const reveal = vi.fn(async () => "shown" as const);
+  (window as { ogb?: unknown }).ogb = { revealInFolder: reveal };
+  try {
+    await read((view) => { view.goals[0]!.rows.find((each) => each.id === "level2")!.files = ["C:/game/levels/two.json", "enemies.ts"]; });
+    await open("level2");
+    const files = section("files")!;
+    expect(files.querySelectorAll("button[data-panel-file]")).toHaveLength(1);
+    expect(files.querySelector("[dir=ltr]")!.textContent).toBe("C:/game/levels/two.json");
+    expect(files.querySelector("ul")!.getAttribute("dir")).toBeNull();
+    await press(files.querySelector("button[data-panel-file]"));
+    expect(reveal).toHaveBeenCalledWith("C:/game/levels/two.json");
+    reveal.mockResolvedValueOnce("missing" as never);
+    await press(files.querySelector("button[data-panel-file]"));
+    expect(files.querySelector("[role=alert]")!.textContent).toBeTruthy();
+    expect(files.textContent).toContain("enemies.ts");
+  } finally {
+    delete (window as { ogb?: unknown }).ogb;
+  }
 });
 
 it("counts needs in chats the reader can't open without naming them", async () => {
@@ -171,18 +212,29 @@ it("gives a message back to its row when sending fails, even after another row o
   expect(panel()!.querySelector("footer [role=alert]")!.textContent).toContain("wasn't sent");
 });
 
-it("asks before it stops a task, and offers neither a message nor Stop in a room", async () => {
+it("stops a task without asking first and offers Undo until it is sent", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] });
   await open("level2");
-  await press(panel()!.querySelector("[data-stop-task]"));
-  expect(fixture.posts).toEqual([]);
-  const dialog = document.querySelector('[role="alertdialog"]')!;
-  await key(window, "Escape");
+  const stopButton = () => panel()!.querySelector<HTMLButtonElement>("[data-stop-task]")!;
+  const toast = () => document.body.querySelector<HTMLElement>('[role="status"]');
+  await press(stopButton());
   expect(document.querySelector('[role="alertdialog"]')).toBeNull();
-  expect(panel()).not.toBeNull();
-  expect(dialog.textContent).toContain("Builder stops working on this.");
-  await press(panel()!.querySelector("[data-stop-task]"));
-  await press([...document.querySelectorAll('[role="alertdialog"] button')].at(-1));
+  expect(toast()!.textContent).toContain("Builder stops working on this.");
+  expect(stopButton().disabled).toBe(true);
+  await press(toast()!.querySelector("button"));
+  await act(async () => { vi.advanceTimersByTime(TOAST_MS); });
+  expect(fixture.posts).toEqual([]);
+  expect(stopButton().disabled).toBe(false);
+  await press(stopButton());
+  await act(async () => { vi.advanceTimersByTime(TOAST_MS - 1); });
+  expect(fixture.posts).toEqual([]);
+  await act(async () => { vi.advanceTimersByTime(1); });
   expect(fixture.posts).toEqual(["/api/threads/t-space/job/level2/stop"]);
+});
+
+it("offers neither a message nor Stop in a room", async () => {
+  await open("level2");
+  expect(panel()!.querySelector("[data-stop-task]")).not.toBeNull();
   await read((view) => { view.goals[0]!.rows.find((each) => each.id === "level2")!.groupId = "room"; });
   expect(panel()!.querySelector("footer")).toBeNull();
 });
@@ -233,6 +285,24 @@ it("takes the focus, and gives it back to what opened it on Escape or Close", as
     expect(panel()).toBeNull();
     expect(document.activeElement).toBe(opener);
   }
+});
+
+it("steps to the goal's previous and next task, keeping the focus on the button and the way back to what opened it", async () => {
+  const opener = document.getElementById("opener")!;
+  opener.focus();
+  await open("sound");
+  const step = (which: string) => panel()!.querySelector<HTMLButtonElement>(`[data-task-step="${which}"]`)!;
+  expect(step("previous").getAttribute("aria-label")).toBe("Previous task");
+  await press(step("next"));
+  expect(officeChoice().taskId).toBe("test");
+  expect(step("next").disabled).toBe(true);
+  expect(document.activeElement).toBe(step("previous"));
+  await press(step("previous"));
+  await press(step("previous"));
+  expect(officeChoice().taskId).toBe("level2");
+  expect(document.activeElement).toBe(step("previous"));
+  await key(document.activeElement!, "Escape");
+  expect(document.activeElement).toBe(opener);
 });
 
 it("leaves Escape to a menu that is open above it", async () => {

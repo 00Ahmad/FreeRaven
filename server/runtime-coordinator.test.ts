@@ -280,6 +280,27 @@ describe("RuntimeCoordinator: the requesting turn and its tree", () => {
     expect(w.coordinator.active().filter(n => n.parentId).map(n => n.botId)).toEqual(["builder", "helper"]);
   });
 
+  it("refuses a follow-up the same limits refuse: a held or capped bot gets no check and no fix, and the depth limit reads as a hand-off's", async () => {
+    const held = new Set<string>();
+    const origins: Array<string | undefined> = [];
+    const w = world(hold, {}, ":memory:", { refusal: (botId, _open, origin) => { origins.push(origin); return held.has(botId) ? `${botId} is on hold` : null; } });
+    const { node } = send(w, chief, "gen-1", undefined, builder, "Build it");
+    w.coordinator.tick(); await flush();
+    await w.host.release(node.id, { ok: true, text: "built" });
+    const requester = { kind: "person" as const, threadId: "chief-chat" };
+    held.add("tester");
+    expect(() => w.coordinator.followUp(node.id, tester, "Check it", { requester })).toThrow("tester is on hold");
+    held.add("builder");
+    expect(() => w.coordinator.followUp(node.id, builder, "Fix it", { requester, rework: true })).toThrow("builder is on hold");
+    expect(w.coordinator.children(node.id)).toEqual([]);
+    expect(origins.at(-1)).toBe("user");
+    const shallow = world(hold, { depth: 1 });
+    const { node: first } = send(shallow, chief, "gen-1", undefined, builder, "Build it");
+    shallow.coordinator.tick(); await flush();
+    await shallow.host.release(first.id, { ok: true, text: "built" });
+    expect(() => shallow.coordinator.followUp(first.id, tester, "Check it", { requester })).toThrow("Room handoff depth limit reached");
+  });
+
   it("runningIn() is active()'s running nodes in that thread", async () => {
     const w = world(hold);
     const same = () => { for (const threadId of ["chief-chat", node.threadId, "nobody"]) expect(w.coordinator.runningIn(threadId)).toEqual(w.coordinator.active().filter(n => n.threadId === threadId && n.status === "running")); };

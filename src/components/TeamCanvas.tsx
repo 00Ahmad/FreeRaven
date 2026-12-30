@@ -1,12 +1,18 @@
-import { useMemo, useRef, useState, type DragEvent as ReactDragEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type DragEvent as ReactDragEvent, type FocusEvent, type PointerEvent as ReactPointerEvent } from "react";
 
 import type { DepartmentCoordination } from "../../shared/departments";
 import type { MapComputer, MapComputerState } from "../../shared/map-computer";
 import type { OfficeWorkView, TeamMapTask } from "../../shared/office-work";
+import type { TeamMapBotHealth } from "../../shared/team-map";
 import { cn } from "@/lib/cn";
 import { activeDepartmentLinks, departmentPairKey } from "@/lib/cross-dept-handoff";
 import { t } from "@/lib/i18n";
 import { browsingSiteOf } from "@/lib/map-browsing";
+import { CULL_FROM, drawnIds } from "@/lib/map-viewport";
+import { botMatches, isFiltering } from "@/lib/office/office-find";
+import { useOfficeFilter } from "@/lib/office/office-find-store";
+import { mapViewKey } from "@/lib/office/map-view-memory";
+import { reveal } from "@/lib/office/project-map-view";
 import type { ShownFrame } from "@/lib/map-computers";
 import { mapColumns, mapFitKey, mapGeometries, mapTiles } from "@/lib/office/team-map-layout";
 import { spokeWork } from "@/lib/office/team-map-spokes";
@@ -23,7 +29,11 @@ import type { Bot } from "@/state/store";
 import { sameFields, useStoreSelector } from "@/state/store-select";
 import { BotAvatar } from "./Avatar";
 import { ComputerNode } from "./ComputerNode";
+import { FIND_MARK_CLASS, markOf, useMapFind, useMinimap } from "./map-viewport/map-find";
+import { coveredSides, MapViewport } from "./map-viewport/MapViewport";
+import { NoMatches } from "./office/OfficeFindBar";
 import { BotCard } from "./team-map/BotCard";
+import { CardFocusContext, useCardFocusStops } from "./team-map/card-focus";
 import { DepartmentLines, HandoffLines, SpokeLines } from "./team-map/CanvasLines";
 import { cardView, PLAIN_CARD } from "./team-map/card-view";
 import { currentActivity } from "./team-map/current-activity";
@@ -31,7 +41,6 @@ import { DepartmentFrame } from "./team-map/DepartmentFrame";
 import { useCanvasArrangement } from "./team-map/use-canvas-arrangement";
 import { useCanvasView } from "./team-map/use-canvas-view";
 import { useSettled } from "./team-map/use-settled";
-import { ZoomControls } from "./team-map/ZoomControls";
 import { deptLinkLabel, deptLinkLabelSize, TeamCanvasDeptLinkLabels, TeamCanvasDeptLinks } from "./TeamCanvasDeptLinks";
 
 type Gesture = {
@@ -40,12 +49,12 @@ type Gesture = {
   view: View;
   positions: Record<string, Point>;
   moved: boolean;
-} & ({ kind: "pan" } | { kind: "team"; key: string; origin: Point } | { kind: "bot"; bot: Bot });
+} & ({ kind: "team"; key: string; origin: Point } | { kind: "bot"; bot: Bot });
 
 const NO_EDGES: TeamMapEdge[] = [];
 const NO_COMPUTERS: MapComputer[] = [];
 const NO_TASKS: Readonly<Record<string, TeamMapTask>> = {};
-const PAN: Record<string, Point> = { ArrowLeft: { x: 60, y: 0 }, ArrowRight: { x: -60, y: 0 }, ArrowUp: { x: 0, y: 60 }, ArrowDown: { x: 0, y: -60 } };
+const NO_HEALTH: ReadonlyMap<string, TeamMapBotHealth> = new Map();
 const departmentOf = (bot: Bot): string => bot.section?.trim() ?? "";
 
 export interface TeamCanvasProps {
@@ -57,6 +66,7 @@ export interface TeamCanvasProps {
   /** The row open in the details panel. */
   openRowId?: string | null;
   canManage: boolean;
+  /** Moves the bot at once; false when it did not move. */
   onMove: (bot: Bot, destination: string) => Promise<boolean | void>;
   /** Given, each department shows ⓘ for its info card. */
   onInfo?: (key: string, name: string) => void;
@@ -84,9 +94,13 @@ export interface TeamCanvasProps {
   /** Who hands work to whom: each one is drawn as a line between the two cards. */
   edges?: TeamMapEdge[];
   coordination?: DepartmentCoordination;
+  /** Bot id to how it is doing: time in its state, last active, failed runs. */
+  health?: ReadonlyMap<string, TeamMapBotHealth>;
+  /** The server's time now, for how long a bot has been in its state. */
+  now?: number;
 }
 
-export function TeamCanvas({ sections, department = null, work = null, openRowId = null, canManage, onMove, onInfo, onComputer, onComputerDrop, onTeamComputer, teamComputers = {}, connectedBotIds = [], computers = NO_COMPUTERS, computerFrames = {}, onOpenComputer, taggedBotIds = [], browsingSites = {}, tasks = NO_TASKS, sent, bottomInset = 0, settling = false, edges = NO_EDGES, coordination }: TeamCanvasProps) {
+export function TeamCanvas({ sections, department = null, work = null, openRowId = null, canManage, onMove, onInfo, onComputer, onComputerDrop, onTeamComputer, teamComputers = {}, connectedBotIds = [], computers = NO_COMPUTERS, computerFrames = {}, onOpenComputer, taggedBotIds = [], browsingSites = {}, tasks = NO_TASKS, sent, bottomInset = 0, settling = false, edges = NO_EDGES, coordination, health = NO_HEALTH, now }: TeamCanvasProps) {
   const state = useStoreSelector((store) => ({
     bots: store.bots,
     selectedId: store.selectedId,
@@ -94,10 +108,9 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
     computerStarts: store.computerStarts,
     instances: store.instances,
   }), sameFields);
-  const viewport = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
   const suppressClick = useRef(false);
-  const keyboardFocus = useRef(false);
+  const [focusedBotId, setFocusedBotId] = useState<string>();
   const [dragged, setDragged] = useState<{ bot: Bot; point: Point } | null>(null);
   const [heldTeam, setHeldTeam] = useState<string>();
   const [dropKey, setDropKey] = useState<string | null>(null);
@@ -124,11 +137,12 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
   const tiles = useMemo(() => mapTiles(sections, geometries, { alone, columns, positions, held: heldTeam }), [sections, geometries, alone, columns, positions, heldTeam]);
   const boxes = useMemo(() => botCardBoxes(tiles, geometries), [tiles, geometries]);
   const hub = useMemo(() => hubTile(tiles, geometries), [tiles, geometries]);
+  const routed = useMemo(() => heldTeam === undefined ? edges : edges.filter((edge) => edge.state !== "connected"), [edges, heldTeam]);
   const handoffs = useMemo(() => {
-    if (hub) return hubPeerLines(edges, hub.hub, hub.tile);
+    if (hub) return hubPeerLines(routed, hub.hub, hub.tile);
     const home = (botId: string) => geometries.find((geometry) => geometry.cards.some((card) => card.botId === botId));
-    return handoffLines(withoutSpokes(edges, geometries), boxes, (edge) => home(edge.sourceBotId) === home(edge.targetBotId));
-  }, [edges, boxes, hub, geometries]);
+    return handoffLines(withoutSpokes(routed, geometries), boxes, (edge) => home(edge.sourceBotId) === home(edge.targetBotId));
+  }, [routed, boxes, hub, geometries]);
   const deptLinks = useMemo(() => departmentLinkLines(sections, tiles, coordination, state.bots), [sections, tiles, coordination, state.bots]);
   const liveDeptLinks = useMemo(() => activeDepartmentLinks(edges, state.bots), [edges, state.bots]);
   const placedDeptLinks = useMemo(() => deptLinks.map((line) => {
@@ -138,11 +152,28 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
   }), [deptLinks, handoffs, liveDeptLinks, tiles]);
   const linkedPairs = useMemo(() => new Set(deptLinks.map((line) => departmentPairKey(line.from, line.to))), [deptLinks]);
   const openBotId = openRowId === null ? undefined : [...cards].find(([, card]) => (card.kind === "task" ? card.open : card.kind === "goals" && card.work.lines.some((line) => line.rowId === openRowId)))?.[0];
-  const { view, fit, zoom, moveView, toWorld } = useCanvasView(viewport, {
-    tiles, bottomInset, fitKey: mapFitKey(sections, geometries, department, [layoutLoaded, ready, work !== null]), packKey: columns.join(),
+  const { viewer, fit } = useCanvasView({
+    tiles, bottomInset, fitKey: mapFitKey(sections, geometries, department, [layoutLoaded, ready, work !== null]), packKey: columns.join(), memoryKey: mapViewKey("team", department),
     centered: state.settingsOpen ? boxes.get(state.selectedId) : undefined,
     followed: openBotId === undefined ? undefined : boxes.get(openBotId),
-  }, () => gesture.current !== null, setViewportSize);
+  }, setViewportSize);
+  const viewport = viewer.region;
+  const filter = useOfficeFilter(department);
+  const filtering = isFiltering(filter);
+  const order = useMemo(() => geometries.flatMap((geometry) => geometry.cards.map((card) => card.botId)), [geometries]);
+  const matched = useMemo(() => (filtering ? order.filter((id) => {
+    const bot = botById.get(id);
+    return bot !== undefined && botMatches(filter, bot.name, rows.get(id) ?? []);
+  }) : order), [order, filter, filtering, botById, rows]);
+  const marks = useMapFind({ all: order, kept: matched, filtering }, (id) => {
+    const box = boxes.get(id), region = viewport.current;
+    if (!box || !region || !viewer.size.width) return;
+    viewer.move(reveal(viewer.current(), box, { width: viewer.size.width, height: viewer.size.height - bottomInset }, coveredSides(region)), { byHand: true });
+  });
+  const minimap = useMinimap(tiles, boxes, marks);
+  const drawn = useMemo(() => drawnIds(boxes, viewer.view, viewer.size, new Set([state.selectedId, openBotId, focusedBotId, dragged?.bot.id, marks.current].filter((id) => id !== undefined))),
+    [boxes, viewer.view, viewer.size, state.selectedId, openBotId, focusedBotId, dragged?.bot.id, marks.current]);
+  const cardFocus = useCardFocusStops(geometries, drawn);
 
   const laneOf = (bot: Bot) => {
     const section = sections.find((item) => item.key === departmentOf(bot));
@@ -153,30 +184,35 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
     arrangement.saveOrder(section.key, [...reorderBot(lane, bot.id, index), ...others.map((item) => item.id)]);
     setAnnouncement(t("canvas.arrangedBot", { name: bot.name, team: section.name }));
   };
-  const arrangeBot = (bot: Bot, delta: number) => {
+  const arrangeNow = useRef((_bot: Bot, _delta: number) => {});
+  arrangeNow.current = (bot, delta) => {
     const place = laneOf(bot);
     if (place) saveBotOrder(place, bot, place.lane.findIndex((item) => item.id === bot.id) + delta);
   };
+  const arrangeBot = useCallback((bot: Bot, delta: number) => arrangeNow.current(bot, delta), []);
   const showOnly = (key: string) => {
     chooseOffice({ department: key });
     viewport.current?.focus();
   };
   const savePositions = (next: Record<string, Point>) => arrangement.savePositions(next, sections.map((section) => section.key));
 
-  const start = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 || !event.isPrimary || gesture.current) return;
+  const claim = (event: ReactPointerEvent<HTMLDivElement>): boolean => {
+    if (gesture.current) return true;
     const element = event.target as HTMLElement;
     const handle = element.closest<HTMLElement>("[data-bot-id], [data-drag-bot]");
     const bot = botById.get(handle?.dataset.botId ?? handle?.dataset.dragBot ?? "");
     const teamKey = element.closest<HTMLElement>("[data-arrange-team]")?.dataset.arrangeTeam;
-    if (!bot && teamKey === undefined && element.closest(alone ? "button, a, input, article" : "button, a, input, [data-team-key]")) return;
-    if (bot && (moving || !layoutLoaded)) return;
-    if (teamKey !== undefined && !layoutLoaded) return;
-    const common = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, view, positions, moved: false };
+    if (!bot && teamKey === undefined) return element.closest(alone ? "button, a, input, article" : "button, a, input, [data-team-key]") !== null;
+    if (bot && (moving || !layoutLoaded)) return true;
+    if (teamKey !== undefined && !layoutLoaded) return true;
+    const common = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, view: viewer.current(), positions, moved: false };
     const tile = teamKey === undefined ? undefined : tiles.find((item) => item.key === teamKey);
-    gesture.current = bot ? { ...common, kind: "bot", bot } : tile ? { ...common, kind: "team", key: tile.key, origin: tile } : { ...common, kind: "pan" };
+    if (bot) gesture.current = { ...common, kind: "bot", bot };
+    else if (tile) gesture.current = { ...common, kind: "team", key: tile.key, origin: tile };
+    else return true;
     suppressClick.current = false;
     // Capture only after the drag threshold: capturing earlier retargets a plain click to the canvas.
+    return true;
   };
   const destinationAt = (x: number, y: number) => {
     const section = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-team-key]");
@@ -185,7 +221,7 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
   const slotAt = (bot: Bot, x: number, y: number) => {
     const place = laneOf(bot);
     if (!place) return null;
-    return { place, slot: dropSlot(place.lane, bot.id, boxes, toWorld(x, y)) };
+    return { place, slot: dropSlot(place.lane, bot.id, boxes, viewer.toWorld(x, y)) };
   };
   const placeOf = (active: Extract<Gesture, { kind: "team" }>, event: ReactPointerEvent<HTMLDivElement>) => ({ ...active.positions, [active.key]: {
     x: active.origin.x + (event.clientX - active.start.x) / active.view.scale,
@@ -199,7 +235,6 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
     if (!active.moved && Math.hypot(dx, dy) < 5) return;
     active.moved = true;
     event.currentTarget.setPointerCapture(event.pointerId);
-    if (active.kind === "pan") moveView({ ...active.view, x: active.view.x + dx, y: active.view.y + dy });
     if (active.kind === "team") { setHeldTeam(active.key); arrangement.showPositions(placeOf(active, event)); }
     if (active.kind === "bot") {
       const bounds = event.currentTarget.getBoundingClientRect();
@@ -224,7 +259,6 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
     if (!active.moved) return;
     if (cancelled) {
       if (active.kind === "team") arrangement.showPositions(active.positions);
-      if (active.kind === "pan") moveView(active.view);
       return;
     }
     if (active.kind === "team" && event) savePositions(placeOf(active, event));
@@ -239,9 +273,8 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
       if (!canManage) return;
       const words = { name: active.bot.name, team: destination || t("settings.section.general") };
       setMoving(active.bot.id);
-      setAnnouncement(t("canvas.reviewMove", words));
       void onMove(active.bot, destination).then((moved) => {
-        setAnnouncement(moved === false ? t("canvas.moveCancelled") : t("canvas.moved", words));
+        setAnnouncement(moved === false ? "" : t("canvas.moved", words));
       }).catch((error: unknown) => {
         setAnnouncement(error instanceof Error ? error.message : String(error));
       }).finally(() => setMoving(null));
@@ -267,20 +300,25 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
     return target && event.currentTarget.contains(target) ? target.dataset.teamKey ?? null : null;
   };
 
-  const drawBot = (bot: Bot, box: { x: number; y: number; width: number }) => (
-    <div key={bot.id} className="absolute" style={{ left: box.x, top: box.y }}>
+  const drawBot = (bot: Bot, box: { x: number; y: number; width: number }, mark = markOf(marks, bot.id)) => (
+    <div key={bot.id} data-map-card={bot.id} data-find={mark} className={cn("absolute", mark && FIND_MARK_CLASS[mark])} style={{ left: box.x, top: box.y }}>
       {insertion?.botId === bot.id && <div data-drop-mark className={cn("pointer-events-none absolute inset-x-1 h-0.5 rounded bg-accent", insertion.after ? "-bottom-[9px]" : "-top-[9px]")} />}
-      <BotCard bot={bot} view={cards.get(bot.id) ?? PLAIN_CARD} width={box.width} now={work?.now ?? 0} openRowId={openRowId}
+      <BotCard bot={bot} view={cards.get(bot.id) ?? PLAIN_CARD} width={box.width} now={now ?? work?.now ?? 0} openRowId={openRowId} health={health.get(bot.id)}
         selected={state.selectedId === bot.id && state.settingsOpen} moving={dragged?.bot.id === bot.id || moving === bot.id}
         connected={connectedBotIds.includes(bot.id)} tagged={taggedBotIds.includes(bot.id)} sent={sent?.botIds.includes(bot.id) ? sent.key : undefined}
         browsing={browsingSiteOf(bot, browsingSites)} task={tasks[bot.id]} onComputer={onComputer} onArrange={layoutLoaded ? arrangeBot : undefined} />
     </div>
   );
 
-  return <div ref={viewport} role="region" aria-label={t("canvas.region")} tabIndex={0} data-team-canvas
-    className="relative min-h-0 flex-1 touch-none overflow-clip outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/40"
-    style={{ backgroundImage: "radial-gradient(circle, color-mix(in srgb, var(--color-ink-secondary) 18%, transparent) 1px, transparent 1px)", backgroundSize: `${24 * view.scale}px ${24 * view.scale}px`, backgroundPosition: `${view.x}px ${view.y}px` }}
-    onPointerDown={start} onPointerMove={move} onPointerUp={(event) => finish(event)} onPointerCancel={(event) => finish(event, true)}
+  const trackFocus = (event: FocusEvent<HTMLDivElement>) => {
+    if (boxes.size < CULL_FROM) return;
+    setFocusedBotId(event.target.closest<HTMLElement>("[data-map-card]")?.dataset.mapCard);
+  };
+
+  return <MapViewport viewer={viewer} label={t("canvas.region")} data-team-canvas onFit={fit} fitLabel={t("canvas.fit")} fitTitle={t("canvas.fitHint")}
+    claim={claim} onPinch={() => finish(undefined, true)} busy={() => gesture.current !== null}
+    worldProps={{ "data-canvas-world": true, style: { visibility: ready ? undefined : "hidden" } }}
+    onPointerMove={move} onPointerUp={(event) => finish(event)} onPointerCancel={(event) => finish(event, true)}
     onDragOver={(event) => {
       const key = computerTarget(event);
       if (key === undefined) return;
@@ -299,28 +337,25 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
       onComputerDrop?.(resourceId, key);
     }}
     onDragEnd={() => setComputerDropKey(null)}
-    onPointerDownCapture={() => { keyboardFocus.current = false; }}
-    onKeyDownCapture={(event) => { if (event.key === "Tab") keyboardFocus.current = true; }}
     onPointerLeave={() => { if (gesture.current && !gesture.current.moved) finish(undefined, true); }}
     onLostPointerCapture={() => { if (gesture.current) finish(undefined, true); }}
-    onFocusCapture={(event) => {
-      if (!keyboardFocus.current || !(event.target instanceof HTMLElement) || !event.target.closest("[data-canvas-world]")) return;
-      const bounds = event.currentTarget.getBoundingClientRect(), target = event.target.getBoundingClientRect();
-      const dx = target.left < bounds.left + 16 ? bounds.left + 16 - target.left : target.right > bounds.right - 16 ? bounds.right - 16 - target.right : 0;
-      const dy = target.top < bounds.top + 16 ? bounds.top + 16 - target.top : target.bottom > bounds.bottom - 70 ? bounds.bottom - 70 - target.bottom : 0;
-      if (dx || dy) moveView({ ...view, x: view.x + dx, y: view.y + dy });
-    }}
+    onFocus={trackFocus}
     onClickCapture={(event) => { if (suppressClick.current) { suppressClick.current = false; event.preventDefault(); event.stopPropagation(); } }}
-    onKeyDown={(event) => {
-      if (event.key === "Escape") finish(undefined, true);
-      if (event.target !== event.currentTarget) return;
-      const delta = PAN[event.key];
-      if (delta) { event.preventDefault(); moveView({ ...view, x: view.x + delta.x, y: view.y + delta.y }); }
-      if (event.key === "+" || event.key === "=") { event.preventDefault(); zoom(1.2); }
-      if (event.key === "-") { event.preventDefault(); zoom(1 / 1.2); }
-      if (event.key === "0") { event.preventDefault(); fit(); }
-    }}>
-    <div data-canvas-world className="absolute left-0 top-0 origin-top-left" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})`, visibility: ready ? undefined : "hidden" }}>
+    onKeyDown={(event) => { if (event.key === "Escape") finish(undefined, true); }}
+    bottomInset={bottomInset}
+    minimap={minimap}
+    overlay={<>
+      {filtering && matched.length === 0 && <div className="pointer-events-none absolute inset-x-0 top-4 z-20 flex justify-center px-4"><NoMatches department={department} floating /></div>}
+      {dragged && <div className="pointer-events-none absolute z-40 rounded-xl border border-accent/40 bg-card px-4 py-3 text-[13px] shadow-lg" style={{ left: dragged.point.x + 16, top: dragged.point.y + 16 }}>
+      <span className="flex items-center gap-2"><BotAvatar bot={dragged.bot} size={24} animated={false} />{dragged.bot.name}</span>
+      {dropHint && <p className="mt-1 text-[12px] leading-4 text-ink-secondary">{dropHint}</p>}
+    </div>}
+    </>}
+    footer={<div className="min-w-0 rounded-lg bg-app/90 px-2 py-1.5 text-[12px] leading-4 text-ink-secondary">
+      <p className={bottomInset ? "sr-only" : "max-sm:hidden"}>{t("canvas.hint")}</p>
+      <p role="status" aria-live="polite" className="max-w-[440px]">{dropHint ?? announcement}</p>
+    </div>}>
+      <CardFocusContext.Provider value={cardFocus}>
       {sections.map((section, index) => {
         const tile = tiles[index], geometry = geometries[index];
         const [chief] = section.chiefs;
@@ -332,7 +367,7 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
           {geometry.spokes && chief && <SpokeLines spokes={geometry.spokes} workOf={(botId) => spokeWork(chief.id, botId, rows.get(botId), edges)} />}
           {geometry.cards.map((card) => {
             const bot = botById.get(card.botId);
-            return bot ? drawBot(bot, card) : null;
+            return bot && (drawn === null || drawn.has(bot.id)) ? drawBot(bot, card) : null;
           })}
           {geometry.monitors.map((monitor) => {
             const computer = computerById.get(monitor.id);
@@ -346,20 +381,9 @@ export function TeamCanvas({ sections, department = null, work = null, openRowId
           {!geometry.cards.length && <p className="absolute start-5 top-16 flex h-[126px] w-[236px] items-center justify-center rounded-xl border border-dashed border-hairline/70 px-6 text-center text-[12px] leading-relaxed text-ink-secondary">{t("canvas.dropHere")}</p>}
         </DepartmentFrame>;
       })}
+      </CardFocusContext.Provider>
       <TeamCanvasDeptLinks lines={deptLinks} live={liveDeptLinks} />
       <HandoffLines lines={handoffs} botById={botById} linkedPairs={linkedPairs} clipped={hub !== undefined} />
       <TeamCanvasDeptLinkLabels lines={placedDeptLinks} live={liveDeptLinks} />
-    </div>
-    {dragged && <div className="pointer-events-none absolute z-40 rounded-xl border border-accent/40 bg-card px-4 py-3 text-[13px] shadow-lg" style={{ left: dragged.point.x + 16, top: dragged.point.y + 16 }}>
-      <span className="flex items-center gap-2"><BotAvatar bot={dragged.bot} size={24} animated={false} />{dragged.bot.name}</span>
-      {dropHint && <p className="mt-1 text-[12px] leading-4 text-ink-secondary">{dropHint}</p>}
-    </div>}
-    <div className="pointer-events-none absolute inset-x-5 bottom-5 flex items-end justify-between gap-3">
-      <div className="min-w-0 rounded-lg bg-app/90 px-2 py-1.5 text-[12px] leading-4 text-ink-secondary">
-        {!bottomInset && <p className="max-sm:hidden">{t("canvas.hint")}</p>}
-        <p role="status" aria-live="polite" className="max-w-[440px]">{dropHint ?? announcement}</p>
-      </div>
-      <ZoomControls scale={view.scale} onZoom={zoom} onFit={fit} />
-    </div>
-  </div>;
+  </MapViewport>;
 }

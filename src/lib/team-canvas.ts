@@ -55,13 +55,13 @@ export function separateTiles(tiles: readonly Tile[], held?: string): Tile[] {
   return tiles.map((tile) => byKey.get(tile.key) ?? tile);
 }
 
-export function fitTeams(tiles: Tile[], width: number, height: number): View {
+export function fitTeams(tiles: Tile[], width: number, height: number, floor = 0.3): View {
   if (!tiles.length) return { x: 0, y: 0, scale: 1 };
   const left = Math.min(...tiles.map((tile) => tile.x));
   const top = Math.min(...tiles.map((tile) => tile.y));
   const contentWidth = Math.max(...tiles.map((tile) => tile.x + tile.width)) - left;
   const contentHeight = Math.max(...tiles.map((tile) => tile.y + tile.height)) - top;
-  const scale = Math.max(0.3, Math.min(1, (width - 80) / contentWidth, (height - 80) / contentHeight));
+  const scale = Math.max(floor, Math.min(1, (width - 80) / contentWidth, (height - 80) / contentHeight));
   return {
     x: (width - contentWidth * scale) / 2 - left * scale,
     y: (height - contentHeight * scale) / 2 - top * scale,

@@ -13,7 +13,7 @@ import { CORE_TOOLS, OWN_SWITCH_TOOLS, serverTurnedOff, TOOL_GROUP_MEMBERS, tool
 const FULLEST = {
   FR_BOT_ID: "bot-full", FR_SKILL_AUTHORING_ENABLED: "1", FR_SHARED_COMPUTERS_ENABLED: "1", FR_VOICE_NOTES: "1", FR_SPEECH: "1", FR_CHIEF_OF_STAFF: "1",
   FR_COMPUTER_SELECTION: "1", FR_X_RESEARCH: "1", FR_RESEARCH: "1", FR_TEAM_PEOPLE: "1", FR_IMAGE_GENERATION: "1", FR_VIDEO_GENERATION: "1", FR_APP_HOSTING: "1",
-  FR_MEETINGS: "1", FR_FREERAVEN: "1", FR_TEAM_BOARD: "1",
+  FR_MEETINGS: "1", FR_FREERAVEN: "1", FR_TEAM_BOARD: "1", FR_QA_REVIEW: "1",
 };
 const listed = (env: Record<string, string>) => availableTools(catalogProfileFromEnv(env));
 const names = (env: Record<string, string>) => listed(env).map((tool) => tool.name);

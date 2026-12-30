@@ -133,13 +133,18 @@ export function view(a: Assignment, parent?: Assignment): HandoffView {
   return node;
 }
 
-function announcingWrites(store: RuntimeStore, wrote: () => void): RuntimeStore {
+function announcingWrites(store: RuntimeStore, wrote: (() => void) | undefined, updated: ((row: Assignment) => void) | undefined): RuntimeStore {
   const announced = <A extends unknown[], R>(write: (...args: A) => R) => (...args: A): R => {
     const result = write(...args);
-    wrote();
+    wrote?.();
     return result;
   };
-  return { ...store, insert: announced(store.insert), update: announced(store.update), addInbox: announced(store.addInbox),
+  const rowWrite = <A extends [Assignment, ...unknown[]], R>(write: (...args: A) => R) => announced((...args: A): R => {
+    const result = write(...args);
+    updated?.(args[0]);
+    return result;
+  });
+  return { ...store, insert: rowWrite(store.insert), update: rowWrite(store.update), addInbox: announced(store.addInbox),
     markDelivered: announced(store.markDelivered), prune: announced(store.prune) };
 }
 
@@ -186,7 +191,7 @@ export class RuntimeCoordinator implements Coordinator {
     this.now = options.now ?? Date.now;
     this.log = options.log ?? ((line) => console.error("coordinator:", line));
     const store = openRuntimeStore(options.dataDir === ":memory:" ? ":memory:" : join(options.dataDir, "runtime.db"));
-    this.store = options.wrote ? announcingWrites(store, options.wrote) : store;
+    this.store = options.wrote || options.updated ? announcingWrites(store, options.wrote, options.updated) : store;
     this.runtime = new Runtime(this.store, this.runner(), {
       clock: { now: () => this.now(), monotonic: () => performance.now() },
       limits: { depth: 4, requests: REQUESTS_PER_ROOT, executions: EXECUTIONS_PER_ROOT, turnStallMs: TURN_STALL_MS, inputWaitMs: PARKED_LIMIT_MS, inputRemindMs: PARKED_REMIND_MS, ...handoffLimits(), ...options.runtimeLimits },
@@ -340,11 +345,33 @@ export class RuntimeCoordinator implements Coordinator {
       ...(target.groupId && requestBatchKey ? { batchKey: requestBatchKey } : {}),
       ...(fanOut ? { fanOut } : {}),
     });
-    if (!result.ok) {
-      if (result.outcome === "budget") throw new Error(TOTAL_BUDGET.test(result.reason) ? totalRefusal(this.runtime.limits.totalExecutions) : budgetRefusal(this.runtime.limits.requests));
-      throw new Error(RUNTIME_DEPTH.test(result.reason) ? DEPTH : result.reason);
-    }
+    if (!result.ok) throw this.refused(result);
     return this.enqueued(result.assignment, parent, result.duplicate, options.waitsFor, result.droppedNeeds);
+  }
+
+  followUp(rowId: string, target: RoomAddress, text: string, options: { requester: Requester; rework?: boolean }): HandoffView {
+    this.ready();
+    const row = this.store.get(rowId);
+    if (!row || row.status !== "completed") throw new Error("That work is not done, so nothing can follow it up.");
+    const root = path(this.store, row)[0]!;
+    if (this.stoppedFor(root, target.botId)) throw new Error(STOPPED_AGAIN);
+    const limited = this.handoffLimit?.refusal(target.botId, () => this.live().filter(a => a.parentId !== undefined).length, row.origin.kind === "person" ? "user" : "outside");
+    if (limited) throw new Error(limited);
+    const level = this.host.levelOf(target, this.project(row));
+    const result = this.runtime.enqueue({
+      parentId: row.id, origin: row.origin, requester: options.requester, followsUp: true,
+      assignee: { botId: target.botId, destination: { kind: "work_thread", threadId: target.threadId } },
+      mode: "work", reply: "none", brief: text, rework: Boolean(options.rework),
+      levels: { own: level.level, ...(level.chief !== undefined ? { chief: level.chief } : {}) },
+      ...(level.driverKind !== undefined ? { driverKind: level.driverKind } : {}),
+    });
+    if (!result.ok) throw this.refused(result);
+    return view(result.assignment, row);
+  }
+
+  private refused(result: { reason: string; outcome: string }): Error {
+    if (result.outcome === "budget") return new Error(TOTAL_BUDGET.test(result.reason) ? totalRefusal(this.runtime.limits.totalExecutions) : budgetRefusal(this.runtime.limits.requests));
+    return new Error(RUNTIME_DEPTH.test(result.reason) ? DEPTH : result.reason);
   }
 
   private enqueued(a: Assignment, parent: Assignment, duplicate: boolean, wanted: readonly string[] = [], dropped: readonly string[] = []): EnqueuedHandoff {
@@ -375,6 +402,11 @@ export class RuntimeCoordinator implements Coordinator {
       for (const a of subtree) rows.set(a.id, a);
     }
     return { scopes, rows: [...rows.values()].sort((a, b) => a.createdAt - b.createdAt) };
+  }
+
+  row(id: string): Assignment | undefined {
+    this.ready();
+    return this.store.get(id);
   }
 
   office(since: number): Assignment[] {

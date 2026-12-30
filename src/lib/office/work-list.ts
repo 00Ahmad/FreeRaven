@@ -45,8 +45,12 @@ export const isSharedGoal = (goal: OfficeGoal): boolean => goalDepartments(goal)
 
 const isLive = (row: OfficeWorkRow, now: number): boolean => isCurrentRow(row) && (isOpenRow(row) || needsAttention(row, now));
 
-export function goalRows(goal: OfficeGoal, department: string | null, now: number): GoalRows {
-  const listed = listedRows(goal, department);
+export type KeepRow = (row: OfficeWorkRow, goal?: OfficeGoal) => boolean;
+
+export const KEEP_ALL: KeepRow = () => true;
+
+export function goalRows(goal: OfficeGoal, department: string | null, now: number, keep: KeepRow = KEEP_ALL): GoalRows {
+  const listed = listedRows(goal, department).filter((row) => keep(row, goal));
   const rank = (row: OfficeWorkRow) => STATUS_ORDER.indexOf(rowStatus(row, now));
   const finished = listed.filter((row) => !isLive(row, now));
   const current = listed.filter(isCurrentRow);

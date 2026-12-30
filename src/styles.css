@@ -2584,6 +2584,12 @@ body {
   0%, 25% { opacity: 1; }
   100% { opacity: 0; }
 }
+/* After a failed read the office can't say what is still running, so whatever shows it as live is greyed and still. */
+[data-live-stale] [data-live], [data-live-stale] [data-live] * {
+  animation: none;
+  --color-success: var(--color-ink-tertiary);
+  --color-accent: var(--color-ink-tertiary);
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-computer-glow, .animate-link-flow { animation: none; }
   .animate-sent-border { animation: none; }

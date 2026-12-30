@@ -4,8 +4,10 @@ import { progressShare } from "@/lib/office-work";
 import { PlanStepRow } from "../../plan-card/PlanStepRow";
 import { PanelSection } from "./PanelSection";
 
-export function PlanSection({ plan }: { plan?: OfficePlan }) {
+/** The task's steps; once it has ended without any there is nothing to say. */
+export function PlanSection({ plan, ended = false }: { plan?: OfficePlan; ended?: boolean }) {
   if (!plan || plan.total === 0) {
+    if (ended) return null;
     return <PanelSection name="plan" title={t("office.plan")}><p className="text-[13px] leading-[18px] text-ink-secondary">{t("office.noSteps")}</p></PanelSection>;
   }
   return (

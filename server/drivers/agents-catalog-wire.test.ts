@@ -75,6 +75,8 @@ function profiles(): Record<string, Profile> {
   // one among them, still pin the rest of the list but no longer ship as they are: see the Gemini check below.
   all["skills+shared+voice+x+team+board"] = { env: { ...all["skills+shared+voice+x+team"]!.env, FR_TEAM_BOARD: "1" } };
   all["default+room+board"] = { env: { ...all["default+room"]!.env, FR_TEAM_PEOPLE: "1", FR_TEAM_BOARD: "1" } };
+  // A department's QA bot, in its own chat: the harness never mounts qa_review in a room.
+  all["default+qa"] = { env: { ...all.default!.env, FR_QA_REVIEW: "1" } };
   // A bot whose person turned groups off; the fullest profile has every group on.
   all["default+tools-off"] = { env: { ...all.default!.env, FR_TOOLS_OFF: "pages,meetings" } };
   // A server whose teammateSkills is "off": a Chief keeps its tools but skill_manage loses the teammates action.
@@ -133,6 +135,7 @@ const BUDGET_BASELINE: Record<string, number> = {
   "default+tools-off": 59400,
   "skills+shared+voice+x+team+board": 77585,
   "default+room+board": 60876,
+  "default+qa": 65547,
   "skills+teammates-off": 68845,
   "skills+shared+voice+x+team+images+hosting+video": 81979,
   "default+video": 65713,
@@ -241,6 +244,7 @@ describe("agents proxy tools/list golden", () => {
         if (profile.env.FR_FREERAVEN === "1" && FREERAVEN_TOOLS.includes(tool.name)) continue;
         if (profile.env.FR_TEAMMATE_SKILLS === "0" && tool.name === "skill_manage") continue;
         if (profile.env.FR_TEAM_BOARD === "1" && BOARD_TOOLS.includes(tool.name)) continue;
+        if (profile.env.FR_QA_REVIEW === "1" && tool.name === "qa_review") continue;
         expect(JSON.stringify(tool), `${name}: ${tool.name}`).toBe(full.get(tool.name));
       }
     }
@@ -306,9 +310,15 @@ describe("agents proxy tools/list golden", () => {
     }
   });
 
-  it("fits a Team Cloud's real fullest list, the board tools included, under Gemini's list budget with every name kept", async () => {
-    const tools = toolsOf(await toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!.env, FR_TEAM_BOARD: "1" })) as Array<Tool & { inputSchema?: unknown }>;
-    for (const tool of BOARD_TOOLS) expect(tools.map((one) => one.name)).toContain(tool);
+  it("mounts qa_review only on a department's QA bot, and adds nothing else", () => {
+    const names = (wire: string) => toolsOf(wire).map((tool) => tool.name);
+    expect(names(wires["default+qa"]!).filter((tool) => tool !== "qa_review")).toEqual(names(wires.default!));
+    for (const [name, profile] of Object.entries(PROFILES)) expect(names(wires[name]!).includes("qa_review"), name).toBe(profile.env.FR_QA_REVIEW === "1");
+  });
+
+  it("fits a Team Cloud's real fullest list, the board tools and qa_review included, under Gemini's list budget with every name kept", async () => {
+    const tools = toolsOf(await toolsListWire(PROXY_SOURCE, { ...PROFILES[FULL]!.env, FR_TEAM_BOARD: "1", FR_QA_REVIEW: "1" })) as Array<Tool & { inputSchema?: unknown }>;
+    for (const tool of [...BOARD_TOOLS, "qa_review"]) expect(tools.map((one) => one.name)).toContain(tool);
     const gemini = toolSchemaProfile("gemini")!;
     const fitted = fitToolListForBudget(tools, gemini);
     expect(Buffer.byteLength(JSON.stringify(fitted), "utf8")).toBeLessThanOrEqual(gemini.maxListBytes!);

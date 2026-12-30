@@ -9,6 +9,7 @@ import { useStoreSelector } from "@/state/store-select";
 import { useShowThreads } from "@/lib/thread-preferences";
 import { useStoreRef } from "@/state/store-ref";
 import { t } from "@/lib/i18n";
+import { openOfficeLink, parseOfficeLinkUrl } from "@/lib/office/office-link";
 import { parseBotRefUrl, parseThreadRefUrl, resolveThreadRefAddress, splitThreadRefsForDisplay, type ThreadRefCandidate } from "@/lib/thread-refs";
 
 export interface ThreadRefsValue {
@@ -83,6 +84,11 @@ export function openChatLink(dispatch: (action: Action) => void, link: string, s
   if (appId) {
     openLocalApp(appId);
     dispatch({ type: "showPublishedApps" });
+    return true;
+  }
+  const office = parseOfficeLinkUrl(link);
+  if (office) {
+    openOfficeLink(office, () => dispatch({ type: "showProjectMap" }));
     return true;
   }
   const openOwner = (id: string) => {

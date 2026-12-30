@@ -1,6 +1,6 @@
 import { cn } from "@/lib/cn";
 import { departmentPairKey, type CrossDeptHandoffSummary } from "@/lib/cross-dept-handoff";
-import { t } from "@/lib/i18n";
+import { flowArrow, t } from "@/lib/i18n";
 import type { DepartmentLinkLine } from "@/lib/team-canvas-dept-links";
 
 type LiveLinks = ReadonlyMap<string, CrossDeptHandoffSummary>;
@@ -29,6 +29,7 @@ export function TeamCanvasDeptLinks({ lines, live }: { lines: readonly Departmen
               data-dept-link={`${line.from}:${line.to}`}
               data-dept-link-mode={line.mode}
               data-dept-link-active={active}
+              data-live={active === "running" || undefined}
             >
               <title>
                 {t(line.mode === "chiefs" ? "team.coordination.linkChiefs" : "team.coordination.linkAll", {
@@ -57,12 +58,17 @@ export function TeamCanvasDeptLinks({ lines, live }: { lines: readonly Departmen
 export function deptLinkLabel(line: Pick<DepartmentLinkLine, "from" | "to" | "mode">, live?: LiveLinks): string {
   const handoff = live?.get(departmentPairKey(line.from, line.to));
   return handoff
-    ? `${handoff.from} → ${handoff.to} · ${t(handoff.state === "running" ? "canvas.edge.working" : "canvas.edge.queued")}`
+    ? t("canvas.edge.between", { from: handoff.from, to: handoff.to, arrow: flowArrow(), status: t(handoff.state === "running" ? "canvas.edge.working" : "canvas.edge.queued") })
     : t(line.mode === "chiefs" ? "team.coordination.badgeChiefs" : "team.coordination.badgeAll");
 }
 
-/** About how much room a label takes on the map: 11px text, its padding and, while live, its dot. */
-export const deptLinkLabelSize = (label: string, live: boolean) => ({ width: label.length * 6.3 + 18 + (live ? 12 : 0), height: 20 });
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/u;
+
+/** About how much room a label takes on the map: 11px text, a full-width character counting as one em, its padding
+ * and, while live, its dot. */
+export const deptLinkLabelSize = (label: string, live: boolean) => ({
+  width: [...label].reduce((sum, char) => sum + (WIDE.test(char) ? 11 : 6.3), 0) + 18 + (live ? 12 : 0), height: 20,
+});
 
 /** One label per department link: how the two are linked, or which way work is going while a handoff is live. Drawn
  * above every line on the map, so a connector passes under it rather than through it. */
@@ -78,6 +84,7 @@ export function TeamCanvasDeptLinkLabels({ lines, live }: { lines: readonly Depa
             key={line.key}
             data-dept-link-badge={`${line.from}:${line.to}`}
             data-dept-link-active={handoff?.state}
+            data-live={handoff?.state === "running" || undefined}
             style={{ left: line.label.x, top: line.label.y }}
             className={cn(
               "absolute inline-flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-full border bg-panel px-2 py-0.5 text-[11px] font-medium shadow-xs",

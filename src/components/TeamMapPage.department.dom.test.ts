@@ -50,8 +50,11 @@ vi.mock("./DesktopCapabilities", () => ({
 const { initialState } = await import("@/state/store");
 const { TeamMapPage } = await import("./TeamMapPage");
 const { OfficeProvider } = await import("./office/office-context");
-const { WORK_POLL_MS } = await import("./work/use-office-work");
+const { useReviewToast } = await import("./office/use-review");
+const { PAST_CHATS_KEY } = await import("./team-map/use-past-chats");
+const { LIVE_POLL_MS } = await import("./office/use-live-read");
 const { chooseOffice, forgetOfficeChoice, officeChoice } = await import("@/lib/office/view-choice");
+const { forgetOfficeFind, setChips, setFindQuery } = await import("@/lib/office/office-find-store");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const bot = (id: string, section: string, extra: Partial<Bot> = {}): Bot => ({
@@ -102,10 +105,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function ToastProbe() {
+  const [toast] = useReviewToast();
+  return toast && createElement("button", { type: "button", "data-probe-undo": "", onClick: toast.undo }, toast.text);
+}
 async function open(department: string | null | undefined, bots = office) {
   if (department !== undefined) chooseOffice({ department });
   fixture.set({ ...initialState, bots, sections: [GAME, "Marketing"] });
-  await act(async () => { root.render(createElement(OfficeProvider, null, createElement(TeamMapPage))); await wait(); });
+  await act(async () => { root.render(createElement(OfficeProvider, null, createElement(TeamMapPage), createElement(ToastProbe))); await wait(); });
 }
 const all = (selector: string) => [...host.querySelectorAll<HTMLElement>(selector)];
 const one = (selector: string) => host.querySelector<HTMLElement>(selector)!;
@@ -146,6 +153,7 @@ describe("one department", () => {
 
   it("shows only its bots, around the Chief, with only its own hand-offs", async () => {
     fixture.teamMap = teamMap;
+    stored.set(PAST_CHATS_KEY, "1");
     await open(GAME);
     expect(one("h1").textContent).toBe("Team map");
     expect(host.querySelector("main")).toBeNull();
@@ -160,8 +168,49 @@ describe("one department", () => {
     expect(all("[data-handoff-list] button")).toHaveLength(2);
   });
 
+  it("is one Tab stop per department, and the arrow keys move between its bots in the order they are drawn", async () => {
+    await open(null);
+    const heads = (key: string) => all(`[data-team-key="${key}"] [data-bot-id]`);
+    const stops = () => all("[data-bot-id]").filter((each) => each.tabIndex === 0).map((each) => each.dataset.botId);
+    const keyOn = async (target: HTMLElement, key: string) => {
+      const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+      await act(async () => { target.dispatchEvent(event); });
+      return event;
+    };
+    const game = heads(GAME);
+    expect(stops()).toEqual([game[0].dataset.botId, heads("Marketing")[0].dataset.botId]);
+    game[0].focus();
+    await keyOn(game[0], "ArrowDown");
+    expect(document.activeElement).toBe(game[1]);
+    expect(stops()).toEqual([game[1].dataset.botId, heads("Marketing")[0].dataset.botId]);
+    await keyOn(game[1], "End");
+    expect(document.activeElement).toBe(game.at(-1));
+    expect((await keyOn(game.at(-1)!, "ArrowRight")).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(game.at(-1));
+    await keyOn(game.at(-1)!, "Home");
+    expect(document.activeElement).toBe(game[0]);
+    expect(host.textContent).toContain("Tab moves between departments, the arrow keys between bots");
+  });
+
+  it("offers How far back, as Work does", async () => {
+    fixture.teamMap = teamMap;
+    await open(GAME);
+    expect(one("[data-range-menu]").textContent).toBe("Today");
+  });
+
+  it("draws past chats only once they are asked for", async () => {
+    fixture.teamMap = teamMap;
+    await open(GAME);
+    expect(all("[data-handoff-line]")).toHaveLength(0);
+    expect(one("[data-past-chats]").getAttribute("aria-pressed")).toBe("false");
+    await press(one("[data-past-chats]"));
+    expect(all("[data-handoff-line]").map((each) => each.dataset.state)).toEqual(["connected"]);
+    expect(stored.get(PAST_CHATS_KEY)).toBe("1");
+  });
+
   it("is opened by its name among all of them, and every hand-off counts there", async () => {
     fixture.teamMap = teamMap;
+    stored.set(PAST_CHATS_KEY, "1");
     await open(null);
     expect(all("section[data-team-key]")).toHaveLength(2);
     expect(card("rex").style.width).toBe("512px");
@@ -281,13 +330,43 @@ describe("arranging", () => {
     expect(stored.get(LAYOUT)).toBe(JSON.stringify(SAVED));
   });
 
-  it("moves a bot to another department once it is confirmed", async () => {
+  it("moves a bot to another department at once and moves it back on Undo", async () => {
     await open(null);
     await drag(card("coder").querySelector("[data-card-task]")!, [middleOf("coder"), { x: 700, y: 300 }, { x: 710, y: 300 }], one('section[data-team-key="Marketing"]'));
-    expect(fixture.posts.filter((each) => each.path === "/api/sidebar-sections")).toEqual([]);
     expect(officeChoice().taskId).toBeNull();
-    await press([...document.querySelectorAll("button")].find((each) => each.textContent === "Move bot")!);
-    expect(fixture.posts).toContainEqual({ path: "/api/sidebar-sections", body: { name: "Marketing", botIds: ["coder"] } });
+    expect(fixture.posts).toEqual([{ path: "/api/sidebar-sections", body: { name: "Marketing", botIds: ["coder"] } }]);
+    expect(one("[data-probe-undo]").textContent).toBe("Moved coder to Marketing.");
+    await press(one("[data-probe-undo]"));
+    expect(fixture.posts.at(-1)).toEqual({ path: "/api/sidebar-sections", body: { name: GAME, botIds: ["coder"] } });
+  });
+
+  it("hides a deleted department at once, keeps it on Undo, and deletes it once the Undo is gone", async () => {
+    await open(null);
+    const remove = () => fixture.posts.filter((each) => each.path.startsWith("/api/sidebar-sections?section="));
+    const deleteMarketing = async () => {
+      await press(one('[data-department-info-open="Marketing"]'));
+      await press(one("[data-team-delete]"));
+    };
+    await deleteMarketing();
+    expect(all("section[data-team-key]").map((each) => each.dataset.teamKey)).toEqual([GAME, ""]);
+    expect(remove()).toEqual([]);
+    expect(one("[data-probe-undo]").textContent).toBe("Deleted Marketing. Its bots moved to General.");
+    await press(one("[data-probe-undo]"));
+    expect(all("section[data-team-key]").map((each) => each.dataset.teamKey)).toEqual([GAME, "Marketing"]);
+    await deleteMarketing();
+    await act(async () => { window.dispatchEvent(new Event("pagehide")); await wait(5); });
+    expect(remove()).toEqual([{ path: "/api/sidebar-sections?section=Marketing", body: undefined }]);
+  });
+});
+
+describe("an empty office", () => {
+  it("says the map fills up as bots are made, and offers to make one", async () => {
+    fixture.set({ ...initialState, bots: [], sections: [] });
+    await act(async () => { root.render(createElement(OfficeProvider, null, createElement(TeamMapPage))); await wait(); });
+    expect(one("[data-team-map-empty]").textContent).toContain("No bots yet.");
+    expect(host.querySelector("[data-team-canvas]")).toBeNull();
+    await press(one("[data-team-map-create]"));
+    expect(fixture.dispatch).toHaveBeenCalledWith({ type: "newBot" });
   });
 });
 
@@ -299,11 +378,48 @@ describe("the view", () => {
     next.goals[0].rows.find((each) => each.id === "sound")!.state = "working";
     fixture.work = next;
     const height = card("audio").style.height;
-    await act(async () => { await wait(WORK_POLL_MS + 100); });
+    await act(async () => { await wait(LIVE_POLL_MS + 100); });
     expect(card("audio").style.height).not.toBe(height);
     expect(world()).toBe(fitted);
     await act(async () => { chooseOffice({ department: "Marketing" }); });
     expect(world()).not.toBe(fitted);
+  });
+
+  it("brings the bot found into sight, marks it and dims the rest, also on the minimap", async () => {
+    forgetOfficeFind();
+    await open(GAME);
+    for (let step = 0; step < 4; step += 1) await press(one('[aria-label="Zoom in"]'));
+    const zoomed = world();
+    await act(async () => { setFindQuery("audio"); });
+    expect(world()).not.toBe(zoomed);
+    expect(card("audio").closest("[data-find]")!.getAttribute("data-find")).toBe("current");
+    expect(card("coder").closest("[data-find]")!.getAttribute("data-find")).toBe("dim");
+    expect(one('[data-minimap-item="audio"]').getAttribute("data-find")).toBe("current");
+    const { x, y } = middleOf("audio");
+    expect(x).toBeGreaterThan(0);
+    expect(x).toBeLessThan(1200);
+    expect(y).toBeGreaterThan(0);
+    expect(y).toBeLessThan(800);
+    await act(async () => { setFindQuery(""); setChips(GAME, ["needs-you"]); });
+    expect(card("audio").closest("[data-find]")).toBeNull();
+    expect(card("coder").closest("[data-find]")!.getAttribute("data-find")).toBe("dim");
+    forgetOfficeFind();
+  });
+
+  it("comes back to the view the person left in a department, until they fit it again", async () => {
+    await open(GAME);
+    const fitted = world();
+    await press(one('[aria-label="Zoom in"]'));
+    const zoomed = world();
+    await act(async () => { chooseOffice({ department: "Marketing" }); });
+    expect(world()).not.toBe(zoomed);
+    await act(async () => { chooseOffice({ department: GAME }); });
+    expect(world()).toBe(zoomed);
+    await press(one("[data-map-fit]"));
+    expect(world()).toBe(fitted);
+    await act(async () => { chooseOffice({ department: "Marketing" }); });
+    await act(async () => { chooseOffice({ department: GAME }); });
+    expect(world()).toBe(fitted);
   });
 
   it("fits beside a panel, unless the person moved the map: then the open card stays in sight", async () => {
@@ -332,19 +448,23 @@ it("packs departments nobody placed for the room there is, and leaves them alone
   const beside = spots();
   expect(new Set(beside.map(([, top]) => top)).size).toBe(1);
   expect(view().scale).toBeGreaterThan(0.6);
-  await resize(560);
-  expect(new Set(spots().map(([left]) => left)).size).toBe(1);
-  expect(view().scale).toBeGreaterThanOrEqual(0.6);
+  const whole = () => all("section[data-team-key]").every((each) => {
+    const { x, y, scale } = view(), top = Number.parseFloat(each.style.top), left = Number.parseFloat(each.style.left);
+    return x + left * scale >= 0 && x + (left + Number.parseFloat(each.style.width)) * scale <= width && y + top * scale >= 0 && y + (top + Number.parseFloat(each.style.height)) * scale <= 800;
+  });
+  await resize(300);
+  expect(spots()).not.toEqual(beside);
+  expect(whole()).toBe(true);
   await resize(1200);
   expect(spots()).toEqual(beside);
   await press(one('[aria-label="Zoom in"]'));
   const zoomed = view().scale;
-  await resize(560);
+  await resize(300);
   expect(spots()).toEqual(beside);
   expect(view().scale).toBe(zoomed);
   await press(one('[aria-label="Fit departments to view"]'));
-  expect(new Set(spots().map(([left]) => left)).size).toBe(1);
-  expect(view().scale).toBeGreaterThanOrEqual(0.6);
+  expect(spots()).not.toEqual(beside);
+  expect(whole()).toBe(true);
 });
 
 it("marks the bots a message names, and the ones it went to", async () => {
@@ -369,10 +489,12 @@ it("takes a desktop dropped on a department", async () => {
   expect(one('aside[aria-label="Desktops"]')).not.toBeNull();
 });
 
-it("says when the map itself can't be read, and still opens when the work can't", async () => {
+it("says once, in plain words, when the map can't be read, and still opens when the work can't", async () => {
   Object.assign(fixture, { teamMapFails: true, workFails: true });
   await open(GAME);
-  expect(one('[role="alert"]').textContent).toBe("The map can't be read.");
+  expect(host.querySelectorAll('[role="alert"]')).toHaveLength(1);
+  expect(one('[role="alert"]').textContent).toBe("Can't reach FreeRaven right now. Live states are greyed out until it answers again.Try again");
+  expect(one("[data-live-stale]")).not.toBeNull();
   expect(one("[data-canvas-world]").style.visibility).toBe("");
   expect(cardIds()).toHaveLength(5);
 });

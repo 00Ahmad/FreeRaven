@@ -1,4 +1,4 @@
-import type { OfficePlan, OfficeRange } from "../../shared/office-work.ts";
+import type { OfficePlan, OfficeRange, WorkReview } from "../../shared/office-work.ts";
 import type { JobInput } from "../job-view.ts";
 import type { Assignment } from "../runtime/types.ts";
 import type { Message } from "../store.ts";
@@ -20,4 +20,9 @@ export interface OfficeWorkInput extends Pick<JobInput, "activityOf" | "nameOf" 
   pathOf?(threadId: string): readonly Message[];
   /** Whether this reader may settle the card; one who may not is sent to the conversation. */
   mayAnswer?(threadId: string, requestId: string): boolean;
+  reviewOf?(rowId: string): WorkReview | undefined;
+  /** The row doing the fix `rowId` was sent back for. */
+  fixOf?(rowId: string): string | undefined;
+  /** The done work a QA bot's row checks. */
+  checkOf?(row: Assignment): string | undefined;
 }

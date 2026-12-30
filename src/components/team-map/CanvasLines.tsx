@@ -1,9 +1,10 @@
 import { cn } from "@/lib/cn";
 import { crossDepartmentEdge, departmentPairKey } from "@/lib/cross-dept-handoff";
-import { t } from "@/lib/i18n";
+import { flowArrow, t } from "@/lib/i18n";
 import type { SpokeTone, SpokeWork } from "@/lib/office/team-map-spokes";
 import { polylinePath, type TeamGeometry } from "@/lib/team-canvas-computers";
 import type { HandoffLine } from "@/lib/team-canvas-handoffs";
+import { teamMapLineLabel } from "@/lib/team-map";
 import { HUB_LABEL, type Spoke } from "@/lib/team-canvas-hub";
 import type { Bot } from "@/state/store";
 
@@ -25,7 +26,7 @@ export function DepartmentLines({ geometry, busy }: { geometry: TeamGeometry; bu
         {geometry.links.map((link) => {
           const active = busy(link.botId);
           return <path key={`${link.botId}:${link.computerId}`} d={polylinePath(link.points)} fill="none" strokeLinecap="round" strokeLinejoin="round"
-            strokeWidth={active ? 2.25 : 1.5} strokeDasharray={active ? "7 5" : undefined}
+            strokeWidth={active ? 2.25 : 1.5} strokeDasharray={active ? "7 5" : undefined} data-live={active || undefined}
             className={active ? "animate-link-flow stroke-success/80" : "stroke-ink-secondary/35"} />;
         })}
       </svg>
@@ -39,10 +40,10 @@ export function SpokeLines({ spokes, workOf }: { spokes: readonly Spoke[]; workO
     <div aria-hidden="true" className="pointer-events-none absolute inset-0">
       <svg className="absolute inset-0 overflow-visible" width={1} height={1}>
         {drawn.map(({ botId, path, work }) => <path key={botId} data-spoke={botId} data-tone={work.tone} d={path} fill="none" strokeLinecap="round"
-          strokeWidth={work.tone === "idle" ? 1.5 : 2} strokeDasharray={work.tone === "working" ? "7 5" : undefined} className={SPOKE[work.tone].line} />)}
+          strokeWidth={work.tone === "idle" ? 1.5 : 2} strokeDasharray={work.tone === "working" ? "7 5" : undefined} data-live={work.tone === "working" || undefined} className={SPOKE[work.tone].line} />)}
       </svg>
       {drawn.map(({ botId, label, work }) => work.label && label && (
-        <span key={botId} data-spoke-label={botId} dir="auto" className={cn(LABEL, SPOKE[work.tone].label)} style={{ left: label.x, top: label.y, maxWidth: HUB_LABEL.width }}>
+        <span key={botId} data-spoke-label={botId} data-live={work.tone === "working" || undefined} dir="auto" className={cn(LABEL, SPOKE[work.tone].label)} style={{ left: label.x, top: label.y, maxWidth: HUB_LABEL.width }}>
           {"task" in work.label ? work.label.task : edgeState(work.label.edge)}
         </span>
       ))}
@@ -56,19 +57,19 @@ export function HandoffLines({ lines, botById, linkedPairs, clipped }: { lines: 
   return (
     <div aria-hidden="true" className="pointer-events-none absolute left-0 top-0">
       <svg className="absolute left-0 top-0 overflow-visible" width={1} height={1}>
-        {lines.map((line) => <path key={line.key} data-handoff-line data-state={line.state} d={line.path} fill="none" strokeLinecap="round"
+        {lines.map((line) => <path key={line.key} data-handoff-line data-state={line.state} data-live={line.state === "running" || undefined} d={line.path} fill="none" strokeLinecap="round"
           strokeWidth={line.state === "connected" ? 1.5 : 2.25} strokeDasharray={line.state === "connected" ? undefined : "7 5"}
           className={line.state === "running" ? "animate-link-flow stroke-success/80" : line.state === "queued" ? "stroke-warning/80" : "stroke-ink-secondary/35"} />)}
-        {lines.map((line) => line.arrow && <path key={`${line.key}:arrow`} data-handoff-arrow d={line.arrow} className={line.state === "running" ? "fill-success/80" : "fill-warning/80"} />)}
+        {lines.map((line) => line.arrow && <path key={`${line.key}:arrow`} data-handoff-arrow data-live={line.state === "running" || undefined} d={line.arrow} className={line.state === "running" ? "fill-success/80" : "fill-warning/80"} />)}
       </svg>
       {lines.map((line) => {
         if (line.state === "connected" || !line.label) return null;
         const [sourceBotId = "", targetBotId = ""] = line.key.split(":");
         const cross = crossDepartmentEdge({ sourceBotId, targetBotId, state: line.state }, botById);
         if (cross && linkedPairs.has(departmentPairKey(cross.from, cross.to))) return null;
-        const status = edgeState(line.state);
-        return <span key={line.key} data-handoff-label data-cross-department={cross ? "true" : undefined} style={{ left: line.label.x, top: line.label.y, maxWidth: clipped ? HUB_LABEL.width : undefined }}
-          className={cn(LABEL, "whitespace-nowrap", line.state === "running" ? "text-success ring-success/30" : "text-warning ring-warning/30")}>{cross ? `${cross.from} → ${cross.to} · ${status}` : status}</span>;
+        const status = teamMapLineLabel(line);
+        return <span key={line.key} data-handoff-label data-live={line.state === "running" || undefined} data-cross-department={cross ? "true" : undefined} style={{ left: line.label.x, top: line.label.y, maxWidth: clipped ? HUB_LABEL.width : undefined }}
+          className={cn(LABEL, "whitespace-nowrap", line.state === "running" ? "text-success ring-success/30" : "text-warning ring-warning/30")}>{cross ? t("canvas.edge.between", { from: cross.from, to: cross.to, arrow: flowArrow(), status }) : status}</span>;
       })}
     </div>
   );

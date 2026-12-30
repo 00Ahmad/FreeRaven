@@ -103,6 +103,17 @@ describe("one conversation's agents tools", () => {
     expect((await everyTurn(CHAT))[0]!.env.FR_TOOLS_OFF).toBe("");
   });
 
+  it("lists qa_review to the QA bot work is handed to in its own chats, never in a room or to another bot", async () => {
+    const names = async (conversation: AgentsConversation) =>
+      (JSON.parse((await everyTurn(conversation))[0]!.wire) as { tools: Array<{ name: string }> }).tools.map((tool) => tool.name);
+    const qa = { id: "bot-qa", chiefOfStaff: false, name: "Tess", title: "QA & Verification Engineer" };
+    expect(await names({ ...CHAT, bot: qa, checksWork: true })).toContain("qa_review");
+    expect(await names({ ...ROOM, bot: qa, checksWork: true })).not.toContain("qa_review");
+    expect(await names({ ...CHAT, bot: qa, checksWork: false })).not.toContain("qa_review");
+    expect(await names({ ...CHAT, bot: qa })).not.toContain("qa_review");
+    expect(await names(CHAT)).not.toContain("qa_review");
+  });
+
   it("leaves select_computer out only where the conversation can never pick a computer", async () => {
     const selects = async (conversation: AgentsConversation) => (await everyTurn(conversation))[0]!.wire.includes('"name":"select_computer"');
     expect(await selects({ ...CHAT, bot: { ...CHAT.bot, computer: "off" } })).toBe(false);

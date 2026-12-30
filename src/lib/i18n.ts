@@ -15,6 +15,14 @@ export function resolveLocale(tag: string | undefined, available: ReadonlySet<st
 
 const RTL_LANGUAGES = new Set(["ar", "fa", "he", "ur"]);
 
+/** True while the language shown reads right to left. */
+export function readsRightToLeft(): boolean {
+  return RTL_LANGUAGES.has(active.split("-")[0]!);
+}
+
+/** The arrow for "from → to" in the direction the language shown reads. */
+export const flowArrow = (): string => readsRightToLeft() ? "←" : "→";
+
 /** Every tag a pack is shown for, loaded or not. */
 export function knownLocales(): Set<string> {
   return new Set([...Object.keys(localePacks), ...Object.keys(locales)]);

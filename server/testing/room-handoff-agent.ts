@@ -211,6 +211,13 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
   const timer = setTimeout(() => fail(new Error("Fixture MCP run timed out")), typeof plan.timeoutMs === "number" ? plan.timeoutMs : 20_000);
   let delayTimer: ReturnType<typeof setTimeout> | undefined;
   let gateTimer: ReturnType<typeof setInterval> | undefined;
+  const untilExists = (file: string) => existsSync(file) ? Promise.resolve() : new Promise<void>(resolve => {
+    gateTimer = setInterval(() => {
+      if (!existsSync(file)) return;
+      clearInterval(gateTimer);
+      resolve();
+    }, 10);
+  });
   const evidence: unknown[] = [];
   let approval: { behavior: string; message?: string } | undefined;
   let screen: Array<{ ms: number; state: unknown }> | undefined;
@@ -220,12 +227,14 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       evidence.push(await call("tools/list"));
       evidence.push(await call("tools/call", { name: "list_room_targets", arguments: {} }));
       // `server` names another server the turn mounted ("browser", or a person's own MCP server); `capture` { name: regex }
-      // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step.
+      // keeps the first group of the result for later steps' `{{name}}`; `delayMs` waits that long before the step, and
+      // `gateFile` until that file exists.
       const captured: Record<string, string> = {};
       // `todos` [{ content, status }]: the plan the turn writes with TodoWrite before its steps.
       if (Array.isArray(plan.todos) && !(resumed && !entry)) sdk?.ownToolCall?.("TodoWrite", { todos: plan.todos });
       for (const step of steps) {
         if (typeof step.delayMs === "number") await new Promise((resolve) => setTimeout(resolve, step.delayMs));
+        if (typeof step.gateFile === "string") await untilExists(step.gateFile);
         const inProcess = step.server !== undefined && sdk?.sdkServers.includes(step.server) === true;
         const server = step.server && !inProcess ? (launch ? undefined : JSON.parse(readAtLaunch(arg("--mcp-config"))).mcpServers?.[step.server] as AgentsIntegration | undefined) : undefined;
         if (step.server && !server && !inProcess) throw new Error(`A scripted ${step.server} step needs that server mounted for the turn`);
@@ -262,13 +271,7 @@ export async function runRoomHandoffAgent(argv: string[], planPath: string, prom
       // `writeFiles` { name: content }: files the turn writes in its working folder.
       for (const [name, content] of Object.entries((plan.writeFiles ?? {}) as Record<string, string>)) writeFileSync(join(process.cwd(), name), content);
       if (plan.readyFile) writeFileSync(plan.readyFile, "ready");
-      if (plan.gateFile && !existsSync(plan.gateFile)) await new Promise<void>(resolve => {
-        gateTimer = setInterval(() => {
-          if (!existsSync(plan.gateFile)) return;
-          clearInterval(gateTimer);
-          resolve();
-        }, 10);
-      });
+      if (plan.gateFile) await untilExists(plan.gateFile);
       if (typeof plan.progressAfterGate === "string") progress?.(plan.progressAfterGate);
       if (plan.delayMs) await new Promise(resolve => { delayTimer = setTimeout(resolve, plan.delayMs); });
       if (plan.fail && !resumed) throw new Error("Scripted addressed agent failure");

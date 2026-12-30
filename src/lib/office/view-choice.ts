@@ -13,19 +13,21 @@ export interface OfficeChoice {
   layout: WorkLayout;
   showFinished: boolean;
   showFiles: boolean;
+  /** The project map marks each goal's chain down to its first stuck task. */
+  showBlocking: boolean;
   goalId: string | null;
   /** The row open in the details panel. */
   taskId: string | null;
 }
 
-const DEFAULTS: OfficeChoice = { range: "today", layout: "list", showFinished: false, showFiles: false, goalId: null, taskId: null };
+const DEFAULTS: OfficeChoice = { range: "today", layout: "list", showFinished: false, showFiles: false, showBlocking: false, goalId: null, taskId: null };
 
 /** What the browser keeps between visits; a goal and an open task belong to one visit. */
 export function parseOfficeChoice(saved: string | null): OfficeChoice {
   let value: unknown;
   try { value = JSON.parse(saved ?? "null"); } catch { return DEFAULTS; }
   if (typeof value !== "object" || value === null) return DEFAULTS;
-  const { department, range, layout, showFinished, showFiles } = value as Record<string, unknown>;
+  const { department, range, layout, showFinished, showFiles, showBlocking } = value as Record<string, unknown>;
   return {
     ...DEFAULTS,
     ...(typeof department === "string" || department === null ? { department } : {}),
@@ -33,6 +35,7 @@ export function parseOfficeChoice(saved: string | null): OfficeChoice {
     layout: layout === "board" ? "board" : "list",
     showFinished: showFinished === true,
     showFiles: showFiles === true,
+    showBlocking: showBlocking === true,
   };
 }
 

@@ -201,6 +201,34 @@ describe("Runtime: one tree, one lane", () => {
     expect(w.store.all()).toHaveLength(4);
   });
 
+  it("admits a check or a fix under a done row, runs it, and reports nothing back to the finished tree", async () => {
+    const w = world();
+    const root = w.runtime.begin(beginReq());
+    const child = ok(w.runtime.enqueue(toBot("builder", root.id)));
+    const asQa = (parentId: string, patch: Partial<EnqueueRequest> = {}) => toBot("qa", parentId, "Check the export", {
+      requester: { kind: "bot_turn", botId: "builder", threadId: "builder-work" }, followsUp: true, reply: "resume", ...patch });
+    expect(w.runtime.enqueue(asQa(child.id))).toMatchObject({ ok: false, outcome: "refused", reason: /not done/ });
+    w.runtime.tick();
+    await flush();
+    expect(w.store.get(child.id)?.status).toBe("completed");
+    w.runtime.end(root.id, { ok: true, text: "Handed to builder" });
+    w.runtime.tick();
+    await flush();
+    expect(w.store.get(root.id)?.status).toBe("completed");
+    const reports = w.runner.reports.length;
+    const check = ok(w.runtime.enqueue(asQa(child.id)));
+    expect(check).toMatchObject({ status: "queued", parentId: child.id, rootId: root.id, reply: "none", depth: 2 });
+    w.runtime.tick();
+    await flush();
+    expect(w.store.get(check.id)).toMatchObject({ status: "completed", result: "qa done" });
+    expect(w.store.get(child.id)?.status).toBe("completed");
+    expect(w.store.get(root.id)?.status).toBe("completed");
+    expect(w.runner.reports.slice(reports).map(r => r.a.id)).toEqual([check.id]);
+    expect(w.store.inbox({ botId: "builder", threadId: "builder-work" })).toEqual([]);
+    expect(w.runtime.enqueue(toBot("qa", child.id, "Not a follow-up"))).toMatchObject({ ok: false, reason: /not running/ });
+    invariants(w);
+  });
+
   it("lets work come back to an ancestor only when its reply cannot wait on that ancestor", async () => {
     const w = world(() => "hold");
     const root = w.runtime.begin(beginReq());
