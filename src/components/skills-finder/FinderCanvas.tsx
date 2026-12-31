@@ -17,12 +17,12 @@ import {
   type FinderLocation,
   type FinderSortDir,
   type FinderSortKey,
-  type FinderViewMode,
+  isMergedBotRow,
+  shortSourceLabel,
 } from "./finder-model";
 
 export interface CanvasProps {
   location: FinderLocation;
-  viewMode: FinderViewMode;
   sortKey: FinderSortKey;
   sortDir: FinderSortDir;
   folders: readonly FinderFolderEntry[];
@@ -80,85 +80,47 @@ function InlineRenameInput({ initial, onCommit, onCancel }: { initial: string; o
   );
 }
 
-function primaryExtension(files: readonly string[]): string {
-  const code = files.find((f) => isCodeFile(f));
-  if (code) {
-    const m = code.match(/\.([a-z0-9]+)$/i);
-    if (m) return `.${m[1]!.toLowerCase()}`;
-  }
-  return files.length > 1 ? "dir" : ".md";
-}
-
-function FolderGlyph({ folder, size }: { folder: FinderFolderEntry; size: "sm" | "lg" }) {
-  if (folder.kind === "bot" && folder.bot) {
-    const bot = folder.bot as Bot;
-    return size === "lg" ? (
-      <div className="relative flex size-14 items-center justify-center">
-        <Folder size={52} className="fill-accent/20 text-accent-text/85" aria-hidden="true" />
-        <div className="absolute bottom-1 end-0.5 rounded-full bg-app p-0.5 shadow-xs">
-          <BotAvatar bot={bot} size={20} />
-        </div>
-      </div>
-    ) : (
-      <BotAvatar bot={bot} size={17} />
-    );
-  }
-  if (folder.kind === "all-bots") {
-    return size === "lg" ? (
-      <div className="relative flex size-14 items-center justify-center">
-        <Folder size={52} className="fill-accent/25 text-accent-text" aria-hidden="true" />
-        <Sparkles size={15} className="absolute mt-1.5 text-accent-text" aria-hidden="true" />
-      </div>
-    ) : (
-      <Sparkles size={15} className="text-accent-text" aria-hidden="true" />
-    );
-  }
+function FolderGlyph({ folder }: { folder: FinderFolderEntry }) {
+  if (folder.kind === "bot" && folder.bot) return <BotAvatar bot={folder.bot as Bot} size={17} />;
+  if (folder.kind === "all-bots") return <Sparkles size={15} className="text-accent-text" aria-hidden="true" />;
   if (folder.kind === "device") {
-    const Badge = folder.deviceKind === "cloud"
-      ? Cloud
-      : folder.deviceKind === "local"
-        ? Laptop
-        : Server;
-    return size === "lg" ? (
-      <div className="relative flex size-14 items-center justify-center">
-        <Folder size={52} className="fill-accent/20 text-accent-text/85" aria-hidden="true" />
-        <Badge size={15} className="absolute mt-1.5 text-accent-text" aria-hidden="true" />
-      </div>
-    ) : (
-      <Badge size={15} className="text-accent-text" aria-hidden="true" />
-    );
+    const Badge = folder.deviceKind === "cloud" ? Cloud : folder.deviceKind === "local" ? Laptop : Server;
+    return <Badge size={15} className="text-accent-text" aria-hidden="true" />;
   }
-  return size === "lg"
-    ? <Folder size={52} className="fill-accent/20 text-accent-text/85" aria-hidden="true" />
-    : <Folder size={15} className="fill-accent/20 text-accent-text/85" aria-hidden="true" />;
+  return <Folder size={15} className="fill-accent/20 text-accent-text/85" aria-hidden="true" />;
 }
 
-function SkillGlyph({ skill, size }: { skill: WorkspaceSkillItem; size: "sm" | "lg" }) {
-  const hasCode = skill.files.some((f) => isCodeFile(f));
-  const hasExtras = skill.files.length > 1;
-  if (size === "lg") {
-    const ext = primaryExtension(skill.files);
-    return (
-      <div className="relative flex h-14 w-11 flex-col items-center justify-center rounded-[7px] border border-hairline bg-card shadow-xs">
-        {hasCode
-          ? <FileCode2 size={21} className="text-accent-text" aria-hidden="true" />
-          : hasExtras
-            ? <FolderOpen size={21} className="text-accent-text/85" aria-hidden="true" />
-            : <FileText size={21} className="text-ink-secondary" aria-hidden="true" />}
-        <span className="mt-1 rounded bg-inset px-1 text-[9px] font-medium leading-[13px] tracking-[0.01em] text-ink-secondary">
-          {ext}
+function SkillGlyph({ skill }: { skill: WorkspaceSkillItem }) {
+  if (skill.files.some((f) => isCodeFile(f))) return <FileCode2 size={15} className="shrink-0 text-accent-text" aria-hidden="true" />;
+  if (skill.files.length > 1) return <FolderOpen size={15} className="shrink-0 text-accent-text/85" aria-hidden="true" />;
+  return <FileText size={15} className="shrink-0 text-ink-secondary" aria-hidden="true" />;
+}
+
+const MAX_FACES = 3;
+// Name, then who has it (from 460px), then where it came from (from 640px), then the on/off switch.
+const LIST_GRID = "grid-cols-[minmax(0,1fr)_52px] @[460px]:grid-cols-[minmax(0,1fr)_150px_52px] @[640px]:grid-cols-[minmax(0,1fr)_150px_160px_52px]";
+
+/** Who has a skill, at a glance: up to three overlapping bot faces, then the scope in words ("3 bots", "All bots"). */
+function SkillHolders({ skill, bots, label }: { skill: WorkspaceSkillItem; bots: readonly Bot[]; label: string }) {
+  if (skill.origin === "computer") return null;
+  const faces = skill.scope.allBots
+    ? []
+    : skill.scope.bots.flatMap((id) => bots.filter((b) => b.id === id)).slice(0, MAX_FACES);
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      {skill.scope.allBots && <Sparkles size={14} className="shrink-0 text-accent-text" aria-hidden="true" />}
+      {faces.length > 0 && (
+        <span className="flex shrink-0" aria-hidden="true">
+          {faces.map((bot, idx) => (
+            <span key={bot.id} className={cn("rounded-full ring-2 ring-app", idx > 0 && "-ms-1.5")}>
+              <BotAvatar bot={bot} size={18} />
+            </span>
+          ))}
         </span>
-        {skill.warnings.length > 0 && (
-          <AlertTriangle size={13} className="absolute -end-1 -top-1 text-warning" aria-hidden="true" />
-        )}
-      </div>
-    );
-  }
-  return hasCode
-    ? <FileCode2 size={15} className="shrink-0 text-accent-text" aria-hidden="true" />
-    : hasExtras
-      ? <FolderOpen size={15} className="shrink-0 text-accent-text/85" aria-hidden="true" />
-      : <FileText size={15} className="shrink-0 text-ink-secondary" aria-hidden="true" />;
+      )}
+      <span className="truncate">{label}</span>
+    </span>
+  );
 }
 
 function FileGlyph({ path }: { path: string }) {
@@ -169,8 +131,8 @@ function FileGlyph({ path }: { path: string }) {
 
 export function FinderCanvas(props: CanvasProps) {
   const {
-    location, viewMode, sortKey, sortDir, folders, skills, skillFiles, activeSkill,
-    selectedIds, selectedFile, cutIds, renamingId, scopeLabel, isEnabledHere,
+    location, sortKey, sortDir, folders, skills, skillFiles, activeSkill,
+    selectedIds, selectedFile, cutIds, renamingId, bots, scopeLabel, isEnabledHere,
     onSort, onSelect, onSelectFile, onSelectSkillFile, onClearSelection, onOpenFolder, onOpenSkill,
     onToggleSkill, onCommitRename, onCancelRename, onContextMenuSkill, onContextMenuFolder,
     onContextMenuEmpty, onDropOnFolder, onDropOnCanvas,
@@ -225,7 +187,7 @@ export function FinderCanvas(props: CanvasProps) {
   };
 
   const handleCanvasDragOver = (e: DragEvent) => {
-    if (location.kind === "computer" || location.kind === "linked") return;
+    if (location.kind === "computer" || location.kind === "linked" || location.kind === "learned") return;
     if (e.dataTransfer.types.includes("Files")) {
       e.preventDefault();
       e.dataTransfer.dropEffect = "copy";
@@ -251,30 +213,6 @@ export function FinderCanvas(props: CanvasProps) {
         onDrop={handleCanvasDrop}
         onContextMenu={(e) => { if (e.target === e.currentTarget) onContextMenuEmpty(e); }}
       >
-        {viewMode === "icons" ? (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(128px,1fr))] gap-2 p-4">
-            {skillFiles.map((file) => {
-              const selected = selectedFile === file;
-              return (
-                <button
-                  key={file}
-                  type="button"
-                  data-finder-file={file}
-                  onClick={() => onSelectFile(file)}
-                  className={cn(
-                    "flex flex-col items-center gap-2 rounded-xl p-3 text-center transition-colors motion-reduce:transition-none",
-                    selected ? "bg-accent/15 ring-1 ring-accent/40" : "hover:bg-ink/[0.05]",
-                  )}
-                >
-                  <div className="flex size-12 items-center justify-center rounded-xl border border-hairline bg-card">
-                    <FileGlyph path={file} />
-                  </div>
-                  <span className="w-full truncate font-mono text-[12px] text-ink" title={file}>{file}</span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
           <div className="flex flex-col divide-y divide-hairline/40">
             <div className="grid grid-cols-[minmax(0,1fr)_120px] items-center bg-panel/60 px-4 py-1.5 text-[12px] font-medium text-ink-tertiary">
               <span>{t("skillsFinder.col.name")}</span>
@@ -304,7 +242,6 @@ export function FinderCanvas(props: CanvasProps) {
               );
             })}
           </div>
-        )}
         {draggingOverCanvas && <DropOverlay label={t("skillsFinder.dropFilesIntoSkill", { name: activeSkill.name })} />}
       </div>
     );
@@ -314,11 +251,11 @@ export function FinderCanvas(props: CanvasProps) {
 
   return (
     <div
-      data-finder-canvas={viewMode}
+      data-finder-canvas="list"
       className="@container relative flex min-h-0 flex-1 flex-col overflow-y-auto bg-app"
       onClick={(e) => { if (e.target === e.currentTarget) onClearSelection(); }}
       onContextMenu={(e) => {
-        if ((e.target as HTMLElement).closest("[data-finder-row],[data-finder-tile]")) return;
+        if ((e.target as HTMLElement).closest("[data-finder-row]")) return;
         onContextMenuEmpty(e);
       }}
       onDragOver={handleCanvasDragOver}
@@ -334,103 +271,23 @@ export function FinderCanvas(props: CanvasProps) {
           <p className="text-[13px] text-ink-secondary">{t("skillsFinder.emptyFolder")}</p>
           <p className="text-[12px] text-ink-tertiary">{t("skillsFinder.dropHint")}</p>
         </div>
-      ) : viewMode === "icons" ? (
-        <div
-          className="grid grid-cols-[repeat(auto-fill,minmax(124px,1fr))] gap-1.5 p-4"
-          onClick={(e) => { if (e.target === e.currentTarget) onClearSelection(); }}
-        >
-          {folders.map((folder) => {
-            const over = hoverFolderId === folder.id;
-            const selected = selectedIds.has(folder.id);
-            return (
-              <div
-                key={folder.id}
-                role="button"
-                tabIndex={0}
-                draggable={folder.kind === "bot"}
-                data-finder-tile={folder.id}
-                onDragStart={(e) => startDragFolder(folder, e)}
-                onClick={(e) => { e.stopPropagation(); onSelect(folder.id, false, false); }}
-                onDoubleClick={() => onOpenFolder(folder.location)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenFolder(folder.location); } }}
-                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onContextMenuFolder(folder, e); }}
-                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setHoverFolderId(folder.id); }}
-                onDragLeave={() => setHoverFolderId((cur) => (cur === folder.id ? null : cur))}
-                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setHoverFolderId(null); onDropOnFolder(folder.location, e); }}
-                className={cn(
-                  "flex cursor-default select-none flex-col items-center gap-1 rounded-[8px] px-2 py-2.5 text-center transition-colors motion-reduce:transition-none",
-                  over && "bg-accent/18 ring-2 ring-accent",
-                  !over && !selected && "hover:bg-ink/[0.04]",
-                )}
-              >
-                <div className={cn("flex size-16 items-center justify-center rounded-[8px]", selected && !over && "bg-ink/[0.08]")}>
-                  <FolderGlyph folder={folder} size="lg" />
-                </div>
-                <span className={cn(
-                  "max-w-full truncate rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium leading-[15px] tracking-[-0.01em]",
-                  selected ? "bg-accent text-accent-ink" : "text-ink",
-                )}>
-                  {folder.label}
-                </span>
-                <span className="text-[11px] tabular-nums text-ink-tertiary">
-                  {folder.count === 1 ? t("skillsFinder.itemOne") : t("skillsFinder.itemCount", { count: folder.count })}
-                </span>
-              </div>
-            );
-          })}
-          {skills.map((skill) => {
-            const selected = selectedIds.has(skill.id);
-            const isCut = cutIds.has(skill.id);
-            const enabled = isEnabledHere(skill);
-            return (
-              <div
-                key={skill.id}
-                data-finder-tile={skill.id}
-                role="button"
-                tabIndex={0}
-                draggable
-                onDragStart={(e) => startDragSkill(skill, e)}
-                onClick={(e) => { e.stopPropagation(); onSelect(skill.id, e.metaKey || e.ctrlKey, e.shiftKey); }}
-                onDoubleClick={() => onOpenSkill(skill)}
-                onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenSkill(skill); } }}
-                onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onContextMenuSkill(skill, e); }}
-                className={cn(
-                  "flex cursor-default select-none flex-col items-center gap-1 rounded-[8px] px-2 py-2.5 text-center transition-colors motion-reduce:transition-none",
-                  !selected && "hover:bg-ink/[0.04]",
-                  (isCut || !enabled) && "opacity-55",
-                )}
-              >
-                <div className={cn("flex size-16 items-center justify-center rounded-[8px]", selected && "bg-ink/[0.08]")}>
-                  <SkillGlyph skill={skill} size="lg" />
-                </div>
-                {renamingId === skill.id ? (
-                  <InlineRenameInput initial={skill.name} onCommit={(val) => onCommitRename(skill, val)} onCancel={onCancelRename} />
-                ) : (
-                  <span
-                    className={cn(
-                      "max-w-full truncate rounded-[4px] px-1.5 py-0.5 text-[12px] font-medium leading-[15px] tracking-[-0.01em]",
-                      selected ? "bg-accent text-accent-ink" : "text-ink",
-                    )}
-                    title={skill.name}
-                  >
-                    {skill.name}
-                  </span>
-                )}
-                <span className="max-w-full truncate text-[11px] text-ink-tertiary">{scopeLabel(skill)}</span>
-              </div>
-            );
-          })}
-        </div>
       ) : (
         <div className="flex flex-col pb-3">
-          <div className="sticky top-0 z-10 grid h-7 grid-cols-[minmax(0,1fr)_52px] items-center gap-2 border-b border-edge bg-panel/90 px-4 text-[11px] font-medium tracking-[-0.01em] text-ink-tertiary backdrop-blur-sm @[460px]:grid-cols-[minmax(0,1fr)_128px_52px]">
+          <div className={cn("sticky top-0 z-10 grid h-7 items-center gap-2 border-b border-edge bg-panel/90 px-4 text-[11px] font-medium tracking-[-0.01em] text-ink-tertiary backdrop-blur-sm", LIST_GRID)}>
             <SortHeader label={t("skillsFinder.col.name")} active={sortKey === "name"} dir={sortDir} onClick={() => onSort("name")} />
             <SortHeader
-              label={location.kind === "bot" || location.kind === "device" ? t("skillsFinder.col.scope") : t("skillsFinder.col.source")}
-              active={sortKey === (location.kind === "bot" || location.kind === "device" ? "scope" : "source")}
+              label={t("skillsFinder.col.scope")}
+              active={sortKey === "scope"}
               dir={sortDir}
-              onClick={() => onSort(location.kind === "bot" || location.kind === "device" ? "scope" : "source")}
+              onClick={() => onSort("scope")}
               className="hidden @[460px]:flex"
+            />
+            <SortHeader
+              label={t("skillsFinder.col.source")}
+              active={sortKey === "source"}
+              dir={sortDir}
+              onClick={() => onSort("source")}
+              className="hidden @[640px]:flex"
             />
             <span className="text-end">{t("skillsFinder.col.active")}</span>
           </div>
@@ -454,7 +311,8 @@ export function FinderCanvas(props: CanvasProps) {
                   onDragLeave={() => setHoverFolderId((cur) => (cur === folder.id ? null : cur))}
                   onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setHoverFolderId(null); onDropOnFolder(folder.location, e); }}
                   className={cn(
-                    "grid cursor-default select-none grid-cols-[minmax(0,1fr)_52px] items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[13px] tracking-[-0.01em] transition-colors motion-reduce:transition-none @[460px]:grid-cols-[minmax(0,1fr)_128px_52px]",
+                    "grid cursor-default select-none items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[13px] tracking-[-0.01em] transition-colors motion-reduce:transition-none",
+                    LIST_GRID,
                     over && "bg-accent/18 ring-2 ring-inset ring-accent",
                     !over && selected && "bg-accent/18",
                     !over && !selected && folderIdx % 2 === 1 && "bg-ink/[0.025]",
@@ -463,12 +321,13 @@ export function FinderCanvas(props: CanvasProps) {
                 >
                   <div className="flex min-w-0 items-center gap-2">
                     <span className="size-4 shrink-0" aria-hidden="true" />
-                    <FolderGlyph folder={folder} size="sm" />
+                    <FolderGlyph folder={folder} />
                     <span className="truncate font-medium text-ink">{folder.label}</span>
                   </div>
                   <span className="hidden text-[12px] tabular-nums text-ink-tertiary @[460px]:block">
                     {folder.count === 1 ? t("skillsFinder.itemOne") : t("skillsFinder.itemCount", { count: folder.count })}
                   </span>
+                  <span className="hidden @[640px]:block" />
                   <span />
                 </div>
               );
@@ -490,14 +349,15 @@ export function FinderCanvas(props: CanvasProps) {
                         data-finder-row={skill.id}
                         role="button"
                         tabIndex={0}
-                        draggable
+                        draggable={!isMergedBotRow(skill)}
                         onDragStart={(e) => startDragSkill(skill, e)}
                         onClick={(e) => { e.stopPropagation(); onSelect(skill.id, e.metaKey || e.ctrlKey, e.shiftKey); }}
                         onDoubleClick={() => onOpenSkill(skill)}
                         onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpenSkill(skill); } }}
                         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); onContextMenuSkill(skill, e); }}
                         className={cn(
-                          "grid cursor-default select-none grid-cols-[minmax(0,1fr)_52px] items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[13px] tracking-[-0.01em] transition-colors motion-reduce:transition-none @[460px]:grid-cols-[minmax(0,1fr)_128px_52px]",
+                          "grid cursor-default select-none items-center gap-2 rounded-[6px] px-2.5 py-1.5 text-[13px] tracking-[-0.01em] transition-colors motion-reduce:transition-none",
+                          LIST_GRID,
                           selected && "bg-accent/18",
                           !selected && zebra && "bg-ink/[0.025]",
                           !selected && "hover:bg-ink/[0.05]",
@@ -515,7 +375,7 @@ export function FinderCanvas(props: CanvasProps) {
                           >
                             <ChevronRight size={11} aria-hidden="true" className={cn("transition-transform motion-reduce:transition-none", expanded && "rotate-90")} />
                           </button>
-                          <SkillGlyph skill={skill} size="sm" />
+                          <SkillGlyph skill={skill} />
                           <div className="min-w-0 flex-1 ps-0.5">
                             <div className="flex items-center gap-1.5">
                               {renamingId === skill.id ? (
@@ -530,11 +390,14 @@ export function FinderCanvas(props: CanvasProps) {
                             )}
                           </div>
                         </div>
-                        <span className="hidden truncate text-[12px] text-ink-tertiary @[460px]:block">
-                          {location.kind === "bot" || location.kind === "device" ? scopeLabel(skill) : skill.source}
+                        <span className="hidden min-w-0 text-[12px] text-ink-secondary @[460px]:block">
+                          <SkillHolders skill={skill} bots={bots} label={scopeLabel(skill)} />
+                        </span>
+                        <span className="hidden truncate text-[12px] text-ink-tertiary @[640px]:block" title={skill.source}>
+                          {shortSourceLabel(skill.source, t("skillsFinder.source.chat"))}
                         </span>
                         <div className="flex justify-end" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                          {skill.origin !== "computer" && (
+                          {skill.origin !== "computer" && !isMergedBotRow(skill) && (
                             <Switch
                               checked={enabled}
                               aria-label={t(enabled ? "skills.library.disable" : "skills.library.enable", { skill: skill.name })}

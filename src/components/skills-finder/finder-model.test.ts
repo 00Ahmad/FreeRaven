@@ -5,7 +5,10 @@ import {
   breadcrumbsForLocation,
   foldersForLocation,
   nextScopeForTransfer,
+  isMergedBotRow,
+  isWritableLocation,
   parentLocation,
+  shortSourceLabel,
   skillsForLocation,
 } from "./finder-model";
 import { classifyPastedText } from "./finder-drop";
@@ -58,6 +61,97 @@ const BOTS = [
   { id: "b-sales", name: "Theo", section: "Sales" },
 ];
 
+function botCopy(botId: string, name: string, enabled = true): WorkspaceSkillItem {
+  return {
+    id: `bot:${botId}:${name}`,
+    name,
+    description: `${name} skill`,
+    origin: "bot",
+    containerId: botId,
+    source: "learn:github.com/acme/skills/skills/" + name,
+    sourceKind: "created",
+    enabled,
+    scope: { allBots: false, departments: [], bots: [botId] },
+    botOff: [],
+    editable: true,
+    readOnly: false,
+    warnings: [],
+    files: ["SKILL.md"],
+    importedAt: "2026-01-01T00:00:00Z",
+  };
+}
+
+const WITH_BOT_COPIES: WorkspaceSkillsSnapshot = {
+  ...SNAPSHOT,
+  skills: [
+    ...SAMPLE_SKILLS,
+    botCopy("b-eng", "level-design", false),
+    botCopy("b-sales", "level-design", true),
+    botCopy("b-sales", "pitch-deck"),
+    botCopy("b-eng", "code-review"),
+  ],
+};
+
+describe("Skills Finder merged bot copies", () => {
+  it("shows a skill several bots learned once, listing every bot that has it", () => {
+    const rows = skillsForLocation({ kind: "root" }, WITH_BOT_COPIES, BOTS);
+    expect(rows.map((s) => s.name)).toEqual(["code-review", "sales-pitch", "level-design", "pitch-deck", "code-review"]);
+    const merged = rows.find((s) => s.name === "level-design")!;
+    expect(merged.id).toBe("bot:b-eng:level-design");
+    expect(merged.scope).toEqual({ allBots: false, departments: [], bots: ["b-eng", "b-sales"] });
+    expect(merged.enabled).toBe(true);
+    expect(merged.readOnly).toBe(true);
+    expect(merged.editable).toBe(false);
+  });
+
+  it("tells a merged row apart from a bot's own copy", () => {
+    const rows = skillsForLocation({ kind: "root" }, WITH_BOT_COPIES, BOTS);
+    expect(isMergedBotRow(rows.find((s) => s.name === "level-design")!)).toBe(true);
+    expect(isMergedBotRow(rows.find((s) => s.name === "pitch-deck")!)).toBe(false);
+    expect(isMergedBotRow(SAMPLE_SKILLS[0]!)).toBe(false);
+  });
+
+  it("leaves a skill only one bot learned untouched", () => {
+    const rows = skillsForLocation({ kind: "root" }, WITH_BOT_COPIES, BOTS);
+    expect(rows.find((s) => s.name === "pitch-deck")).toEqual(botCopy("b-sales", "pitch-deck"));
+  });
+
+  it("still shows a bot its own copy", () => {
+    const rows = skillsForLocation({ kind: "bot", botId: "b-eng" }, WITH_BOT_COPIES, BOTS);
+    expect(rows.find((s) => s.name === "level-design")).toEqual(botCopy("b-eng", "level-design", false));
+  });
+
+  it("splits the library from what bots learned", () => {
+    expect(skillsForLocation({ kind: "library" }, WITH_BOT_COPIES, BOTS).map((s) => s.name)).toEqual(["code-review", "sales-pitch"]);
+    expect(skillsForLocation({ kind: "learned" }, WITH_BOT_COPIES, BOTS).map((s) => s.name)).toEqual(["level-design", "pitch-deck", "code-review"]);
+    expect(isWritableLocation({ kind: "library" })).toBe(true);
+    expect(isWritableLocation({ kind: "learned" })).toBe(false);
+  });
+
+  it("names the library and learned folders in breadcrumbs", () => {
+    const labels = { root: "Skills", allBots: "All bots", library: "Library", learned: "Learned by bots" };
+    expect(breadcrumbsForLocation({ kind: "library" }, WITH_BOT_COPIES, BOTS, labels).map((c) => c.label)).toEqual(["Skills", "Library"]);
+    expect(breadcrumbsForLocation({ kind: "learned" }, WITH_BOT_COPIES, BOTS, labels).map((c) => c.label)).toEqual(["Skills", "Learned by bots"]);
+  });
+});
+
+describe("shortSourceLabel", () => {
+  const chat = "Written in a chat";
+  it.each([
+    ["learn:github.com/addyosmani/agent-skills/skills/accessibility-engineering", "addyosmani/agent-skills"],
+    ["learn:github.com/addyosmani/agent-skills@main/skills/x", "addyosmani/agent-skills"],
+    ["learn:https://github.com/owner/repo/tree/main/skills/x", "owner/repo"],
+    ["github.com/vercel-labs/skills/skills/find-skills", "vercel-labs/skills"],
+    ["learn:github.com/sjy051/music-composition", "sjy051/music-composition"],
+    ["learn:github.com/owner/repo@v2", "owner/repo"],
+    ["learn:conversation", chat],
+    ["Created here", "Created here"],
+    ["learn:skills.sh/acme/tools", "skills.sh/acme/tools"],
+  ])("shortens %s", (source, expected) => {
+    expect(shortSourceLabel(source, chat)).toBe(expected);
+  });
+});
+
 describe("Skills Finder model", () => {
   it("computes parent folders and breadcrumbs cleanly", () => {
     const skillLoc = { kind: "skill" as const, skillId: "ws:sales-pitch", parent: { kind: "department" as const, department: "Sales" } };
@@ -65,11 +159,11 @@ describe("Skills Finder model", () => {
     expect(parentLocation({ kind: "department", department: "Sales" })).toEqual({ kind: "root" });
     expect(parentLocation({ kind: "root" })).toBeNull();
 
-    const crumbs = breadcrumbsForLocation(skillLoc, SNAPSHOT, BOTS, { root: "Skills", allBots: "All bots" });
+    const crumbs = breadcrumbsForLocation(skillLoc, SNAPSHOT, BOTS, { root: "Skills", allBots: "All bots", library: "Library", learned: "Learned by bots" });
     expect(crumbs.map((c) => c.label)).toEqual(["Skills", "Sales", "sales-pitch"]);
 
     expect(parentLocation({ kind: "bot", botId: "b-eng" }, BOTS)).toEqual({ kind: "department", department: "Engineering" });
-    const botCrumbs = breadcrumbsForLocation({ kind: "bot", botId: "b-eng" }, SNAPSHOT, BOTS, { root: "Skills", allBots: "All bots" });
+    const botCrumbs = breadcrumbsForLocation({ kind: "bot", botId: "b-eng" }, SNAPSHOT, BOTS, { root: "Skills", allBots: "All bots", library: "Library", learned: "Learned by bots" });
     expect(botCrumbs.map((c) => c.label)).toEqual(["Skills", "Engineering", "Maya"]);
 
     const deptFolders = foldersForLocation({ kind: "department", department: "Engineering" }, SNAPSHOT, ["Engineering", "Sales"], BOTS, {

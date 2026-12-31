@@ -26,6 +26,7 @@ import {
   breadcrumbsForLocation,
   filterAndSortSkills,
   foldersForLocation,
+  isMergedBotRow,
   isWritableLocation,
   nextScopeForTransfer,
   parentLocation,
@@ -39,7 +40,6 @@ import {
   type FinderLocation,
   type FinderSortDir,
   type FinderSortKey,
-  type FinderViewMode,
 } from "./finder-model";
 import { FinderCanvas } from "./FinderCanvas";
 import { FinderContextMenu, type FinderMenuState } from "./FinderContextMenu";
@@ -50,7 +50,6 @@ import { FinderQuickPrompt, type QuickPromptKind } from "./FinderQuickPrompt";
 import { FinderToolbar } from "./FinderToolbar";
 import { useFinderKeyboard } from "./useFinderKeyboard";
 
-const VIEW_PREF_KEY = "fr-skills-finder-view";
 const FINDER_FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif';
 const EMPTY_SNAPSHOT: WorkspaceSkillsSnapshot = { skills: [], computerLocations: [], linkedFolders: [], localAvailable: false };
 
@@ -63,14 +62,6 @@ interface ClipboardState {
 interface UndoEntry {
   label: string;
   undo: () => Promise<void>;
-}
-
-function readViewPref(): FinderViewMode {
-  try {
-    return localStorage.getItem(VIEW_PREF_KEY) === "icons" ? "icons" : "list";
-  } catch {
-    return "list";
-  }
 }
 
 export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | null }) {
@@ -87,7 +78,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
   const initialLoc: FinderLocation = initialBotId ? { kind: "bot", botId: initialBotId } : { kind: "root" };
   const [history, setHistory] = useState<FinderLocation[]>([initialLoc]);
   const [historyIndex, setHistoryIndex] = useState(0);
-  const location = history[historyIndex] ?? { kind: "all-bots" };
+  const location = history[historyIndex] ?? { kind: "root" };
 
   const [snapshot, setSnapshot] = useState<WorkspaceSkillsSnapshot>(EMPTY_SNAPSHOT);
   const [loading, setLoading] = useState(true);
@@ -96,7 +87,6 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
   const [statusNotice, setStatusNotice] = useState("");
   const [undoEntry, setUndoEntry] = useState<UndoEntry | null>(null);
 
-  const [viewMode, setViewMode] = useState<FinderViewMode>(readViewPref);
   const [sortKey, setSortKey] = useState<FinderSortKey>("name");
   const [sortDir, setSortDir] = useState<FinderSortDir>("asc");
   const [query, setQuery] = useState("");
@@ -140,11 +130,6 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     setHistoryIndex(0);
     setSelectedIds(new Set());
   }, [initialBotId]);
-
-  const setView = (mode: FinderViewMode) => {
-    setViewMode(mode);
-    try { localStorage.setItem(VIEW_PREF_KEY, mode); } catch {}
-  };
 
   const navigate = useCallback((next: FinderLocation) => {
     setContextMenu(null);
@@ -214,22 +199,39 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     return q ? all.filter((f) => f.label.toLowerCase().includes(q) || f.subtitle.toLowerCase().includes(q)) : all;
   }, [location, snapshot, departments, visibleBots, query]);
 
-  const visibleSkills = useMemo(() => {
-    const raw = skillsForLocation(location, snapshot, visibleBots);
-    return filterAndSortSkills(raw, query, sortKey, sortDir, formatScope);
-  }, [location, snapshot, visibleBots, query, sortKey, sortDir, formatScope]);
+  const locationSkills = useMemo(
+    () => skillsForLocation(location.kind === "skill" ? location.parent : location, snapshot, visibleBots),
+    [location, snapshot, visibleBots],
+  );
+
+  // A merged row reuses the id of one bot's copy. Look rows up here first so selecting, removing or cutting it acts on
+  // the merged, read-only row and never on that single copy.
+  const knownSkills = useMemo(() => {
+    const shown = new Set(locationSkills.map((s) => s.id));
+    return [...locationSkills, ...snapshot.skills.filter((s) => !shown.has(s.id))];
+  }, [locationSkills, snapshot.skills]);
+
+  const visibleSkills = useMemo(
+    () => (location.kind === "skill" ? [] : filterAndSortSkills(locationSkills, query, sortKey, sortDir, formatScope)),
+    [location.kind, locationSkills, query, sortKey, sortDir, formatScope],
+  );
 
   const activeSkill = useMemo(() => {
-    if (location.kind === "skill") return snapshot.skills.find((s) => s.id === location.skillId) ?? null;
+    if (location.kind === "skill") return knownSkills.find((s) => s.id === location.skillId) ?? null;
     if (selectedIds.size === 1) {
       const only = [...selectedIds][0]!;
-      return snapshot.skills.find((s) => s.id === only) ?? null;
+      return knownSkills.find((s) => s.id === only) ?? null;
     }
     return null;
-  }, [location, selectedIds, snapshot.skills]);
+  }, [location, selectedIds, knownSkills]);
 
   const breadcrumbs = useMemo(
-    () => breadcrumbsForLocation(location, snapshot, visibleBots, { root: t("skillsFinder.title"), allBots: t("skillsFinder.allBots") }),
+    () => breadcrumbsForLocation(location, snapshot, visibleBots, {
+      root: t("skillsFinder.title"),
+      allBots: t("skillsFinder.allBots"),
+      library: t("skillsFinder.group.workspace"),
+      learned: t("skillsFinder.learned"),
+    }),
     [location, snapshot, visibleBots],
   );
 
@@ -286,7 +288,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
   };
 
   const toggleSkill = async (skill: WorkspaceSkillItem) => {
-    if (skill.origin === "computer") return;
+    if (skill.origin === "computer" || isMergedBotRow(skill)) return;
     const nextEnabled = !isEnabledHere(skill);
     try {
       if (botContextId && (skill.origin === "workspace" || skill.origin === "linked")) {
@@ -568,8 +570,8 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
         const created = await createWorkspaceSkillApi({ name: value, scope });
         setPrompt(null);
         await refresh();
-        if (location.kind === "root" || location.kind === "computer" || location.kind === "linked") {
-          navigate({ kind: "all-bots" });
+        if (location.kind === "root" || location.kind === "learned" || location.kind === "computer" || location.kind === "linked") {
+          navigate({ kind: "library" });
         }
         setSelectedIds(new Set([created.id]));
         setSelectedFile("SKILL.md");
@@ -631,7 +633,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     setBusy(true);
     try {
       await removeLinkedFolderApi(folder.id);
-      if (location.kind === "linked" && location.folderId === folder.id) navigate({ kind: "all-bots" });
+      if (location.kind === "linked" && location.folderId === folder.id) navigate({ kind: "library" });
       await refresh();
       notice(t("skillsFinder.notice.unlinked", { name: folder.label }));
     } catch (cause) {
@@ -680,10 +682,10 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     searchRef,
     selectedIds,
     visibleSkills,
-    allSkills: snapshot.skills,
+    allSkills: knownSkills,
     activeSkill,
     hasUndo: Boolean(undoEntry),
-    onNewSkill: () => { setPromptError(""); setPrompt({ kind: "new-skill" }); },
+    onNewSkill: openNewSkillPrompt,
     onUp: goUp,
     onBack: goBack,
     onForward: goForward,
@@ -700,6 +702,11 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
   const cutIds = useMemo(() => new Set(clipboard?.mode === "cut" ? clipboard.ids : []), [clipboard]);
   const revealFn = window.ogb?.remoteClient?.active ? undefined : window.ogb?.revealInFolder;
 
+  function openNewSkillPrompt() {
+    setPromptError("");
+    setPrompt({ kind: "new-skill" });
+  }
+
   const openAddMenu = (e: MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     setContextMenu({ kind: "empty", x: rect.left - 180, y: rect.bottom + 6 });
@@ -711,17 +718,18 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     ...snapshot.linkedFolders.map((f) => ({ value: `linked:${f.id}`, label: f.label })),
   ], [snapshot.computerLocations, snapshot.linkedFolders]);
 
-  const narrowLocationValue = location.kind === "all-bots" ? "all-bots"
-    : location.kind === "root" ? "root"
+  const narrowLocationValue = location.kind === "library" ? "library"
+    : location.kind === "learned" ? "learned"
       : location.kind === "department" ? `dept:${location.department}`
         : location.kind === "bot" ? `bot:${location.botId}`
           : location.kind === "device" ? `device:${location.deviceId}`
               : location.kind === "computer" ? `computer:${location.locationId}`
-                : location.kind === "linked" ? `linked:${location.folderId}` : "all-bots";
+                : location.kind === "linked" ? `linked:${location.folderId}` : "root";
 
   const onNarrowLocationChange = (val: string) => {
-    if (val === "all-bots") navigate({ kind: "all-bots" });
-    else if (val === "root") navigate({ kind: "root" });
+    if (val === "root") navigate({ kind: "root" });
+    else if (val === "library") navigate({ kind: "library" });
+    else if (val === "learned") navigate({ kind: "learned" });
     else if (val.startsWith("dept:")) navigate({ kind: "department", department: val.slice(5) });
     else if (val.startsWith("bot:")) navigate({ kind: "bot", botId: val.slice(4) });
     else if (val.startsWith("device:")) navigate({ kind: "device", deviceId: val.slice(7) });
@@ -737,9 +745,6 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
     <ToolPage label={t("skillsFinder.title")}>
       <div className="flex min-h-0 flex-1 flex-col antialiased" style={{ fontFamily: FINDER_FONT }}>
         <FinderToolbar
-          canBack={historyIndex > 0}
-          canForward={historyIndex < history.length - 1}
-          canUp={Boolean(parentLocation(location, visibleBots))}
           breadcrumbs={breadcrumbs}
           departments={departments}
           bots={visibleBots}
@@ -747,25 +752,20 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           narrowLocationValue={narrowLocationValue}
           query={query}
           searchRef={searchRef}
-          viewMode={viewMode}
           inspectorOpen={inspectorOpen}
           loading={loading || busy}
           onBackToChat={() => dispatch({ type: "showChat" })}
-          onGoBack={goBack}
-          onGoForward={goForward}
-          onGoUp={goUp}
           onNarrowLocationChange={onNarrowLocationChange}
           onQueryChange={setQuery}
-          onViewChange={setView}
           onToggleInspector={() => setInspectorOpen((v) => !v)}
           onRefresh={() => void refresh()}
+          onNewSkill={openNewSkillPrompt}
           onOpenAddMenu={openAddMenu}
         />
 
         <div className="flex min-h-0 flex-1 overflow-hidden">
           <FinderCanvas
             location={location}
-            viewMode={viewMode}
             sortKey={sortKey}
             sortDir={sortDir}
             folders={folders}
@@ -875,7 +875,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           canLinkLocal={snapshot.localAvailable}
           canReveal={Boolean(revealFn)}
           onClose={() => setContextMenu(null)}
-          onNewSkill={() => { setPromptError(""); setPrompt({ kind: "new-skill" }); }}
+          onNewSkill={openNewSkillPrompt}
           onWriteCommand={advanced && location.kind === "bot" ? () => {
             const botId = location.botId;
             setContextMenu(null);
@@ -897,7 +897,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
             notice(t("skillsFinder.notice.clipboardCopy", { count: ids.length }));
           }}
           onCutSkill={(skill) => {
-            const ids = (selectedIds.has(skill.id) ? [...selectedIds] : [skill.id]).filter((id) => !snapshot.skills.find((s) => s.id === id)?.readOnly);
+            const ids = (selectedIds.has(skill.id) ? [...selectedIds] : [skill.id]).filter((id) => !knownSkills.find((s) => s.id === id)?.readOnly);
             if (!ids.length) return;
             setClipboard({ mode: "cut", ids, from: location.kind === "skill" ? location.parent : location });
             notice(t("skillsFinder.notice.clipboardCut", { count: ids.length }));
@@ -908,7 +908,7 @@ export function SkillsFinderPage({ initialBotId }: { initialBotId?: string | nul
           onRevealSkill={(skill) => { if (skill.diskPath && revealFn) void revealFn(skill.diskPath); }}
           onRemoveSkill={(skill) => {
             const targets = selectedIds.has(skill.id)
-              ? snapshot.skills.filter((s) => selectedIds.has(s.id))
+              ? visibleSkills.filter((s) => selectedIds.has(s.id))
               : [skill];
             void handleRemove(targets);
           }}
