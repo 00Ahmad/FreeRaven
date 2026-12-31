@@ -2,90 +2,35 @@
 
 # FreeRaven
 
-**The open-source Grok Bot alternative: your own team of AI bots, in a chat app.**
+**A local-first chat app for running a team of AI agents.**
 
-[**freeraven.com**](https://www.freeraven.com) &nbsp;·&nbsp; [Download](https://www.freeraven.com/download) &nbsp;·&nbsp; [Open source Grok Bot alternative, compared](https://www.freeraven.com/blog/grok-bot-vs-freeraven)
-
-<sub>FreeRaven is an open-source Grok Bot alternative: an independent project inspired by **Grok Bot**, and the open-source alternative to **Meta Muse**, **OpenAI dots** and **Cue by Manus** — bring-your-own-agent, local-first, on the models you already have. Also known as **FreeRaven**; formerly **OpenGrokBot**. Not affiliated with xAI, Meta, OpenAI or Manus.</sub>
-
-Every bot in the sidebar is a real agent — Claude or Codex running locally under the hood — with its own
-personality, its own model, its own cloud computer, and its own connected apps.
+Every bot in the sidebar is a real agent — Claude, Codex or another engine running on your own machine — with its own
+personality, its own model, its own computer, and its own connected apps.
 Talk to them like contacts. Watch them work. Approve what matters.
 
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Electron](https://img.shields.io/badge/Electron-macOS%20%C2%B7%20Windows%20%C2%B7%20Ubuntu-2B2E3A?logo=electron&logoColor=9FEAF9)
 ![Agents](https://img.shields.io/badge/agents-Claude%20·%20Codex-d97757)
-[![Release](https://img.shields.io/github/v/release/milind-soni/FreeRaven?label=release&color=1084fe&cacheSeconds=300)](https://github.com/milind-soni/FreeRaven/releases/latest)
-![PRs](https://img.shields.io/badge/PRs-welcome-38d591)
+![License](https://img.shields.io/badge/license-Apache%202.0-blue)
 
 <br>
 
-<a href="https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven.dmg">
-  <img src="https://img.shields.io/github/v/release/milind-soni/FreeRaven?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Mac%20%28Apple%20silicon%29&labelColor=070707&color=1084fe&cacheSeconds=300" alt="Download the latest FreeRaven for Mac with Apple silicon (.dmg)" height="40">
-</a>
-&nbsp;
-<a href="https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-intel.dmg">
-  <img src="https://img.shields.io/github/v/release/milind-soni/FreeRaven?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Mac%20%28Intel%29&labelColor=070707&color=2a9d8f&cacheSeconds=300" alt="Download the latest FreeRaven for Intel Macs (.dmg)" height="40">
-</a>
-&nbsp;
-<a href="https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-setup.exe">
-  <img src="https://img.shields.io/github/v/release/milind-soni/FreeRaven?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Windows&labelColor=070707&color=4cc2ff&cacheSeconds=300" alt="Download the latest FreeRaven for Windows (.exe)" height="40">
-</a>
-&nbsp;
-<a href="https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-amd64.deb">
-  <img src="https://img.shields.io/github/v/release/milind-soni/FreeRaven?style=for-the-badge&label=%E2%AC%87%EF%B8%8F%20%20Download%20for%20Ubuntu&labelColor=070707&color=e95420&cacheSeconds=300" alt="Download the latest FreeRaven for Ubuntu (.deb)" height="40">
-</a>
-
-<sub>[latest release](https://github.com/milind-soni/FreeRaven/releases/latest) &nbsp;·&nbsp; macOS: Apple silicon & Intel · signed & notarized .dmg &nbsp;·&nbsp; Windows: x64 installer &nbsp;·&nbsp; Ubuntu 24.04 x64: .deb or AppImage beta &nbsp;·&nbsp; Fedora x64: .rpm &nbsp;·&nbsp; [all releases](https://github.com/milind-soni/FreeRaven/releases)</sub>
-
-<br>
-
-<a href="https://github.com/sponsors/milind-soni">
-  <img src="https://img.shields.io/badge/%E2%9D%A4%EF%B8%8F%20%20Support%20FreeRaven-GitHub%20Sponsors-38d591?style=for-the-badge&labelColor=070707" alt="Support FreeRaven via GitHub Sponsors" height="40">
-</a>
-
-<br>
-<br>
-
-<sub>Powered by <a href="https://boat.dev">boat.dev</a></sub>
-<br>
-<a href="https://boat.dev">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/boat-logo-white.svg">
-    <img src="docs/assets/sponsors/boat-logo.svg" alt="Boat (boat.dev)" height="34">
-  </picture>
-</a>
-
-<br>
-<br>
-
-<sub>Inference provider sponsor</sub>
-<br>
-<a href="https://modelgo.ai/?utm_source=freeraven&utm_medium=sponsorship&utm_content=readme&campaign_id=freeraven&ad_group_id=readme">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/sponsors/modelgo-logo-white.svg">
-    <img src="docs/assets/sponsors/modelgo-logo.svg" alt="ModelGo (modelgo.ai)" height="22">
-  </picture>
-</a>
-
-<br>
-<br>
-
-<img src="docs/screenshots/hero.png" alt="FreeRaven — a Telegram-style chat app where every chat is a real AI agent" width="900">
+<img src="docs/screenshots/hero.png" alt="FreeRaven — a chat app where every chat is a real AI agent" width="900">
 
 </div>
 
 ---
 
-> ⚠️ **No affiliation with any cryptocurrency.** FreeRaven has no token. Any coin using the FreeRaven, Raven, or SupaRaven name is not created, endorsed, or affiliated with this project or its maintainer. I have received no tokens, payment, or allocation from anyone, and I will not be endorsing any token.
+> FreeRaven is built on [OpenMausBot](https://github.com/milind-soni/OpenMausBot) by Milind Soni and its
+> contributors, used under the Apache License 2.0 (see [NOTICE](NOTICE)). It is a separate project: it is not
+> affiliated with or endorsed by OpenMausBot, and has no website, release builds or npm package of its own yet.
 
 ## Why
 
-One assistant in one box is the wrong shape for agents. FreeRaven is an independent, open-source project inspired by **Grok Bot** —
-it keeps the idea (AI as a *messaging app*: a roster of bots you chat with, each with its own personality,
-memory of its thread, model, computer, and apps) and rebuilds it open, local-first, and on the agents you
-already have:
+One assistant in one box is the wrong shape for agents. FreeRaven treats AI as a *messaging app*: a roster
+of bots you chat with, each with its own personality, memory of its thread, model, computer, and apps —
+open, local-first, and on the agents you already have:
 
 - **Bring your own agents.** Bots run on the `claude` and `codex` CLIs installed on your own machine, or on
   Grok Build, which ships with the app — your existing logins and subscriptions, no new accounts, no proxy in the middle. Point any engine at a
@@ -94,27 +39,24 @@ already have:
   events live in `~/.freeraven`, not a cloud.
 - **Agents with hands.** Each bot can use a cloud Linux desktop, an isolated Local VM, or—where the platform
   safety boundary is currently certified—your own computer, plus 500+ apps through Composio. Host control is
-  available on macOS and Ubuntu Xorg after explicit opt-in. Ubuntu Wayland host control remains disabled while
-  issue #345 is resolved.
+  available on macOS and Ubuntu Xorg after explicit opt-in. Ubuntu Wayland host control remains disabled.
 
-## The open-source alternative to Grok Bot, Muse, dots and Cue
+## What FreeRaven adds
 
-Four closed personal-agent products shipped in seven weeks of 2026, and each one keeps the model, the
-computer and your data on its maker's side of the line. FreeRaven is the open-source version of that
-shape: a team of agents in a chat app, each with its own model, its own computer and its own connected
-apps, running on your machine under Apache 2.0. If you searched for an *open Muse*, *open dots*, an
-*open-source Grok Bot*, an *open Instinct* or an *open Cue*, this is the repository.
+On top of OpenMausBot, this repository adds:
 
-| Looking for | What it is | How FreeRaven differs | Read more |
-| --- | --- | --- | --- |
-| **Open source Grok Bot** | xAI's roster of bots on one shared cloud computer, Grok only, from a SuperGrok or Cursor plan | Same roster shape; any model per bot; your own machine; approval cards | [Grok Bot vs FreeRaven](https://www.freeraven.com/blog/grok-bot-vs-freeraven) |
-| **Open Muse** | Meta's single personal agent in a Meta cloud VM, US and Canada only | A team instead of one agent; runs anywhere; data in `~/.freeraven` | [Meta Muse alternative](https://www.freeraven.com/blog/open-source-alternative-to-meta-muse) |
-| **Open dots** | OpenAI's always-on agent inside ChatGPT, GPT only, Pro and Business Premium plans | Several agents; your Claude, ChatGPT or Grok Build login; no plan required | [OpenAI dots alternative](https://www.freeraven.com/blog/openai-dots-alternative) |
-| **Open Cue** | Manus's invite-only agents with their own phone, email and wallet | No invite; OAuth instead of passwords; open source | [Cue by Manus alternative](https://www.freeraven.com/blog/open-source-alternative-to-cue-by-manus) |
-| **Open Instinct** | Spear Street's invite-only agent that holds your passwords on a cloud computer | Ask for approval when you want it; signs in over OAuth; your machine | [Instinct AI alternative](https://www.freeraven.com/blog/instinct-ai-alternative) |
-
-All five side by side: [Muse vs Grok Bot vs Dots vs Cue](https://www.freeraven.com/blog/muse-vs-grok-bot-vs-dots-vs-cue),
-and a decision guide in five questions: [Which AI agent should I use?](https://www.freeraven.com/blog/which-ai-agent-should-i-use)
+- **Activity bar** — one icon per feature down the window edge, with libraries for **MCP servers**, **CLI tools**
+  and **AI subscriptions** (detect, install, sign in).
+- **Setup wizard** — a first-run flow where each AI tile installs and signs itself in, plus local models.
+- **Bot Builder and Bot Library** — make a chat bot or a code bot with the AI's help, and keep your bots on a shelf.
+- **Offices** — several offices running side by side in the background, each with its own AI plan, from the rail.
+- **VS Code inside the app** — an editor on a bot's working folder, next to its chat.
+- **Keychain authenticator** — live 2FA codes, with an approval step before a bot uses one.
+- **Work** — every goal and task the bots are working on, as a list or a board, with QA review, a **Project map**
+  of what waits for what, and a live **Team map** of each department.
+- **Published apps** — finished websites the bots build show up next to their pages.
+- **Skills page** — each skill once, with the bots that have it, filtered by library, learned skills or bot.
+- **Feature map** — the whole codebase mapped to features with QA checks, in [docs/feature-map/](docs/feature-map/).
 
 ## Features
 
@@ -201,17 +143,16 @@ See [docs/decision-model.md](docs/decision-model.md).
 
 ### 📦 Install a complete team from one Markdown file
 
-Browse outcome-driven teams on [BotMRR](https://botmrr.io), then choose **Add to FreeRaven**. The app
+Import a team's `.md` file from disk or paste its public GitHub URL in **Teams → Import**. The app
 opens a review screen before creating the bots, Chief of Staff, channels, playbooks, connector checklist,
-and suggested routines. You can also import the same `.md` file from disk or paste its public GitHub URL
-in **Teams → Import**.
+and suggested routines.
 
 The format stays portable: FreeRaven reads the structured YAML frontmatter for a reliable one-click
 install, while Grok, Claude, ChatGPT, and people can follow the ordinary Markdown playbook. Connections
 remain off until you approve them, routines arrive paused, and packages never carry credentials,
-conversations, permissions, memory, or computer access. Browse the
-[open-source playbook repository](https://github.com/milind-soni/freeraven-teams) or read its
-[portable format](https://github.com/milind-soni/freeraven-teams/blob/main/FORMAT.md).
+conversations, permissions, memory, or computer access. Ready-made
+teams are in OpenMausBot's [playbook repository](https://github.com/milind-soni/openmausbot-teams), with its
+[portable format](https://github.com/milind-soni/openmausbot-teams/blob/main/FORMAT.md).
 
 ### 🤝 Share a bot or a department
 
@@ -255,11 +196,10 @@ expressions · screenshots of the bot's work folded into the transcript.
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind%20CSS-0F172A?logo=tailwindcss&logoColor=38BDF8)
 ![Composio](https://img.shields.io/badge/Composio-e6493a)
-![Boat](https://img.shields.io/badge/Boat-sponsor-111111)
+![Boat](https://img.shields.io/badge/Boat-111111)
 ![Cua](https://img.shields.io/badge/Cua%20Driver-1f2937)
 ![ElevenLabs](https://img.shields.io/badge/ElevenLabs-000000?logo=elevenlabs&logoColor=white)
 ![Fish Audio](https://img.shields.io/badge/Fish%20Audio-2563eb)
-![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-ea4aaa)
 
 </div>
 
@@ -268,12 +208,10 @@ expressions · screenshots of the bot's work folded into the transcript.
 | **Claude · Codex · Grok Build** | The agents behind every bot: Claude and Codex through their local CLIs, Grok Build through its SDK, which ships with the app |
 | **Electron** | Desktop shells for macOS, Windows, and Ubuntu |
 | **React + Vite + Tailwind CSS** | The chat app UI and its build |
-| **Boat** ([boat.dev](https://boat.dev)) | Each bot's cloud computer · our sponsor |
-| **ModelGo** ([modelgo.ai](https://modelgo.ai/?utm_source=freeraven&utm_medium=sponsorship&utm_content=readme&campaign_id=freeraven&ad_group_id=readme)) | One API key for every model · our inference provider sponsor |
+| **Boat** ([boat.dev](https://boat.dev)) | Each bot's cloud computer |
 | **Composio** | Connected apps — Gmail, Slack, GitHub, and more |
 | **Cua Driver** | Native computer use on your own machine |
 | **ElevenLabs · Fish Audio** | Hosted voices for bots that talk back |
-| **GitHub Sponsors** | One-time and monthly project support |
 | **Open Bot Avatar** ([github.com/DominikScholz/open-bot-avatar](https://github.com/DominikScholz/open-bot-avatar)) | The avatar engine and many of the bot avatars, by Dominik Scholz |
 
 ## How it works
@@ -338,15 +276,7 @@ See [Run FreeRaven from scripts and CI](docs/headless-cli.md).
 
 ## Quick start
 
-**Released builds ([latest release](https://github.com/milind-soni/FreeRaven/releases/latest)):** the harness server is embedded, so no separate server setup is required.
-
-| | Download | Install |
-|---|---|---|
-| **macOS** (Apple silicon) | [FreeRaven.dmg](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven.dmg) | Drag it to Applications, open it. Signed & notarized. |
-| **macOS** (Intel) | [FreeRaven-intel.dmg](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-intel.dmg) | Same app, built for Intel Macs. Signed & notarized. |
-| **Windows** (x64) | [FreeRaven-setup.exe](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-setup.exe) | Run it — one-click, per-user, no admin rights. The installer isn't code-signed yet, so SmartScreen shows "unknown publisher": **More info → Run anyway**. By default the app installs to `%LOCALAPPDATA%\Programs\FreeRaven`, and every update goes back to the folder the installer recorded, so keep it where the installer put it: a copy moved by hand (for example from C: to D:) is left behind, and the next update lands in the recorded folder again. |
-| **Ubuntu 24.04** (x64) | [FreeRaven-amd64.deb](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-amd64.deb) · [FreeRaven.AppImage](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven.AppImage) | Install the `.deb` with APT (recommended), or make the AppImage executable and run it. Beta; GNOME is the supported desktop. |
-| **Fedora** (x64) | [FreeRaven-x86_64.rpm](https://github.com/milind-soni/FreeRaven/releases/latest/download/FreeRaven-x86_64.rpm) | Install with `cd ~/Downloads && sudo dnf install ./FreeRaven-*.rpm` (works for both the stable-named and the versioned download). Community-supported; Ubuntu is the tested Linux. |
+There are no release builds of FreeRaven yet: build it from source as below.
 
 See the [Ubuntu Desktop guide](docs/linux-desktop.md) for installation, capabilities, and troubleshooting.
 Any desktop build can also open the bots of another Windows, macOS, or Ubuntu computer over Tailscale; see [open one computer's bots from another computer](docs/desktop-companion.md).
@@ -355,7 +285,7 @@ Any desktop build can also open the bots of another Windows, macOS, or Ubuntu co
 **From source:**
 
 ```sh
-git clone https://github.com/milind-soni/FreeRaven && cd FreeRaven
+git clone https://github.com/00Ahmad/FreeRaven && cd FreeRaven
 pnpm install
 
 pnpm dev:server    # harness server → 127.0.0.1:8799
@@ -394,9 +324,9 @@ The Linux preview is user-initiated and never enables local bot control or Auto 
 Driver 0.63.3 runtime starts only after explicit opt-in and without its full-screen cursor overlay. On Wayland the
 app never starts it and clears legacy opt-ins while that real-seat safety gate remains unresolved. Chat, preview,
 Cloud, and Local VM remain available on both sessions. See the [Ubuntu Desktop guide](docs/linux-desktop.md) and tracking
-issues [#29](https://github.com/milind-soni/FreeRaven/issues/29),
-[#345](https://github.com/milind-soni/FreeRaven/issues/345), and
-[#113](https://github.com/milind-soni/FreeRaven/issues/113).
+OpenMausBot issues [#29](https://github.com/milind-soni/OpenMausBot/issues/29),
+[#345](https://github.com/milind-soni/OpenMausBot/issues/345), and
+[#113](https://github.com/milind-soni/OpenMausBot/issues/113).
 
 The Linux packager downloads only the tag-pinned upstream archive during the build, verifies its size, SHA-256,
 complete member allowlist, and inner executable hashes, then packages only the CLI and cursor-theme sidecar. The
@@ -463,7 +393,7 @@ dedicated receiver through a hosted relay or a tool such as Tailscale Funnel.
 ## Status
 
 Early but real — the loop works end to end: message → agent → streamed reply → tools → approvals →
-computer use. macOS, Windows, and Ubuntu 24.04 x64 have released builds; Ubuntu remains a beta with the
+computer use. It builds from source on macOS, Windows, and Ubuntu 24.04 x64; Ubuntu remains a beta with the
 capability limits above. Rough edges to expect: hosted/mobile connectivity is still being built, and webhook
 triggers currently use the local receiver rather than an always-on hosted relay.
 Hosted voice needs an ElevenLabs, Fish Audio, or xAI key; built-in Mac and local Chatterbox voices need no cloud key. Take-turns calls and the composer mic listen on-device on macOS and through Fish Audio speech-to-text on Windows and Linux (the same Fish Audio key as voices). See [`docs/voice-mode.md`](docs/voice-mode.md) for the design and the known gaps.
@@ -487,14 +417,10 @@ keys, names, addresses or conversations. On a server, `FR_TELEMETRY=0` or `DO_NO
 page, and `FR_DAILY_CHECKIN=0` the second. [`docs/analytics.md`](docs/analytics.md) lists everything each one sends and
 every host FreeRaven contacts.
 
-## Support the project
-
-FreeRaven is free and open source. If it does real work for you, you can
-[support its development through GitHub Sponsors](https://github.com/sponsors/milind-soni)
-with a one-time contribution or a monthly sponsorship. Your support helps fund ongoing development
-and maintenance; FreeRaven remains free and open source.
-
 ## Run from a terminal or on a server
+
+> The `freeraven` command is not published to npm from this repository yet, so the `npm` and `npx`
+> commands below will not work until it is. They describe how the command works once installed.
 
 With Node 24 or newer, install once and run:
 
@@ -546,11 +472,10 @@ scratch is [docs/deploy-vps.md](docs/deploy-vps.md).
 
 ## License
 
-[Apache License 2.0](LICENSE) © 2026 Milind Soni and FreeRaven contributors,
-except `enterprise/`, which is source-available under its
-[own license](enterprise/LICENSE); delete that folder and what remains is the
-open-source edition. Details, including how contributions are signed off, are
-in [LICENSING.md](LICENSING.md).
+[Apache License 2.0](LICENSE). The original OpenMausBot code is © 2026 Milind Soni and OpenMausBot
+contributors (see [NOTICE](NOTICE)); changes in this repository are © 2026 FreeRaven contributors.
+OpenMausBot's source-available `enterprise/` folder is not included. Details, including how contributions
+are signed off, are in [LICENSING.md](LICENSING.md).
 
 Packaged Cua Driver components retain their upstream MIT, SIL OFL 1.1, MPL-2.0, and other dependency terms;
 the corresponding notices, license texts, source locations, and SBOM are in
@@ -561,6 +486,6 @@ The bot avatar engine and avatar designs come from
 used under the MIT License; its license and our changes are in
 [`packages/phone-protocol/src/open-bot-avatar/`](packages/phone-protocol/src/open-bot-avatar/).
 
-FreeRaven is an independent, open-source project inspired by Grok Bot. It is
+FreeRaven, like OpenMausBot, is an independent, open-source project inspired by Grok Bot. It is
 not affiliated with, endorsed by, or associated with xAI; "Grok" is a trademark
 of its respective owner.
