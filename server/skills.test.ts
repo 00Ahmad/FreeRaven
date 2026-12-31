@@ -234,6 +234,20 @@ describe("parseSkillMd", () => {
   });
 });
 
+describe("stored multi-line descriptions", () => {
+  it("lists the real text of a skill whose `>` description an older build stored as just the marker", () => {
+    const content = "---\nname: level-design\ndescription: >\n  Lays out levels.\n  Use when gating keys.\n---\n\n# Level design\n";
+    const directory = join(workspaceDir(bot), "skills", "level-design");
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "SKILL.md"), content);
+    const stateDir = join(DATA_DIR, "skill-state", bot);
+    mkdirSync(stateDir, { recursive: true });
+    writeFileSync(join(stateDir, "skills.json"), JSON.stringify({ "level-design": { ...legacyManifestEntry(content), description: ">" } }));
+
+    expect(listSkills(bot).find((skill) => skill.name === "level-design")?.description).toBe("Lays out levels. Use when gating keys.");
+  });
+});
+
 describe("scanSkillText", () => {
   it("flags the three audit-confirmed patterns and stays quiet on clean text", () => {
     expect(scanSkillText(SKILL("clean"))).toEqual([]);
