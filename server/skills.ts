@@ -34,7 +34,7 @@ import {
   readReferenceFiles, referenceLimitError, referencePathError, REFERENCES_ADVICE, skillReferencesSha256, STAGED_SKILL_FILE_MAX_BYTES,
 } from "./skill-storage.ts";
 import { workspaceDir } from "./workspace.ts";
-import { isSkillName, parseSkillMd, scanSkillTextWarnings, SKILL_FILE_MAX_BYTES, type ParsedSkill } from "../shared/skill-md.ts";
+import { isBlockScalarIndicator, isSkillName, parseSkillMd, scanSkillTextWarnings, SKILL_FILE_MAX_BYTES, type ParsedSkill } from "../shared/skill-md.ts";
 
 export { DESCRIPTION_MAX, formatSkillScanWarning, isSkillName, parseSkillMd, scanSkillText, scanSkillTextWarnings, SKILL_FILE_MAX_BYTES, SKILL_NAME_MAX, type ParsedSkill, type SkillScanWarningCode } from "../shared/skill-md.ts";
 export { STAGED_SKILL_FILE_MAX_BYTES } from "./skill-storage.ts";
@@ -474,12 +474,21 @@ function skillContentMatches(botId: string, name: string, entry: SkillManifestEn
   }
 }
 
+/** Builds before multi-line frontmatter support stored a `>` / `|` description as just that marker; read the real text back from SKILL.md. */
+function listedDescription(botId: string, name: string, stored: string): string {
+  if (!isBlockScalarIndicator(stored)) return stored;
+  const text = readSkillFile(botId, name);
+  const parsed = text === null ? null : parseSkillMd(text);
+  return parsed && !("error" in parsed) ? parsed.description : stored;
+}
+
 function skillListing(botId: string, name: string, entry: SkillManifestEntry): SkillListing {
   const { appliedStageId, storageRevision: _storageRevision, package: _package, allBots: mark, ...visible } = entry;
   const intact = skillContentMatches(botId, name, entry);
   return {
     name,
     ...visible,
+    description: intact ? listedDescription(botId, name, visible.description) : visible.description,
     ...(mark && sharedSkills?.current(botId, mark) ? { allBots: true as const } : {}),
     enabled: entry.enabled && intact,
     editable: entry.source.startsWith(LEARN_SOURCE_PREFIX) && Boolean(appliedStageId),

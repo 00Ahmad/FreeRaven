@@ -14,6 +14,8 @@ export const BOT_DRAG_MIME = "application/x-fr-bot";
 
 export type FinderBaseLocation =
   | { kind: "root" }
+  | { kind: "library" }
+  | { kind: "learned" }
   | { kind: "all-bots" }
   | { kind: "department"; department: string }
   | { kind: "bot"; botId: string }
@@ -25,7 +27,6 @@ export type FinderLocation =
   | FinderBaseLocation
   | { kind: "skill"; skillId: string; parent: FinderBaseLocation };
 
-export type FinderViewMode = "list" | "icons";
 export type FinderSortKey = "name" | "scope" | "source";
 export type FinderSortDir = "asc" | "desc";
 
@@ -59,6 +60,8 @@ export function sameLocation(a: FinderLocation, b: FinderLocation): boolean {
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
     case "root":
+    case "library":
+    case "learned":
     case "all-bots":
       return true;
     case "department":
@@ -103,6 +106,7 @@ export function scopeForLocation(loc: FinderLocation): SkillScope {
 export function isWritableLocation(loc: FinderLocation): boolean {
   const base = loc.kind === "skill" ? loc.parent : loc;
   return base.kind === "root"
+    || base.kind === "library"
     || base.kind === "all-bots"
     || base.kind === "department"
     || base.kind === "bot"
@@ -116,7 +120,11 @@ export function skillsForLocation(
 ): WorkspaceSkillItem[] {
   switch (loc.kind) {
     case "root":
-      return snapshot.skills;
+      return mergeBotCopies(snapshot.skills);
+    case "library":
+      return snapshot.skills.filter(isLibrarySkill);
+    case "learned":
+      return mergeBotCopies(snapshot.skills.filter((s) => s.origin === "bot"));
     case "all-bots":
       return snapshot.skills.filter((s) => (s.origin === "workspace" || s.origin === "linked") && s.scope.allBots);
     case "department":
@@ -146,6 +154,59 @@ export function skillsForLocation(
     case "skill":
       return [];
   }
+}
+
+function isLibrarySkill(skill: WorkspaceSkillItem): boolean {
+  return skill.origin === "workspace" || skill.origin === "linked";
+}
+
+/**
+ * Each bot keeps its own copy of a skill it learned, so a skill several bots learned would otherwise be listed once
+ * per bot. Folds those copies into one row whose scope names every bot holding it. The folded row stands for several
+ * files, so it is read-only: changes happen in each bot's own folder.
+ */
+function mergeBotCopies(skills: readonly WorkspaceSkillItem[]): WorkspaceSkillItem[] {
+  const copiesByName = new Map<string, WorkspaceSkillItem[]>();
+  for (const skill of skills) {
+    if (skill.origin !== "bot") continue;
+    const copies = copiesByName.get(skill.name);
+    if (copies) copies.push(skill);
+    else copiesByName.set(skill.name, [skill]);
+  }
+  const out: WorkspaceSkillItem[] = [];
+  for (const skill of skills) {
+    const copies = skill.origin === "bot" ? copiesByName.get(skill.name) : undefined;
+    if (!copies || copies.length === 1) {
+      out.push(skill);
+      continue;
+    }
+    if (copies[0] !== skill) continue;
+    out.push({
+      ...skill,
+      enabled: copies.some((copy) => copy.enabled),
+      scope: { allBots: false, departments: [], bots: copies.map((copy) => copy.containerId ?? "").filter(Boolean) },
+      editable: false,
+      readOnly: true,
+    });
+  }
+  return out;
+}
+
+/** A bot's own copy names only that bot, so a bot row naming several is a merged row that stands for many copies. */
+export function isMergedBotRow(skill: WorkspaceSkillItem): boolean {
+  return skill.origin === "bot" && skill.scope.bots.length > 1;
+}
+
+const CHAT_SOURCE = "learn:conversation";
+const GITHUB_REPO = /^(?:https?:\/\/)?(?:www\.)?github\.com\/([^/@\s]+)\/([^/@\s]+)/i;
+
+/** Shortens where a skill came from to what a person recognises: owner/repo for GitHub, a phrase for chat-written skills. */
+export function shortSourceLabel(source: string, writtenInChatLabel: string): string {
+  if (source === CHAT_SOURCE) return writtenInChatLabel;
+  const bare = source.replace(/^learn:/, "");
+  const repo = GITHUB_REPO.exec(bare);
+  if (repo) return `${repo[1]}/${repo[2]!.replace(/\.git$/i, "")}`;
+  return bare;
 }
 
 export function directCountForLocation(
@@ -341,13 +402,17 @@ export function breadcrumbsForLocation(
   loc: FinderLocation,
   snapshot: WorkspaceSkillsSnapshot,
   bots: readonly FinderBotSummary[],
-  labels: { root: string; allBots: string },
+  labels: { root: string; allBots: string; library: string; learned: string },
 ): FinderBreadcrumb[] {
   const root: FinderBreadcrumb = { label: labels.root, location: { kind: "root" } };
   if (loc.kind === "root") return [root];
   const base = loc.kind === "skill" ? loc.parent : loc;
   const crumbs: FinderBreadcrumb[] = [root];
-  if (base.kind === "all-bots") {
+  if (base.kind === "library") {
+    crumbs.push({ label: labels.library, location: base });
+  } else if (base.kind === "learned") {
+    crumbs.push({ label: labels.learned, location: base });
+  } else if (base.kind === "all-bots") {
     crumbs.push({ label: labels.allBots, location: base });
   } else if (base.kind === "department") {
     crumbs.push({ label: base.department, location: base });

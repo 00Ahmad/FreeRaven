@@ -82,8 +82,8 @@ export function yamlFrontmatterValue(value: string): string {
 }
 
 /** Minimal frontmatter reader for the two required keys plus the two we
- * display. Deliberately not a YAML engine: values are single-line strings in
- * every skill the spec's own examples show, and a parser that cannot
+ * display. Deliberately not a YAML engine: values are single-line strings or
+ * `>` / `|` blocks in the skills seen in the wild, and a parser that cannot
  * evaluate anchors or tags cannot be surprised by them. */
 export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
   const frontmatter = readSkillFrontmatter(raw);
@@ -107,17 +107,48 @@ export function parseSkillMd(raw: string): ParsedSkill | { error: string } {
   };
 }
 
-/** The single-line `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block. */
+/** YAML's `>` (folded) and `|` (literal) block headers, with optional chomping/indent indicators. */
+const BLOCK_SCALAR_HEADER = /^[>|][+-]?\d?$|^[>|]\d[+-]$/;
+
+/** True for a bare `>` / `|` header: what a single-line reader stored for a multi-line description. */
+export function isBlockScalarIndicator(value: string): boolean {
+  return BLOCK_SCALAR_HEADER.test(value.trim());
+}
+
+/** The indented lines of a block scalar, folded (`>`) or kept (`|`). Trailing newlines are dropped: every field here is display text. */
+function blockScalarValue(header: string, lines: readonly string[]): string {
+  const indent = Math.min(...lines.filter((line) => line.trim()).map((line) => line.length - line.trimStart().length));
+  const content = lines.map((line) => (line.trim() ? line.slice(indent).trimEnd() : ""));
+  if (header.startsWith("|")) return content.join("\n").trim();
+  return content
+    .join("\n")
+    .split(/\n{2,}/)
+    .map((paragraph) => paragraph.split("\n").join(" "))
+    .join("\n")
+    .trim();
+}
+
+/** The top-level `key: value` fields of a SKILL.md's frontmatter, keys lowercased; null without a frontmatter block.
+ * Values are single-line scalars or `>` / `|` block scalars; other nested YAML reads as an empty string. */
 export function readSkillFrontmatter(raw: string): { fields: Record<string, string>; body: string } | null {
   // A byte order mark (Notepad, PowerShell) would hide the opening ---.
   if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   const match = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!match) return null;
   const fields: Record<string, string> = {};
-  for (const line of match[1]!.split(/\r?\n/)) {
-    const kv = line.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
+  const lines = match[1]!.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    const kv = lines[i]!.match(/^([A-Za-z][\w-]*):\s*(.*)$/);
     if (!kv) continue;
-    fields[kv[1]!.toLowerCase()] = unquoteScalar(kv[2]!);
+    const key = kv[1]!.toLowerCase();
+    const value = kv[2]!.trim();
+    if (!isBlockScalarIndicator(value)) {
+      fields[key] = unquoteScalar(value);
+      continue;
+    }
+    const block: string[] = [];
+    while (i + 1 < lines.length && (/^\s/.test(lines[i + 1]!) || !lines[i + 1]!.trim())) block.push(lines[(i += 1)]!);
+    fields[key] = block.some((line) => line.trim()) ? blockScalarValue(value, block) : "";
   }
   return { fields, body: match[2] ?? "" };
 }

@@ -5,6 +5,7 @@ import { t } from "@/lib/i18n";
 import type { WorkspaceSkillItem } from "../../../shared/workspace-skills";
 import { Switch } from "../SettingsPrimitives";
 import { readSkillFileApi } from "./finder-api";
+import { isMergedBotRow, shortSourceLabel } from "./finder-model";
 import { SkillFileTree } from "./SkillFileTree";
 
 const WIDTH_PREF_KEY = "fr-skills-finder-inspector-w";
@@ -90,6 +91,7 @@ export function FinderInspector({
   }, [skill.id, selectedFile]);
 
   const enabledHere = botContextId ? skill.enabled && !skill.botOff.includes(botContextId) : skill.enabled;
+  const source = shortSourceLabel(skill.source, t("skillsFinder.source.chat"));
 
   const save = async () => {
     setSaving(true);
@@ -158,10 +160,10 @@ export function FinderInspector({
         <div className="min-w-0 flex-1">
           <div className="truncate text-[14px] font-semibold tracking-[-0.015em] text-ink" title={skill.name}>{skill.name}</div>
           <div className="mt-0.5 truncate text-[12px] text-ink-secondary">
-            {locationLabel && locationLabel !== skill.source ? `${locationLabel} · ${skill.source}` : skill.source}
+            {locationLabel && locationLabel !== source ? `${locationLabel} · ${source}` : source}
           </div>
         </div>
-        {skill.origin !== "computer" && (
+        {skill.origin !== "computer" && !isMergedBotRow(skill) && (
           <Switch
             checked={enabledHere}
             aria-label={t(enabledHere ? "skills.library.disable" : "skills.library.enable", { skill: skill.name })}
