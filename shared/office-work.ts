@@ -140,6 +140,15 @@ export interface OfficeGoal {
    * and was not sent again, or one waiting while nothing it waits for runs. Only rows in `rows`; absent once the goal
    * ended or while everything still moves. */
   blocking?: string[];
+  /** Set when the goal is one run of a workflow. */
+  workflow?: OfficeWorkflowLink;
+}
+
+/** The workflow run a goal is, to open its canvas at that run. */
+export interface OfficeWorkflowLink {
+  id: string;
+  name: string;
+  runId: string;
 }
 
 /** GET /api/work?range=today|week|all (today when absent): what the office is working on, as this reader may see it.

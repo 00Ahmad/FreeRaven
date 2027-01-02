@@ -96,6 +96,7 @@ export const ProjectMapPage = lazyScreen("ProjectMapPage", async () => (await im
 export const WorkPage = lazyScreen("WorkPage", async () => (await import("./work/WorkPage")).WorkPage);
 export const PublishedAppsPage = lazyScreen("PublishedAppsPage", async () => (await import("./published-apps/PublishedAppsPage")).PublishedAppsPage);
 export const SkillBurgersPage = lazyScreen("SkillBurgersPage", async () => (await import("./skill-burger/SkillBurgersPage")).SkillBurgersPage);
+export const WorkflowsPage = lazyScreen("WorkflowsPage", async () => (await import("./workflows/WorkflowsPage")).WorkflowsPage);
 export const SkillsFinderPage = lazyScreen("SkillsFinderPage", async () => (await import("./skills-finder/SkillsFinderPage")).SkillsFinderPage);
 export const AnnouncementsPage = lazyScreen("AnnouncementsPage", async () => (await import("./announcements/AnnouncementsPage")).AnnouncementsPage);
 export const InboxPanel = lazyScreen("InboxPanel", async () => (await import("./inbox/InboxPanel")).InboxPanel);
@@ -122,7 +123,7 @@ export const TeamFilesPage = lazyScreen("TeamFilesPage", async () => (await impo
 // Most opened first: a Cloud page fetches these in this order.
 const SCREENS = [
   SettingsModal, BotSettingsDialog, PluginsPanel, ComputerPanel, TriggersPage, ActivityPanel, FilesView, KeyboardShortcutsModal,
-  LocalVmWorkspace, NewBotDialog, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, OfficeViews, TeamMapPage, WorkPage, ProjectMapPage, PublishedAppsPage, SkillBurgersPage, SkillsFinderPage, InboxPanel,
+  LocalVmWorkspace, NewBotDialog, RemoteAgentSettingsPanel, RemoteDesktopPanel, RoomPanel, OfficeViews, TeamMapPage, WorkPage, ProjectMapPage, PublishedAppsPage, SkillBurgersPage, SkillsFinderPage, InboxPanel, WorkflowsPage,
   TeamSettingsDialog, TeamDialog, VoiceSetupDialog, TraceDialog, ShareBotDialog, CommandAllowlistDialog,
 ];
 

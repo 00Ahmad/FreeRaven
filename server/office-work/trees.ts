@@ -38,5 +38,9 @@ export function officeTrees(rows: readonly Assignment[], visible: (threadId: str
 }
 
 const personAsked = ({ root }: OfficeTree): boolean => root.origin.kind === "person";
-export const isGoal = (tree: OfficeTree): boolean => personAsked(tree) && (!isTerminal(tree.root) || tree.rows.length > 1);
-export const isSingle = (tree: OfficeTree): boolean => personAsked(tree) && isTerminal(tree.root) && tree.rows.length === 1;
+/** A workflow run's request is always a goal, whoever started it. */
+export type WorkflowTree = (tree: OfficeTree) => boolean;
+export const isGoal = (tree: OfficeTree, workflow: WorkflowTree = () => false): boolean =>
+  workflow(tree) || (personAsked(tree) && (!isTerminal(tree.root) || tree.rows.length > 1));
+export const isSingle = (tree: OfficeTree, workflow: WorkflowTree = () => false): boolean =>
+  !workflow(tree) && personAsked(tree) && isTerminal(tree.root) && tree.rows.length === 1;

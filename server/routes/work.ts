@@ -23,6 +23,7 @@ export interface WorkRouteDeps {
   /** Moves whenever anything the board is made of may have changed. */
   generation(): number;
   reviews?: Pick<OfficeWorkInput, "reviewOf" | "fixOf" | "checkOf">;
+  workflowOf?: OfficeWorkInput["workflowOf"];
   now?: () => number;
 }
 
@@ -61,6 +62,7 @@ export function createWorkRoutes(deps: WorkRouteDeps): RouteHandler {
       ...(deps.reviews?.reviewOf ? { reviewOf: deps.reviews.reviewOf } : {}),
       ...(deps.reviews?.fixOf ? { fixOf: deps.reviews.fixOf } : {}),
       ...(deps.reviews?.checkOf ? { checkOf: deps.reviews.checkOf } : {}),
+      ...(deps.workflowOf ? { workflowOf: deps.workflowOf } : {}),
     });
   }
 }

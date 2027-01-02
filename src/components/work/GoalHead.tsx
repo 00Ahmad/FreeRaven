@@ -6,6 +6,8 @@ import { useOfficeChoice } from "@/lib/office/view-choice";
 import { departmentName } from "@/lib/office/work-departments";
 import { goalProgress, goalTasks, isSharedGoal, leadDepartment, tasksDone } from "@/lib/office/work-list";
 import { workProgress } from "@/lib/office/work-progress";
+import { showWorkflowsScreen } from "@/lib/workflows";
+import { useStoreDispatch } from "@/state/store-select";
 import { useOffice } from "../office/office-context";
 import { OpenDetails } from "./OpenDetails";
 import { ProgressRing } from "./ProgressRing";
@@ -18,6 +20,21 @@ function LedBy({ goal }: { goal: OfficeGoal }) {
   if (!isSharedGoal(goal)) return null;
   const key = leadDepartment(goal);
   return <span data-led-by={key} className="ui-chip shrink-0 bg-ink/[0.05] text-ink-secondary">{t("office.ledBy", { name: departmentName(key, summaries) })}</span>;
+}
+
+function FromWorkflow({ goal }: { goal: OfficeGoal }) {
+  const dispatch = useStoreDispatch();
+  const workflow = goal.workflow;
+  if (!workflow) return null;
+  const open = () => {
+    showWorkflowsScreen({ kind: "run", id: workflow.id, runId: workflow.runId });
+    dispatch({ type: "showWorkflows" });
+  };
+  return (
+    <button type="button" data-from-workflow={workflow.id} onClick={open} className="ui-chip shrink-0 bg-ink/[0.05] text-ink-secondary hover:text-ink">
+      {t("workflows.fromWorkflow", { name: workflow.name })}
+    </button>
+  );
 }
 
 export function GoalHead({ goal, titleId, now, actions, children }: { goal: OfficeGoal; titleId: string; now: number; actions?: ReactNode; children?: ReactNode }) {
@@ -44,6 +61,7 @@ export function GoalHead({ goal, titleId, now, actions, children }: { goal: Offi
             <OpenDetails id={goal.id} task={goal.title} open={taskId === goal.id} className="hover:underline" />
           </h2>
           <LedBy goal={goal} />
+          <FromWorkflow goal={goal} />
         </div>
         <p data-goal-meta title={meta} className="truncate text-[12px] leading-4 tabular-nums text-ink-secondary">{meta}</p>
         {ending && <p data-goal-result dir="auto" title={ending} className="mt-1 truncate text-[12px] leading-4 text-ink-tertiary">{ending}</p>}

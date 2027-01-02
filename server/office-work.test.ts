@@ -200,6 +200,28 @@ describe("several requests in one conversation with a lead", () => {
   });
 });
 
+describe("a workflow run", () => {
+  const plan = { steps: [{ text: "Check Jira", state: "done" as const }, { text: "Plan", state: "doing" as const }], done: 1, total: 2 };
+  const workflowOf = (threadId: string) => threadId === "t-atlas" ? { id: "wf-1", name: "Daily check", runId: "wfr-1", plan } : undefined;
+  const scheduled = (id: string, patch: Parameters<typeof row>[1]) => row(id, { origin: { kind: "outside", source: "chat" }, ...patch });
+
+  it("is one goal even when a schedule started it, links to its run and shows its boxes as the plan", () => {
+    const rows = [
+      scheduled("box-1", { status: "completed", brief: "Check Jira", result: "ok", finishedAt: 1_500 }),
+      scheduled("box-2", { status: "running", brief: "Plan", createdAt: 2_000 }),
+    ];
+    const { goals, singles } = officeWork(input(rows, { workflowOf, planOf: () => ({ steps: [{ text: "a reply's own plan", state: "doing" }], done: 0, total: 1 }) }));
+    expect(goals).toHaveLength(1);
+    expect(goals[0]).toMatchObject({ id: "box-1", title: "Relaunch the website", state: "working", plan, workflow: { id: "wf-1", name: "Daily check", runId: "wfr-1" } });
+    expect(singles).toEqual([]);
+  });
+
+  it("leaves other conversations as they were", () => {
+    const rows = [scheduled("other", { botId: "writer", status: "running" })];
+    expect(officeWork(input(rows, { workflowOf })).goals).toEqual([]);
+  });
+});
+
 describe("a read too long to list whole", () => {
   const finished = (id: string, createdAt: number, helpers = 1) => [
     row(id, { rootId: id, status: "completed", createdAt, finishedAt: createdAt + 10, threadId: `t-${id}` }),

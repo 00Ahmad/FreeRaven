@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   AppWindow, Bot, BrainCircuit, CircleUserRound, Code2, FolderOpen, FolderTree, Globe, Inbox, KeyRound, LayoutGrid, LibraryBig, ListTodo, Megaphone,
-  MessagesSquare, Plug, Puzzle, Rocket, Settings, Sparkles, SquareTerminal, UsersRound, Wand, Zap, type LucideIcon,
+  MessagesSquare, Plug, Puzzle, Rocket, Settings, Sparkles, SquareTerminal, UsersRound, Wand, Workflow, Zap, type LucideIcon,
 } from "lucide-react";
 
 import { activityIds, activityLayout, nextActivityIndex, type ActivityId } from "@/lib/activity-bar";
@@ -32,6 +32,7 @@ const VIEWS: Partial<Record<ActivityId, { view: string; also?: string; action: A
   skills: { view: "skills", action: { type: "showSkills" } },
   "skill-burgers": { view: "skill-burgers", action: { type: "showSkillBurgers" } },
   work: { view: "work", also: "project-map", action: { type: "showWork" } },
+  workflows: { view: "workflows", action: { type: "showWorkflows" } },
   files: { view: "files", action: { type: "showFiles" } },
   "published-apps": { view: "published-apps", action: { type: "showPublishedApps" } },
   "team-files": { view: "team-files", action: { type: "showTeamFiles" } },
@@ -40,7 +41,7 @@ const VIEWS: Partial<Record<ActivityId, { view: string; also?: string; action: A
 
 const ICONS: Record<string, LucideIcon> = {
   bullpen: MessagesSquare, "team-map": UsersRound, library: Plug, cli: SquareTerminal, ai: BrainCircuit, botLibrary: LibraryBig, builder: Bot,
-  automations: Zap, skills: Sparkles, "skill-burgers": Wand, apps: LayoutGrid, vscode: Code2, keychain: KeyRound, work: ListTodo, files: FolderOpen,
+  automations: Zap, skills: Sparkles, "skill-burgers": Wand, apps: LayoutGrid, vscode: Code2, keychain: KeyRound, work: ListTodo, workflows: Workflow, files: FolderOpen,
   "published-apps": Rocket, "team-files": FolderTree, inbox: Inbox, announcements: Megaphone, settings: Settings,
   extensions: Puzzle, account: CircleUserRound,
 };
@@ -49,7 +50,7 @@ const LABELS = {
   bullpen: "activityBar.bullpen", "team-map": "sidebar.nav.teamMap", library: "activityBar.mcp", cli: "activityBar.cli", ai: "activityBar.ai",
   botLibrary: "builder.shelfTitle", builder: "sidebar.nav.builder", automations: "sidebar.nav.automations", skills: "sidebar.nav.skills",
   "skill-burgers": "skillBurger.list.title", apps: "sidebar.nav.apps", vscode: "sidebar.nav.vscode", keychain: "sidebar.nav.keychain",
-  work: "work.title", files: "sidebar.nav.files", "published-apps": "sidebar.nav.publishedApps", "team-files": "sidebar.nav.teamFiles",
+  work: "work.title", workflows: "workflows.title", files: "sidebar.nav.files", "published-apps": "sidebar.nav.publishedApps", "team-files": "sidebar.nav.teamFiles",
   inbox: "inbox.panel.title", announcements: "announcements.title", settings: "settings.title", extensions: "activityBar.extensions",
   account: "settings.page.account",
 } as const;

@@ -1,6 +1,6 @@
 import { isTerminal } from "../runtime/tree.ts";
 import type { Assignment } from "../runtime/types.ts";
-import { isGoal, ROWS_PER_READ, treeOf, type OfficeTree } from "./trees.ts";
+import { isGoal, ROWS_PER_READ, treeOf, type OfficeTree, type WorkflowTree } from "./trees.ts";
 
 /** Everything a person asked for in one conversation with a lead, read as one tree. */
 export interface GoalTree extends OfficeTree {
@@ -34,9 +34,9 @@ function joined(requests: readonly OfficeTree[]): GoalTree {
   return { ...treeOf(lead, [lead, ...handedOut], (row) => !hidden.has(row.id)), startedAt: first.createdAt, planFrom };
 }
 
-function goalTrees(trees: readonly OfficeTree[]): GoalTree[] {
+function goalTrees(trees: readonly OfficeTree[], workflow?: WorkflowTree): GoalTree[] {
   const conversations = new Map<string, OfficeTree[]>();
-  for (const tree of trees.filter(isGoal)) {
+  for (const tree of trees.filter((one) => isGoal(one, workflow))) {
     const requests = conversations.get(conversationOf(tree));
     if (requests) requests.push(tree);
     else conversations.set(conversationOf(tree), [tree]);
@@ -48,8 +48,8 @@ const newestFirst = (a: OfficeTree, b: OfficeTree) => byAge(b, a);
 const openFirst = (a: OfficeTree, b: OfficeTree) => Number(isTerminal(a.root)) - Number(isTerminal(b.root)) || newestFirst(a, b);
 
 /** The goals one read lists, newest first; when they are too many, finished ones give way to open ones. */
-export function shownGoals(trees: readonly OfficeTree[], limit: number): { shown: GoalTree[]; more: number } {
-  const goals = goalTrees(trees).sort(openFirst);
+export function shownGoals(trees: readonly OfficeTree[], limit: number, workflow?: WorkflowTree): { shown: GoalTree[]; more: number } {
+  const goals = goalTrees(trees, workflow).sort(openFirst);
   const shown: GoalTree[] = [];
   let rows = 0;
   for (const goal of goals) {

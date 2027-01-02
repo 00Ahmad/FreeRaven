@@ -6,9 +6,9 @@ const base: ActivityContext = { advanced: false, skillBurger: false, team: false
 const reach = (context: ActivityContext) => { const { top, bottom } = activityLayout(context); return activityIds([...top, bottom]); };
 
 describe("activityLayout", () => {
-  it("puts Work under the Bullpen, both kinds of apps beside MCP and CLI, and AI subscriptions last, with nothing at the foot", () => {
+  it("puts Work under the Bullpen and Workflows under Work, both kinds of apps beside MCP and CLI, and AI subscriptions last, with nothing at the foot", () => {
     const { top, bottom } = activityLayout({ ...base, inbox: true });
-    expect(top[0]).toEqual(["bullpen", "work"]);
+    expect(top[0]).toEqual(["bullpen", "work", "workflows"]);
     expect(top[1]).toEqual(["library", "cli", "apps", "published-apps"]);
     expect(top[3]).toEqual(["ai"]);
     expect(top).toHaveLength(4);
@@ -27,7 +27,7 @@ describe("activityLayout", () => {
 
   it("keeps every tool the sidebar lists reachable, adding the conditional ones only when they apply", () => {
     const plain = reach(base);
-    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "published-apps", "library", "cli", "ai", "botLibrary", "builder"] as const) expect(plain).toContain(id);
+    for (const id of ["automations", "skills", "apps", "vscode", "keychain", "work", "workflows", "published-apps", "library", "cli", "ai", "botLibrary", "builder"] as const) expect(plain).toContain(id);
     for (const id of ["skill-burgers", "files", "team-files"] as const) expect(plain).not.toContain(id);
     const full = reach({ advanced: true, skillBurger: true, team: true, files: true, inbox: true, webPanels: [{ id: "a" }] });
     for (const id of ["skill-burgers", "files", "team-files", "web-panel:a"] as const) expect(full).toContain(id);
